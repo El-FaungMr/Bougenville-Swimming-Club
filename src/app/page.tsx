@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import CoachProfile from "@/components/CoachProfile";
+import CurriculumStages from "@/components/CurriculumStages";
 import TestimonialsSection from "@/components/TestimonialsSection";
 import FaqAccordion from "@/components/FaqAccordion";
 import {
@@ -180,6 +181,9 @@ export default function HomePage() {
 
       {/* SECTION PROFIL HEAD COACH & METODOLOGI */}
       <CoachProfile />
+
+      {/* SECTION TAHAPAN KURIKULUM & LEVEL BELAJAR */}
+      <CurriculumStages />
 
       {/* RINGKASAN PROGRAM & HARGA */}
       <section className="py-20 bg-slate-50 border-y border-slate-200/70">

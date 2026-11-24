@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PROGRAMS, CLUB_INFO } from "@/lib/constants";
+import CurriculumStages from "@/components/CurriculumStages";
 import {
   Check,
   Calendar,
@@ -33,6 +34,9 @@ export default function ProgramPage() {
             Pilihan paket latihan renang terjangkau dengan pendampingan intensif. Seluruh penentuan jadwal sesi dilaksanakan melalui kesepakatan appointment bersama admin klub.
           </p>
         </div>
+
+        {/* Section Tahapan Kurikulum Latihan */}
+        <CurriculumStages isCard />
 
         {/* Pricing Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

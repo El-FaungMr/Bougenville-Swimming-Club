@@ -131,13 +131,13 @@ export const TESTIMONIALS: TestimonialItem[] = [
   {
     id: "testi-linda",
     parentName: "Ibu Linda (Mamah Abhimana Zeno)",
-    childInfo: "Program Balita & Anak Usia Dini",
-    progressBadge: "Usia 2,5 - 3 Tahun • Berani Masuk Air & Happy",
+    childInfo: "Program Anak Mulai Usia 3 Tahun",
+    progressBadge: "Mulai Usia 3 Tahun • Berani Masuk Air & Happy",
     programTaken: "Private Kids (Usia Dini)",
     rating: 5,
     isFeatured: true,
     quote:
-      "Terima kasih banyak ya Coach! Dari pertemuan pertama saat usia Zeno masih 2,5 tahun sampai sekarang menginjak 3 tahun, perkembangannya luar biasa signifikan dan jauh lebih percaya diri. Zeno sekarang sudah berani mencoba hal-hal baru di dalam air, tidak takut lagi memasukkan kepalanya ke dalam kolam, dan selalu happy setiap menjalani proses latihan bersama Coach. Untuk Bunda-Bunda yang masih ragu mengenalkan renang sejak dini, sangat direkomendasikan latihan di Bougenville Swimming Club karena pendekatannya benar-benar sabar dan bikin anak nyaman!",
+      "Terima kasih banyak ya Coach! Sejak pertemuan pertama Zeno mulai latihan di usia 3 tahun hingga perkembangannya sekarang, kemajuannya luar biasa signifikan dan jauh lebih percaya diri. Zeno sekarang sudah berani mencoba hal-hal baru di dalam air, tidak takut lagi memasukkan kepalanya ke dalam kolam, dan selalu happy setiap menjalani proses latihan bersama Coach. Untuk Bunda-Bunda yang masih ragu mengenalkan renang sejak dini, sangat direkomendasikan latihan di Bougenville Swimming Club karena pendekatannya benar-benar sabar dan bikin anak nyaman!",
   },
   {
     id: "testi-rina",
@@ -182,7 +182,7 @@ export const FAQS: FaqItem[] = [
     id: "faq-1",
     question: "Mulai usia berapa anak bisa ikut latihan renang di Bougenville SC?",
     answer:
-      "Program renang kami terbuka untuk anak mulai usia balita / usia dini (sekitar 4 tahun), anak-anak sekolah, remaja, hingga dewasa. Kurikulum latihan disesuaikan secara bertahap mengikuti kesiapan motorik, psikologis, dan daya fokus masing-masing peserta didik.",
+      "Program renang kami terbuka mulai usia anak dini/balita (mulai usia 3 tahun untuk program pengenalan air dan water safety dasar), anak-anak usia sekolah, remaja, hingga dewasa. Materi dan metode latihan disesuaikan secara bertahap mengikuti kesiapan motorik serta kenyamanan psikologis masing-masing peserta.",
   },
   {
     id: "faq-2",

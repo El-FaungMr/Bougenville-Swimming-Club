@@ -90,7 +90,7 @@ export default function TestimonialsSection() {
         <div className="mt-12 text-center">
           <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 bg-white px-4 py-2 rounded-full border border-slate-200 shadow-sm">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>100% Testimoni Nyata dari Orang Tua Murid Bougenville Swimming Club</span>
+            <span>Dipercaya oleh Orang Tua Murid di Karawang &amp; Sekitarnya</span>
           </p>
         </div>
       </div>
