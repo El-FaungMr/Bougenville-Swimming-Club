@@ -43,7 +43,6 @@ Aplikasi ini dibangun menggunakan **Next.js 14 (App Router)**, **TypeScript**, *
 ## 📁 Struktur Folder Proyek
 
 ```text
-├── legacy_backup/             # Backup file HTML/CSS/JS lama
 ├── public/                    # Aset statis & logo
 │   └── logo.jpeg              # Logo resmi Bougenville Swimming Club (crest badge)
 ├── src/

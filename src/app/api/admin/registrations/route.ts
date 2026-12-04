@@ -3,7 +3,9 @@ import {
   getAllRegistrations,
   updateRegistrationById,
   deleteRegistrationById,
+  getRegistrationById,
 } from "@/lib/server-db";
+import { writeAuditLog, diffChanges } from "@/lib/audit-log";
 import { REGISTRATION_STATUSES } from "@/lib/constants";
 import { verifyAdminRequest } from "@/lib/admin-auth";
 
@@ -58,6 +60,9 @@ export async function PATCH(request: NextRequest) {
       updates.adminNotes = adminNotes.trim();
     }
 
+    // Data sebelum perubahan (untuk audit log); kegagalan baca tidak menghentikan update
+    const before = await getRegistrationById(id);
+
     const updated = await updateRegistrationById(id, updates);
 
     if (!updated) {
@@ -66,6 +71,15 @@ export async function PATCH(request: NextRequest) {
         { status: 404 }
       );
     }
+
+    // Audit log (fail-safe: tidak pernah menggagalkan respons utama)
+    await writeAuditLog({
+      actorEmail: auth.email || "unknown",
+      action: "registration.update",
+      targetCollection: "registrations",
+      targetId: id,
+      changes: diffChanges(before as Record<string, unknown> | null, updates),
+    });
 
     return NextResponse.json({
       success: true,
@@ -95,6 +109,9 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "ID pendaftaran wajib disertakan." }, { status: 400 });
     }
 
+    // Ringkasan non-sensitif sebelum dihapus (tanpa nama/kontak demi hak penghapusan data)
+    const before = await getRegistrationById(id);
+
     const deleted = await deleteRegistrationById(id);
 
     if (!deleted) {
@@ -103,6 +120,24 @@ export async function DELETE(request: NextRequest) {
         { status: 404 }
       );
     }
+
+    // Audit log (fail-safe: tidak pernah menggagalkan respons utama)
+    await writeAuditLog({
+      actorEmail: auth.email || "unknown",
+      action: "registration.delete",
+      targetCollection: "registrations",
+      targetId: id,
+      changes: {
+        deleted: true,
+        snapshot: before
+          ? {
+              program: before.program,
+              status: before.status,
+              createdAt: before.createdAt,
+            }
+          : null,
+      },
+    });
 
     return NextResponse.json({
       success: true,

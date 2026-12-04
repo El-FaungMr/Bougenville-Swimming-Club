@@ -6,8 +6,6 @@ import Link from "next/link";
 import { PROGRAMS, SWIMMING_LEVELS, CLUB_INFO } from "@/lib/constants";
 import { RegistrationInput, RegistrationRecord } from "@/lib/types";
 import { buildRegistrationWhatsAppUrl } from "@/lib/whatsapp";
-import { doc, setDoc } from "firebase/firestore";
-import { getClientDb } from "@/lib/firebase";
 import {
   CheckCircle2,
   AlertCircle,
@@ -18,15 +16,6 @@ import {
   Sparkles,
   Info,
 } from "lucide-react";
-
-function generateRegistrationId(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const randomChars = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `BSC-${year}${month}${day}-${randomChars}`;
-}
 
 export default function RegistrationForm() {
   const searchParams = useSearchParams();
@@ -123,10 +112,10 @@ export default function RegistrationForm() {
     setLoading(true);
 
     try {
-      const regId = generateRegistrationId();
       const currentProgram = selectedProgramObj || PROGRAMS[1];
+      // ID resmi dibuat di server (crypto.getRandomValues); diisi dari respons API
       const newRecord: RegistrationRecord = {
-        id: regId,
+        id: "",
         fullName: formData.fullName.trim(),
         birthDate: formData.birthDate ? formData.birthDate.trim() : "",
         age: Number(formData.age),
@@ -148,45 +137,33 @@ export default function RegistrationForm() {
       let isSaved = false;
       let lastError = "";
 
-      // 1. Simpan langsung ke Cloud Firestore via Client SDK (Direkomendasikan & Cepat)
+      // Jalur tulis tunggal: selalu melalui Server API (validasi, honeypot, rate limit,
+      // dan anti-double-submission 10 menit berlaku di server).
       try {
-        const clientDb = getClientDb();
-        if (clientDb) {
-          await setDoc(doc(clientDb, "registrations", regId), newRecord);
+        const response = await fetch("/api/registrations", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ...formData,
+            website_hp: honeypot, // honeypot
+          }),
+        });
+
+        const result = await response.json();
+        if (response.ok && result.success && (result.registrationId || result.data?.id)) {
           isSaved = true;
-        }
-      } catch (clientErr: any) {
-        console.warn("Direct Firestore client write error:", clientErr);
-        lastError = clientErr.message || "";
-      }
-
-      // 2. Jika client write belum berhasil, fallback ke Server API route
-      if (!isSaved) {
-        try {
-          const response = await fetch("/api/registrations", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              ...formData,
-              website_hp: honeypot, // honeypot
-            }),
-          });
-
-          const result = await response.json();
-          if (response.ok && result.success) {
-            isSaved = true;
-            if (result.data) {
-              newRecord.id = result.data.id;
-            }
-          } else {
-            lastError = result.error || lastError || "Gagal menyimpan pendaftaran ke server.";
+          newRecord.id = result.registrationId || result.data.id;
+          if (result.data?.createdAt) {
+            newRecord.createdAt = result.data.createdAt;
           }
-        } catch (apiErr: any) {
-          console.warn("API route write error:", apiErr);
-          lastError = apiErr.message || lastError;
+        } else {
+          lastError = result.error || "Gagal menyimpan pendaftaran ke server.";
         }
+      } catch (apiErr: any) {
+        console.warn("API route write error:", apiErr);
+        lastError = apiErr.message || "";
       }
 
       if (isSaved) {

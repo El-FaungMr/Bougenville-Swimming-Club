@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PROGRAMS } from "@/lib/constants";
 import { RegistrationRecord } from "@/lib/types";
-import { saveRegistration } from "@/lib/server-db";
+import { saveRegistration, findRecentDuplicateRegistration } from "@/lib/server-db";
 
 export const dynamic = "force-dynamic";
 
@@ -48,12 +48,60 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfterSeconds?: num
   return { allowed: true };
 }
 
+// ---- Anti-double-submission (Fase 1) ----
+// Kombinasi nomor WhatsApp + nama calon murid + program yang sama dalam 10 menit
+// dianggap pengiriman ganda: tidak membuat dokumen baru, mengembalikan ID yang sudah ada.
+const DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // 10 menit
+
+type DuplicateOutcome = { record: RegistrationRecord | null; duplicate: boolean; error?: string };
+
+const globalForDup = globalThis as unknown as {
+  _regRecentStore?: Map<string, { record: RegistrationRecord; ts: number }>;
+  _regInflight?: Map<string, Promise<DuplicateOutcome>>;
+};
+// Cache in-memory per instance: melindungi klik ganda bersamaan (race) dan
+// menjadi lapisan tambahan bila Admin SDK tidak tersedia untuk query Firestore.
+const recentStore = globalForDup._regRecentStore || new Map();
+globalForDup._regRecentStore = recentStore;
+const inflightStore = globalForDup._regInflight || new Map();
+globalForDup._regInflight = inflightStore;
+
+function buildDuplicateKey(phone: string, fullName: string, program: string): string {
+  return `${phone}|${fullName.trim().replace(/\s+/g, " ").toLowerCase()}|${program}`;
+}
+
+function getRecentFromMemory(key: string): RegistrationRecord | null {
+  const now = Date.now();
+  recentStore.forEach((v, k) => {
+    if (now - v.ts >= DUPLICATE_WINDOW_MS) recentStore.delete(k);
+  });
+  return recentStore.get(key)?.record || null;
+}
+
+// Data yang dikembalikan ke publik: tanpa catatan/jadwal internal admin
+function toPublicRecord(record: RegistrationRecord): RegistrationRecord {
+  const { adminNotes: _a, agreedSchedule: _s, updatedAt: _u, ...rest } = record;
+  return { ...rest, adminNotes: "", agreedSchedule: "" };
+}
+
 function getClientIp(request: NextRequest): string {
   return (
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
     "unknown"
   );
+}
+
+function duplicateResponse(existing: RegistrationRecord) {
+  return NextResponse.json({
+    success: true,
+    duplicate: true,
+    registrationId: existing.id,
+    data: toPublicRecord(existing),
+    storage: "firestore",
+    message:
+      "Pendaftaran dengan data yang sama sudah kami terima dalam 10 menit terakhir. Silakan lanjutkan konfirmasi via WhatsApp.",
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -159,50 +207,93 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Susun Record Pendaftaran
-    const registrationId = generateRegistrationId();
-    const serverTimestamp = new Date().toISOString();
+    const dupKey = buildDuplicateKey(cleanPhone, fullName, selectedProgram.id);
 
-    const newRecord: RegistrationRecord = {
-      id: registrationId,
-      fullName: fullName.trim(),
-      birthDate: birthDate ? birthDate.trim() : "",
-      age: parsedAge,
-      parentName: parentName.trim(),
-      parentWhatsapp: cleanPhone,
-      program: selectedProgram.id,
-      programTitle: selectedProgram.title,
-      priceDisplay: selectedProgram.priceDisplay,
-      swimmingLevel: swimmingLevel as "pemula" | "menengah" | "mahir",
-      preferredSchedule: preferredSchedule.trim(),
-      notes: notes && typeof notes === "string" ? notes.trim() : "",
-      agreePrivacy: true,
-      status: "Baru",
-      adminNotes: "",
-      agreedSchedule: "",
-      createdAt: serverTimestamp,
-    };
+    // 3. Cek pengiriman yang sedang diproses dengan kombinasi yang sama (klik ganda bersamaan)
+    const inflight = inflightStore.get(dupKey);
+    if (inflight) {
+      const prev = await inflight;
+      if (prev.record) {
+        return duplicateResponse(prev.record);
+      }
+    }
 
-    // 4. Simpan ke Database
-    const saveResult = await saveRegistration(newRecord);
+    const processing = (async (): Promise<DuplicateOutcome> => {
+      // 3a. Cek duplikat 10 menit terakhir (cache instance, lalu Firestore)
+      const memoryMatch = getRecentFromMemory(dupKey);
+      if (memoryMatch) return { record: memoryMatch, duplicate: true };
 
-    if (!saveResult.success) {
+      const dbCheck = await findRecentDuplicateRegistration({
+        parentWhatsapp: cleanPhone,
+        fullName,
+        program: selectedProgram.id,
+        windowMs: DUPLICATE_WINDOW_MS,
+      });
+      if (dbCheck.record) return { record: dbCheck.record, duplicate: true };
+
+      // 4. Susun Record Pendaftaran
+      const registrationId = generateRegistrationId();
+      const serverTimestamp = new Date().toISOString();
+
+      const newRecord: RegistrationRecord = {
+        id: registrationId,
+        fullName: fullName.trim(),
+        birthDate: birthDate ? birthDate.trim() : "",
+        age: parsedAge,
+        parentName: parentName.trim(),
+        parentWhatsapp: cleanPhone,
+        program: selectedProgram.id,
+        programTitle: selectedProgram.title,
+        priceDisplay: selectedProgram.priceDisplay,
+        swimmingLevel: swimmingLevel as "pemula" | "menengah" | "mahir",
+        preferredSchedule: preferredSchedule.trim(),
+        notes: notes && typeof notes === "string" ? notes.trim() : "",
+        agreePrivacy: true,
+        status: "Baru",
+        adminNotes: "",
+        agreedSchedule: "",
+        createdAt: serverTimestamp,
+      };
+
+      // 5. Simpan ke Database
+      const saveResult = await saveRegistration(newRecord);
+      if (!saveResult.success) {
+        return { record: null, duplicate: false, error: saveResult.error };
+      }
+      recentStore.set(dupKey, { record: newRecord, ts: Date.now() });
+      return { record: newRecord, duplicate: false };
+    })();
+
+    inflightStore.set(dupKey, processing);
+    let outcome: DuplicateOutcome;
+    try {
+      outcome = await processing;
+    } finally {
+      inflightStore.delete(dupKey);
+    }
+
+    if (!outcome.record) {
       return NextResponse.json(
         {
           error:
-            saveResult.error ||
+            outcome.error ||
             "Penyimpanan pendaftaran gagal. Silakan coba kembali atau hubungi admin langsung via WhatsApp.",
         },
         { status: 500 }
       );
     }
 
-    // 5. Kembalikan Response Sukses
+    if (outcome.duplicate) {
+      return duplicateResponse(outcome.record);
+    }
+
+    // 6. Kembalikan Response Sukses
     return NextResponse.json({
       success: true,
-      registrationId: newRecord.id,
-      data: newRecord,
-      storage: saveResult.storage,
+      duplicate: false,
+      registrationId: outcome.record.id,
+      data: outcome.record,
+      storage: "firestore",
       message: "Pendaftaran berhasil disimpan ke sistem.",
     });
   } catch (err: any) {
