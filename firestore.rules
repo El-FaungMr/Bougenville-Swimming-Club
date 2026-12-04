@@ -32,6 +32,15 @@ rules_version = '2';
 //   - agreedSchedule: string (optional, 0..200 chars, empty on non-admin create)
 //   - createdAt: string (optional, 10..50 chars, immutable on update)
 //   - updatedAt: string (optional, 10..50 chars)
+//   - convertedStudentId / convertedGuardianId / convertedAt: string (optional,
+//     diisi server saat konversi ke murid; DILARANG diisi publik saat create)
+//
+// Collections (Fase 2, admin only): guardians, students, coaches, locations
+//   - Skema lengkap: src/types/academy.ts & docs/PHASE_2_ACADEMY_BACKEND.md
+//   - Read/Write: hanya admin terverifikasi (isAdmin)
+//
+// Collection: auditLogs/{logId} (Fase 1)
+//   - Read: admin only; Write: DITOLAK untuk client (hanya backend Admin SDK)
 //
 // Collection: admins/{adminId}
 // Document ID: adminId (Firebase Auth UID or email)
@@ -111,7 +120,8 @@ service cloud.firestore {
         'id', 'fullName', 'birthDate', 'age', 'parentName', 'parentWhatsapp',
         'program', 'programTitle', 'priceDisplay', 'swimmingLevel',
         'preferredSchedule', 'notes', 'agreePrivacy', 'status',
-        'adminNotes', 'agreedSchedule', 'createdAt', 'updatedAt'
+        'adminNotes', 'agreedSchedule', 'createdAt', 'updatedAt',
+        'convertedStudentId', 'convertedGuardianId', 'convertedAt'
       ];
 
       let requiredFields = [
@@ -141,7 +151,7 @@ service cloud.firestore {
         data.preferredSchedule.size() >= 2 &&
         data.preferredSchedule.size() <= 200 &&
         data.agreePrivacy == true &&
-        data.status in ['Baru', 'Dihubungi', 'Terjadwal', 'Selesai', 'Dibatalkan'] &&
+        data.status in ['Baru', 'Dihubungi', 'Terjadwal', 'Diterima', 'Selesai', 'Dibatalkan'] &&
         (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 30)) &&
         (!('programTitle' in data) || (data.programTitle is string && data.programTitle.size() <= 100)) &&
         (!('priceDisplay' in data) || (data.priceDisplay is string && data.priceDisplay.size() <= 50)) &&
@@ -149,7 +159,10 @@ service cloud.firestore {
         (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 1000)) &&
         (!('agreedSchedule' in data) || (data.agreedSchedule is string && data.agreedSchedule.size() <= 200)) &&
         (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50)) &&
-        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
+        (!('convertedStudentId' in data) || (data.convertedStudentId is string && data.convertedStudentId.size() <= 128)) &&
+        (!('convertedGuardianId' in data) || (data.convertedGuardianId is string && data.convertedGuardianId.size() <= 128)) &&
+        (!('convertedAt' in data) || (data.convertedAt is string && data.convertedAt.size() <= 50));
     }
 
     // Validasi ketat saat pendaftaran baru dibuat (Create)
@@ -160,6 +173,10 @@ service cloud.firestore {
       return isValidRegistrationData(data, registrationId) &&
         // Status awal pendaftaran WAJIB 'Baru'
         data.status == 'Baru' &&
+        // Field konversi murid hanya diisi server (Fase 2), tidak boleh dari formulir publik
+        !('convertedStudentId' in data) &&
+        !('convertedGuardianId' in data) &&
+        !('convertedAt' in data) &&
         // Pengunjung publik tidak boleh mengisi adminNotes / agreedSchedule dengan nilai bebas
         (
           isAdmin() || (
@@ -208,6 +225,95 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Domain Validators: Academy (Fase 2)
+    // ===============================================================
+
+    function isOptionalString(data, field, maxSize) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxSize);
+    }
+
+    function isRequiredString(data, field, minSize, maxSize) {
+      return data[field] is string && data[field].size() >= minSize && data[field].size() <= maxSize;
+    }
+
+    function hasValidTimestamps(data) {
+      return isRequiredString(data, 'createdAt', 10, 50) && isRequiredString(data, 'updatedAt', 10, 50);
+    }
+
+    function hasValidId(data, docId) {
+      return data.id is string && data.id == docId;
+    }
+
+    // Field id & createdAt tidak boleh berubah saat update
+    function keepsImmutableFields() {
+      return request.resource.data.id == resource.data.id &&
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    function isValidGuardian(docId) {
+      let data = request.resource.data;
+      return hasOnlyAllowedFields(['id', 'fullName', 'phone', 'email', 'address', 'notes', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['id', 'fullName', 'phone', 'createdAt', 'updatedAt']) &&
+        hasValidId(data, docId) &&
+        isRequiredString(data, 'fullName', 2, 100) &&
+        isValidWhatsapp(data.phone) &&
+        (!('email' in data) || data.email == '' || isValidEmail(data.email)) &&
+        isOptionalString(data, 'address', 300) &&
+        isOptionalString(data, 'notes', 1000) &&
+        hasValidTimestamps(data);
+    }
+
+    function isValidStudent(docId) {
+      let data = request.resource.data;
+      return hasOnlyAllowedFields([
+          'id', 'fullName', 'nickname', 'birthDate', 'age', 'gender', 'guardianId', 'program',
+          'level', 'status', 'remainingSessions', 'medicalNotes', 'sourceRegistrationId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['id', 'fullName', 'age', 'gender', 'guardianId', 'program', 'level',
+          'status', 'remainingSessions', 'createdAt', 'updatedAt']) &&
+        hasValidId(data, docId) &&
+        isRequiredString(data, 'fullName', 2, 100) &&
+        isOptionalString(data, 'nickname', 50) &&
+        isOptionalString(data, 'birthDate', 10) &&
+        data.age is int && data.age >= 0 && data.age <= 100 &&
+        data.gender in ['male', 'female', 'unspecified'] &&
+        isRequiredString(data, 'guardianId', 1, 128) &&
+        exists(/databases/$(database)/documents/guardians/$(data.guardianId)) &&
+        data.program in ['Baby', 'Kids', 'Youth', 'Adult', 'Private'] &&
+        data.level in ['Dasar', 'Menengah', 'Lanjutan'] &&
+        data.status in ['active', 'paused', 'graduated', 'inactive'] &&
+        data.remainingSessions is int && data.remainingSessions >= 0 && data.remainingSessions <= 500 &&
+        isOptionalString(data, 'medicalNotes', 1000) &&
+        isOptionalString(data, 'sourceRegistrationId', 64) &&
+        hasValidTimestamps(data);
+    }
+
+    function isValidCoach(docId) {
+      let data = request.resource.data;
+      return hasOnlyAllowedFields(['id', 'fullName', 'phone', 'specialization', 'isActive', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['id', 'fullName', 'phone', 'isActive', 'createdAt', 'updatedAt']) &&
+        hasValidId(data, docId) &&
+        isRequiredString(data, 'fullName', 2, 100) &&
+        isValidWhatsapp(data.phone) &&
+        isOptionalString(data, 'specialization', 200) &&
+        data.isActive is bool &&
+        hasValidTimestamps(data);
+    }
+
+    function isValidLocation(docId) {
+      let data = request.resource.data;
+      return hasOnlyAllowedFields(['id', 'name', 'city', 'address', 'isActive', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['id', 'name', 'city', 'isActive', 'createdAt', 'updatedAt']) &&
+        hasValidId(data, docId) &&
+        isRequiredString(data, 'name', 2, 150) &&
+        isRequiredString(data, 'city', 2, 100) &&
+        isOptionalString(data, 'address', 300) &&
+        data.isActive is bool &&
+        hasValidTimestamps(data);
+    }
+
+    // ===============================================================
     // Collection Rules
     // ===============================================================
 
@@ -237,7 +343,44 @@ service cloud.firestore {
       allow write: if isAdmin() && isValidAdminDoc();
     }
 
-    // 3. Default Deny: Menolak seluruh akses ke dokumen lain di luar koleksi terdaftar
+    // 3. Koleksi Academy (Fase 2) — admin only.
+    // Backend memakai Admin SDK (melewati rules); aturan ini melindungi akses client langsung.
+    match /guardians/{guardianId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidGuardian(guardianId);
+      allow update: if isAdmin() && isValidGuardian(guardianId) && keepsImmutableFields();
+      allow delete: if isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidStudent(studentId);
+      allow update: if isAdmin() && isValidStudent(studentId) && keepsImmutableFields();
+      allow delete: if isAdmin();
+    }
+
+    match /coaches/{coachId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidCoach(coachId);
+      allow update: if isAdmin() && isValidCoach(coachId) && keepsImmutableFields();
+      allow delete: if isAdmin();
+    }
+
+    match /locations/{locationId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidLocation(locationId);
+      allow update: if isAdmin() && isValidLocation(locationId) && keepsImmutableFields();
+      allow delete: if isAdmin();
+    }
+
+    // 4. Audit Logs (Fase 1) — hanya dapat dibaca admin; tidak dapat ditulis/diubah/dihapus
+    // dari client sehingga jejak audit tidak bisa dimanipulasi (penulisan via Admin SDK).
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // 5. Default Deny: Menolak seluruh akses ke dokumen lain di luar koleksi terdaftar
     match /{document=**} {
       allow read, write: if false;
     }

@@ -24,6 +24,10 @@ export interface RegistrationRecord extends RegistrationInput {
   agreedSchedule?: string;
   createdAt: string; // ISO string
   updatedAt?: string;
+  // Diisi saat pendaftar dikonversi menjadi murid (Fase 2)
+  convertedStudentId?: string;
+  convertedGuardianId?: string;
+  convertedAt?: string;
 }
 
 export interface AdminUser {

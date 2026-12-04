@@ -232,6 +232,10 @@ export const REGISTRATION_STATUSES = [
   "Baru",
   "Dihubungi",
   "Terjadwal",
+  "Diterima",
   "Selesai",
   "Dibatalkan",
 ] as const;
+
+/** Status pendaftaran setelah dikonversi menjadi murid (Fase 2). */
+export const REGISTRATION_ACCEPTED_STATUS = "Diterima" as const;

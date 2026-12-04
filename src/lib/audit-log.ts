@@ -14,7 +14,11 @@ import { getAdminFirestore } from "./firebase-admin";
 
 export const AUDIT_LOG_COLLECTION = "auditLogs";
 
-export type AuditAction = "registration.update" | "registration.delete";
+export type AuditAction =
+  | "registration.update"
+  | "registration.delete"
+  | "registration.convert"
+  | `${"guardian" | "student" | "coach" | "location"}.${"create" | "update" | "delete"}`;
 
 export interface AuditFieldChange {
   from: unknown;
@@ -85,3 +89,6 @@ export async function writeAuditLog(
     return { success: false, error: error?.message || "Gagal menulis audit log." };
   }
 }
+
+/** Alias Fase 2: nama yang dipakai API admin Academy. Perilaku identik (fail-safe). */
+export const logAdminAudit = writeAuditLog;
