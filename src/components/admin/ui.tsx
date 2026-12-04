@@ -199,7 +199,7 @@ export function Toast({ toast, onClose }: { toast: ToastState; onClose: () => vo
   if (!toast) return null;
   const ok = toast.type === "success";
   return (
-    <div className="fixed z-[60] top-24 inset-x-4 sm:inset-x-auto sm:right-6 sm:max-w-md" role="status" data-testid="toast">
+    <div className="fixed z-[45] top-[13.5rem] inset-x-4 sm:inset-x-auto sm:right-6 sm:max-w-md" role="status" data-testid="toast">
       <div
         className={`flex items-start gap-3 p-4 rounded-2xl shadow-xl border text-sm font-semibold ${
           ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900"

@@ -18,7 +18,9 @@ export type AuditAction =
   | "registration.update"
   | "registration.delete"
   | "registration.convert"
-  | `${"guardian" | "student" | "coach" | "location"}.${"create" | "update" | "delete"}`;
+  | `${"guardian" | "student" | "coach" | "location" | "session"}.${"create" | "update" | "delete"}`
+  | "attendance.record"
+  | "student.sessions_adjust";
 
 export interface AuditFieldChange {
   from: unknown;

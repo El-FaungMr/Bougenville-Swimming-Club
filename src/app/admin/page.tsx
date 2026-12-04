@@ -9,6 +9,7 @@ import { useAcademyData, useAdminRequest } from "@/components/admin/academy-clie
 import StudentsTab from "@/components/admin/StudentsTab";
 import GuardiansTab from "@/components/admin/GuardiansTab";
 import CoachesLocationsTab from "@/components/admin/CoachesLocationsTab";
+import SessionsTab, { useSessions } from "@/components/admin/SessionsTab";
 import { btn, Field, FormError, GENDER_LABEL, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
@@ -40,13 +41,14 @@ import {
   Waves,
 } from "lucide-react";
 
-type AdminTab = "registrations" | "students" | "guardians" | "staff";
+type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions";
 
 const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[] = [
   { id: "registrations", label: "Pendaftaran Masuk", short: "Pendaftaran", icon: ClipboardList },
   { id: "students", label: "Data Murid", short: "Murid", icon: GraduationCap },
   { id: "guardians", label: "Orang Tua / Wali", short: "Wali", icon: Users },
   { id: "staff", label: "Pelatih & Lokasi", short: "Pelatih & Kolam", icon: Waves },
+  { id: "sessions", label: "Jadwal & Absensi", short: "Jadwal", icon: CalendarCheck },
 ];
 
 const GENDER_OPTIONS = ["unspecified", "male", "female"] as const;
@@ -99,6 +101,7 @@ export default function AdminDashboardPage() {
   );
   const adminRequest = useAdminRequest(getAuthToken, handleUnauthorized);
   const academy = useAcademyData(adminRequest, !authLoading && !!adminEmail);
+  const sessionsState = useSessions(adminRequest, !authLoading && !!adminEmail);
 
   // 2. Ambil data pendaftaran dari Admin API (terautentikasi Firebase ID Token)
   const fetchRegistrations = async () => {
@@ -366,7 +369,7 @@ export default function AdminDashboardPage() {
   return (
     <main className="min-h-screen bg-slate-100 pb-20">
       {/* Top Admin Bar */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-20 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center gap-3">
@@ -393,7 +396,7 @@ export default function AdminDashboardPage() {
       </header>
 
       {/* Navigasi Tab (Fase 3) */}
-      <nav className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-20 z-30" aria-label="Menu dashboard">
+      <nav className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-36 z-30" aria-label="Menu dashboard">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2" role="tablist">
             {TABS.map((t) => {
@@ -406,6 +409,8 @@ export default function AdminDashboardPage() {
                   ? academy.state.students.items.length
                   : t.id === "guardians"
                   ? academy.state.guardians.items.length
+                  : t.id === "sessions"
+                  ? sessionsState.sessions.filter((x) => x.status === "scheduled").length
                   : academy.state.coaches.items.length + academy.state.locations.items.length;
               return (
                 <button
@@ -462,6 +467,19 @@ export default function AdminDashboardPage() {
             locationsState={academy.state.locations}
             request={adminRequest}
             reload={academy.reload}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "sessions" && (
+          <SessionsTab
+            sessionsState={sessionsState}
+            students={academy.state.students.items}
+            guardianById={academy.guardianById}
+            coaches={academy.state.coaches.items}
+            locations={academy.state.locations.items}
+            request={adminRequest}
+            reloadStudents={() => academy.reload("students")}
             notify={notify}
           />
         )}

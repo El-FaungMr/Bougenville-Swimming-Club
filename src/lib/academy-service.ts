@@ -1,4 +1,4 @@
-import type { Firestore, Query } from "firebase-admin/firestore";
+import type { DocumentReference, Firestore, Query, Transaction } from "firebase-admin/firestore";
 import { getAdminFirestore } from "./firebase-admin";
 import { REGISTRATION_ACCEPTED_STATUS } from "./constants";
 import type { RegistrationRecord } from "./types";
@@ -15,6 +15,15 @@ import {
   type Student,
   type StudentLevel,
   type StudentProgram,
+  ATTENDANCE_STATUSES,
+  SESSION_COLLECTIONS,
+  SESSION_PROGRAMS,
+  SESSION_STATUSES,
+  type AttendanceRecord,
+  type AttendanceStatus,
+  type SaveAttendanceResult,
+  type SessionBalanceChange,
+  type TrainingSession,
 } from "@/types/academy";
 
 /**
@@ -595,5 +604,332 @@ export async function convertRegistrationToStudent(
     });
 
     return { registrationId, student, guardian, guardianCreated };
+  });
+}
+
+// ---------------------------------------------------------------
+// Fase 4: Jadwal latihan (trainingSessions) & absensi (attendance)
+// ---------------------------------------------------------------
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_PARTICIPANTS = 100;
+
+const sessionsCol = (db: Firestore) => db.collection(SESSION_COLLECTIONS.trainingSessions);
+const attendanceCol = (db: Firestore) => db.collection(SESSION_COLLECTIONS.attendance);
+const studentsCol = (db: Firestore) => db.collection(ACADEMY_COLLECTIONS.students);
+
+/** ID absensi deterministik: satu dokumen per (sesi, murid) → idempoten. */
+export const attendanceId = (sessionId: string, studentId: string) => `${sessionId}_${studentId}`;
+
+const SESSION_FIELDS = ["title", "date", "startTime", "endTime", "locationId", "coachId", "program", "studentIds", "status", "notes"];
+
+function str(v: unknown, label: string, min: number, max: number): string {
+  if (typeof v !== "string") throw new AcademyError(400, `${label} harus berupa teks.`);
+  const t = v.trim();
+  if (t.length < min) throw new AcademyError(400, min > 0 && t.length === 0 ? `${label} wajib diisi.` : `${label} minimal ${min} karakter.`);
+  if (t.length > max) throw new AcademyError(400, `${label} maksimal ${max} karakter.`);
+  return t;
+}
+
+/** Validasi penuh dokumen jadwal (dipakai saat create & setelah merge pada update). */
+function validateSessionDoc(input: Record<string, unknown>): Omit<TrainingSession, "id" | "createdAt" | "updatedAt"> {
+  const title = str(input.title, "Judul sesi", 2, 100);
+  const date = str(input.date, "Tanggal", 10, 10);
+  if (!DATE_RE.test(date) || isNaN(Date.parse(`${date}T00:00:00Z`))) {
+    throw new AcademyError(400, "Tanggal harus berformat YYYY-MM-DD.");
+  }
+  const startTime = str(input.startTime, "Jam mulai", 5, 5);
+  const endTime = str(input.endTime, "Jam selesai", 5, 5);
+  if (!TIME_RE.test(startTime) || !TIME_RE.test(endTime)) throw new AcademyError(400, "Jam harus berformat HH:mm.");
+  if (endTime <= startTime) throw new AcademyError(400, "Jam selesai harus setelah jam mulai.");
+  const locationId = str(input.locationId, "Lokasi kolam", 1, 128);
+  const coachId = str(input.coachId, "Pelatih", 1, 128);
+  const program = str(input.program, "Program", 1, 20);
+  if (!(SESSION_PROGRAMS as readonly string[]).includes(program)) {
+    throw new AcademyError(400, `Program harus salah satu dari: ${SESSION_PROGRAMS.join(", ")}.`);
+  }
+  const status = input.status === undefined ? "scheduled" : str(input.status, "Status sesi", 1, 20);
+  if (!(SESSION_STATUSES as readonly string[]).includes(status)) {
+    throw new AcademyError(400, `Status sesi harus salah satu dari: ${SESSION_STATUSES.join(", ")}.`);
+  }
+  const notes = input.notes === undefined || input.notes === null ? "" : str(input.notes, "Catatan", 0, 1000);
+  const rawIds = input.studentIds === undefined ? [] : input.studentIds;
+  if (!Array.isArray(rawIds) || rawIds.some((x) => typeof x !== "string" || !x.trim() || x.length > 128)) {
+    throw new AcademyError(400, "Daftar peserta (studentIds) harus berupa array ID murid.");
+  }
+  const studentIds = Array.from(new Set(rawIds.map((x: string) => x.trim())));
+  if (studentIds.length > MAX_PARTICIPANTS) throw new AcademyError(400, `Peserta maksimal ${MAX_PARTICIPANTS} murid per sesi.`);
+  return {
+    title, date, startTime, endTime, locationId, coachId,
+    program: program as TrainingSession["program"],
+    studentIds,
+    status: status as TrainingSession["status"],
+    notes,
+  };
+}
+
+async function assertRefsExist(db: Firestore, data: { locationId?: string; coachId?: string; studentIds?: string[] }) {
+  if (data.locationId) {
+    const l = await db.collection(ACADEMY_COLLECTIONS.locations).doc(data.locationId).get();
+    if (!l.exists) throw new AcademyError(400, "Lokasi kolam tidak ditemukan.");
+  }
+  if (data.coachId) {
+    const c = await db.collection(ACADEMY_COLLECTIONS.coaches).doc(data.coachId).get();
+    if (!c.exists) throw new AcademyError(400, "Pelatih tidak ditemukan.");
+  }
+  if (data.studentIds && data.studentIds.length) {
+    const snaps = await db.getAll(...data.studentIds.map((id) => studentsCol(db).doc(id)));
+    const missing = snaps.filter((x) => !x.exists).map((x) => x.id);
+    if (missing.length) throw new AcademyError(400, `Murid tidak ditemukan: ${missing.join(", ")}.`);
+  }
+}
+
+function rejectUnknownSessionFields(body: Record<string, unknown>) {
+  const unknown = Object.keys(body).filter((k) => !SESSION_FIELDS.includes(k));
+  if (unknown.length) throw new AcademyError(400, `Field tidak dikenal atau tidak dapat diubah: ${unknown.join(", ")}.`);
+}
+
+function asObject(body: unknown): Record<string, unknown> {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new AcademyError(400, "Body permintaan harus berupa objek JSON.");
+  }
+  return body as Record<string, unknown>;
+}
+
+export function parseSessionFilters(params: URLSearchParams) {
+  const status = params.get("status") || undefined;
+  if (status && !(SESSION_STATUSES as readonly string[]).includes(status)) throw new AcademyError(400, "Filter status tidak valid.");
+  const out: { status?: string; date?: string; from?: string; to?: string } = { status };
+  for (const k of ["date", "from", "to"] as const) {
+    const v = params.get(k);
+    if (v) {
+      if (!DATE_RE.test(v)) throw new AcademyError(400, `Filter ${k} harus berformat YYYY-MM-DD.`);
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+/**
+ * Daftar jadwal, urut tanggal terbaru. Filter Firestore: `status` (indeks status+date) ATAU
+ * `date`; rentang `from`/`to` diterapkan di server.
+ */
+export async function listSessions(filters: ReturnType<typeof parseSessionFilters>, limit = 500): Promise<TrainingSession[]> {
+  const db = requireDb();
+  let q: Query = sessionsCol(db);
+  if (filters.date) q = q.where("date", "==", filters.date);
+  else if (filters.status) q = q.where("status", "==", filters.status);
+  const snap = await q.orderBy("date", "desc").limit(limit).get();
+  return snap.docs
+    .map((d) => d.data() as TrainingSession)
+    .filter((s) =>
+      (!filters.status || s.status === filters.status) &&
+      (!filters.from || s.date >= filters.from) &&
+      (!filters.to || s.date <= filters.to)
+    )
+    .sort((a, b) => (a.date === b.date ? a.startTime.localeCompare(b.startTime) : b.date.localeCompare(a.date)));
+}
+
+export async function createSession(body: unknown): Promise<TrainingSession> {
+  const db = requireDb();
+  const input = asObject(body);
+  rejectUnknownSessionFields(input);
+  const data = validateSessionDoc(input);
+  await assertRefsExist(db, data);
+  const ref = sessionsCol(db).doc();
+  const ts = nowIso();
+  const session: TrainingSession = { ...data, id: ref.id, createdAt: ts, updatedAt: ts };
+  await ref.set(session);
+  return session;
+}
+
+/** Refund kuota untuk absensi yang sudah memotong, lalu hapus dokumen absensinya (dalam transaksi). */
+async function refundAndDeleteAttendance(
+  tx: Transaction,
+  db: Firestore,
+  sessionId: string,
+  studentIds: string[],
+  reason: SessionBalanceChange["reason"]
+): Promise<SessionBalanceChange[]> {
+  if (!studentIds.length) return [];
+  const attRefs = studentIds.map((id) => attendanceCol(db).doc(attendanceId(sessionId, id)));
+  const stuRefs = studentIds.map((id) => studentsCol(db).doc(id));
+  const snaps = await tx.getAll(...attRefs, ...stuRefs);
+  const attSnaps = snaps.slice(0, studentIds.length);
+  const stuSnaps = snaps.slice(studentIds.length);
+  const changes: SessionBalanceChange[] = [];
+  const ts = nowIso();
+  attSnaps.forEach((a, i) => {
+    if (!a.exists) return;
+    const att = a.data() as AttendanceRecord;
+    const stu = stuSnaps[i];
+    if (att.sessionDeducted && stu.exists) {
+      const from = Number((stu.data() as Student).remainingSessions) || 0;
+      const to = Math.min(500, from + 1);
+      tx.update(stuRefs[i], { remainingSessions: to, updatedAt: ts });
+      changes.push({ studentId: studentIds[i], from, to, reason });
+    }
+    tx.delete(attRefs[i]);
+  });
+  return changes;
+}
+
+export async function updateSession(
+  id: string,
+  body: unknown
+): Promise<{ before: TrainingSession; after: TrainingSession; balanceChanges: SessionBalanceChange[] }> {
+  const db = requireDb();
+  const input = asObject(body);
+  rejectUnknownSessionFields(input);
+  if (Object.keys(input).length === 0) throw new AcademyError(400, "Tidak ada field yang diperbarui.");
+  const ref = sessionsCol(db).doc(id);
+  const first = await ref.get();
+  if (!first.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
+  const current = first.data() as TrainingSession;
+  const merged = validateSessionDoc({ ...current, ...input });
+
+  // Validasi referensi hanya untuk nilai yang berubah / peserta yang baru ditambahkan
+  const added = merged.studentIds.filter((x) => !current.studentIds.includes(x));
+  await assertRefsExist(db, {
+    locationId: merged.locationId !== current.locationId ? merged.locationId : undefined,
+    coachId: merged.coachId !== current.coachId ? merged.coachId : undefined,
+    studentIds: added,
+  });
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
+    const before = snap.data() as TrainingSession;
+    const removed = before.studentIds.filter((x) => !merged.studentIds.includes(x));
+
+    if (merged.status === "cancelled" && before.status !== "cancelled") {
+      const kept = merged.studentIds.map((sid) => attendanceCol(db).doc(attendanceId(id, sid)));
+      const keptSnaps = kept.length ? await tx.getAll(...kept) : [];
+      if (keptSnaps.some((a) => a.exists && (a.data() as AttendanceRecord).sessionDeducted)) {
+        throw new AcademyError(
+          409,
+          "Sesi tidak dapat dibatalkan karena absensinya sudah memotong kuota murid. Koreksi absensi ke Izin/Alpha terlebih dahulu."
+        );
+      }
+    }
+
+    const balanceChanges = await refundAndDeleteAttendance(tx, db, id, removed, "session.participant_removed");
+    const after: TrainingSession = { ...before, ...merged, id, createdAt: before.createdAt, updatedAt: nowIso() };
+    tx.set(ref, after);
+    return { before, after, balanceChanges };
+  });
+}
+
+export async function deleteSession(id: string): Promise<{ session: TrainingSession; balanceChanges: SessionBalanceChange[] }> {
+  const db = requireDb();
+  const ref = sessionsCol(db).doc(id);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
+    const session = snap.data() as TrainingSession;
+    const balanceChanges = await refundAndDeleteAttendance(tx, db, id, session.studentIds, "session.deleted");
+    tx.delete(ref);
+    return { session, balanceChanges };
+  });
+}
+
+export async function listAttendance(sessionId: string): Promise<{ session: TrainingSession; attendance: AttendanceRecord[] }> {
+  const db = requireDb();
+  const snap = await sessionsCol(db).doc(sessionId).get();
+  if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
+  const att = await attendanceCol(db).where("sessionId", "==", sessionId).get();
+  return { session: snap.data() as TrainingSession, attendance: att.docs.map((d) => d.data() as AttendanceRecord) };
+}
+
+/**
+ * Simpan absensi seluruh/sebagian peserta satu sesi dalam satu transaksi (idempoten):
+ * - berubah menjadi `present` & belum dipotong → kuota −1 (min 0), `sessionDeducted = true`
+ *   (bila kuota sudah 0 tidak dipotong; dilaporkan di `quotaExhausted`)
+ * - dikoreksi dari hadir ke `excused`/`absent` & sudah dipotong → kuota +1, `sessionDeducted = false`
+ * - status sama dengan sebelumnya → kuota tidak berubah (simpan ulang aman)
+ * Jadwal `scheduled` otomatis menjadi `completed`.
+ */
+export async function saveAttendance(sessionId: string, body: unknown, actorEmail: string): Promise<SaveAttendanceResult> {
+  const db = requireDb();
+  const input = asObject(body);
+  const records = input.records;
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new AcademyError(400, "Isi `records` berupa array { studentId, status, notes? } minimal 1 murid.");
+  }
+  if (records.length > MAX_PARTICIPANTS) throw new AcademyError(400, "Terlalu banyak data absensi.");
+  const parsed = records.map((r: unknown) => {
+    const o = asObject(r);
+    const studentId = str(o.studentId, "ID murid", 1, 128);
+    const status = str(o.status, "Status absensi", 1, 20);
+    if (!(ATTENDANCE_STATUSES as readonly string[]).includes(status)) {
+      throw new AcademyError(400, `Status absensi harus salah satu dari: ${ATTENDANCE_STATUSES.join(", ")}.`);
+    }
+    const notes = o.notes === undefined || o.notes === null ? "" : str(o.notes, "Catatan absensi", 0, 300);
+    return { studentId, status: status as AttendanceStatus, notes };
+  });
+  const ids = parsed.map((p) => p.studentId);
+  if (new Set(ids).size !== ids.length) throw new AcademyError(400, "Data absensi berisi murid ganda.");
+
+  const sessionRef = sessionsCol(db).doc(sessionId);
+  return db.runTransaction(async (tx) => {
+    const sSnap = await tx.get(sessionRef);
+    if (!sSnap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
+    const session = sSnap.data() as TrainingSession;
+    if (session.status === "cancelled") throw new AcademyError(409, "Sesi ini dibatalkan; absensi tidak dapat diisi.");
+    const notParticipant = ids.filter((x) => !session.studentIds.includes(x));
+    if (notParticipant.length) throw new AcademyError(400, `Murid bukan peserta sesi ini: ${notParticipant.join(", ")}.`);
+
+    const attRefs: DocumentReference[] = ids.map((x) => attendanceCol(db).doc(attendanceId(sessionId, x)));
+    const stuRefs: DocumentReference[] = ids.map((x) => studentsCol(db).doc(x));
+    const snaps = await tx.getAll(...attRefs, ...stuRefs);
+    const attSnaps = snaps.slice(0, ids.length);
+    const stuSnaps = snaps.slice(ids.length);
+
+    const ts = nowIso();
+    const attendance: AttendanceRecord[] = [];
+    const balanceChanges: SessionBalanceChange[] = [];
+    const quotaExhausted: string[] = [];
+
+    parsed.forEach((p, i) => {
+      const prev = attSnaps[i].exists ? (attSnaps[i].data() as AttendanceRecord) : null;
+      const stu = stuSnaps[i];
+      let deducted = prev?.sessionDeducted ?? false;
+      const remaining = stu.exists ? Number((stu.data() as Student).remainingSessions) || 0 : 0;
+
+      if (p.status === "present" && prev?.status !== "present" && !deducted) {
+        if (!stu.exists) throw new AcademyError(400, `Murid ${p.studentId} sudah tidak ada.`);
+        if (remaining > 0) {
+          tx.update(stuRefs[i], { remainingSessions: remaining - 1, updatedAt: ts });
+          balanceChanges.push({ studentId: p.studentId, from: remaining, to: remaining - 1, reason: "attendance.present" });
+          deducted = true;
+        } else {
+          quotaExhausted.push(p.studentId);
+        }
+      } else if (p.status !== "present" && deducted) {
+        if (stu.exists) {
+          const to = Math.min(500, remaining + 1);
+          tx.update(stuRefs[i], { remainingSessions: to, updatedAt: ts });
+          balanceChanges.push({ studentId: p.studentId, from: remaining, to, reason: "attendance.corrected" });
+        }
+        deducted = false;
+      }
+
+      const rec: AttendanceRecord = {
+        id: attRefs[i].id,
+        sessionId,
+        studentId: p.studentId,
+        status: p.status,
+        sessionDeducted: deducted,
+        notes: p.notes,
+        recordedBy: (actorEmail || "unknown").toLowerCase(),
+        updatedAt: ts,
+      };
+      tx.set(attRefs[i], rec);
+      attendance.push(rec);
+    });
+
+    const sessionStatus = session.status === "scheduled" ? "completed" : session.status;
+    tx.update(sessionRef, { status: sessionStatus, updatedAt: ts });
+    return { sessionId, sessionStatus, attendance, balanceChanges, quotaExhausted };
   });
 }

@@ -30,6 +30,21 @@ export const STUDENT_STATUSES = ["active", "paused", "graduated", "inactive"] as
 export type StudentStatus = (typeof STUDENT_STATUSES)[number];
 
 export const GENDERS = ["male", "female", "unspecified"] as const;
+
+// ---- Fase 4: Jadwal latihan & absensi ----
+export const SESSION_COLLECTIONS = {
+  trainingSessions: "trainingSessions",
+  attendance: "attendance",
+} as const;
+
+export const SESSION_PROGRAMS = [...STUDENT_PROGRAMS, "Mixed"] as const;
+export type SessionProgram = (typeof SESSION_PROGRAMS)[number];
+
+export const SESSION_STATUSES = ["scheduled", "completed", "cancelled"] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+
+export const ATTENDANCE_STATUSES = ["present", "excused", "absent"] as const;
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export type Gender = (typeof GENDERS)[number];
 
 interface Timestamps {
@@ -103,4 +118,53 @@ export interface ConvertRegistrationResult {
   student: Student;
   guardian: Guardian;
   guardianCreated: boolean;
+}
+
+/** Jadwal sesi latihan (koleksi `trainingSessions`). */
+export interface TrainingSession extends Timestamps {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  locationId: string;
+  coachId: string;
+  program: SessionProgram;
+  studentIds: string[];
+  status: SessionStatus;
+  notes: string;
+}
+
+export type TrainingSessionInput = Omit<TrainingSession, ServerManaged>;
+
+/**
+ * Absensi satu murid pada satu sesi (koleksi `attendance`).
+ * ID dokumen deterministik `${sessionId}_${studentId}` sehingga penyimpanan ulang bersifat idempoten.
+ */
+export interface AttendanceRecord {
+  id: string;
+  sessionId: string;
+  studentId: string;
+  status: AttendanceStatus;
+  /** true bila kuota murid sudah dipotong 1 untuk sesi ini (mencegah potong ganda). */
+  sessionDeducted: boolean;
+  notes: string;
+  recordedBy: string; // email admin
+  updatedAt: string;
+}
+
+export interface SessionBalanceChange {
+  studentId: string;
+  from: number;
+  to: number;
+  reason: "attendance.present" | "attendance.corrected" | "session.deleted" | "session.participant_removed";
+}
+
+export interface SaveAttendanceResult {
+  sessionId: string;
+  sessionStatus: SessionStatus;
+  attendance: AttendanceRecord[];
+  balanceChanges: SessionBalanceChange[];
+  /** Murid yang hadir tetapi kuotanya sudah 0 (tidak dipotong). */
+  quotaExhausted: string[];
 }
