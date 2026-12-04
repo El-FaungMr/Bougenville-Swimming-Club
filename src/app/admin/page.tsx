@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import Logo from "@/components/Logo";
-import { auth, isFirebaseConfigured } from "@/lib/firebase";
-import { onAuthStateChanged, signOut, User } from "firebase/auth";
 import { RegistrationRecord, RegistrationStatus } from "@/lib/types";
+import type { ConvertRegistrationResult } from "@/types/academy";
+import { useAdminSession } from "@/components/admin/useAdminSession";
+import { useAcademyData, useAdminRequest } from "@/components/admin/academy-client";
+import StudentsTab from "@/components/admin/StudentsTab";
+import GuardiansTab from "@/components/admin/GuardiansTab";
+import CoachesLocationsTab from "@/components/admin/CoachesLocationsTab";
+import { btn, Field, FormError, GENDER_LABEL, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
 import {
@@ -31,13 +34,29 @@ import {
   X,
   Loader2,
   PlusCircle,
+  UserCheck,
+  GraduationCap,
+  ClipboardList,
+  Waves,
 } from "lucide-react";
 
+type AdminTab = "registrations" | "students" | "guardians" | "staff";
+
+const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[] = [
+  { id: "registrations", label: "Pendaftaran Masuk", short: "Pendaftaran", icon: ClipboardList },
+  { id: "students", label: "Data Murid", short: "Murid", icon: GraduationCap },
+  { id: "guardians", label: "Orang Tua / Wali", short: "Wali", icon: Users },
+  { id: "staff", label: "Pelatih & Lokasi", short: "Pelatih & Kolam", icon: Waves },
+];
+
+const GENDER_OPTIONS = ["unspecified", "male", "female"] as const;
+
+/** Pendaftar yang belum dikonversi menjadi murid. */
+const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
+
 export default function AdminDashboardPage() {
-  const router = useRouter();
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [adminEmail, setAdminEmail] = useState<string>("");
+  // 1. Sesi login (wajib Firebase Auth — tidak ada fallback lokal), alur Fase 0
+  const { authLoading, adminEmail, getAuthToken, forceSignOut } = useAdminSession();
 
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
@@ -60,45 +79,26 @@ export default function AdminDashboardPage() {
   const [deleteConfirmRecord, setDeleteConfirmRecord] = useState<RegistrationRecord | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  // 1. Periksa sesi login (wajib Firebase Auth — tidak ada fallback lokal)
-  useEffect(() => {
-    if (isFirebaseConfigured() && auth) {
-      const unsubscribe = onAuthStateChanged(auth, (user) => {
-        if (user) {
-          setCurrentUser(user);
-          setAdminEmail(user.email || "");
-          setAuthLoading(false);
-        } else {
-          setCurrentUser(null);
-          setAuthLoading(false);
-          router.push("/admin/login");
-        }
-      });
-      return () => unsubscribe();
-    } else {
-      // Firebase client tidak terkonfigurasi: tidak ada cara sah untuk masuk
-      setAuthLoading(false);
-      router.push("/admin/login");
-    }
-  }, [router]);
+  // Fase 3: tab, notifikasi, dan konversi pendaftar -> murid
+  const [activeTab, setActiveTab] = useState<AdminTab>("registrations");
+  const [toast, setToast] = useState<ToastState>(null);
+  const [convertTarget, setConvertTarget] = useState<RegistrationRecord | null>(null);
+  const [convertGender, setConvertGender] = useState<string>("unspecified");
+  const [convertNickname, setConvertNickname] = useState("");
+  const [convertLoading, setConvertLoading] = useState(false);
+  const [convertError, setConvertError] = useState<string | null>(null);
 
-  // Ambil Firebase ID Token untuk dipakai memanggil API admin
-  const getAuthToken = async (): Promise<string | null> => {
-    if (!auth?.currentUser) return null;
-    try {
-      return await auth.currentUser.getIdToken();
-    } catch {
-      return null;
-    }
-  };
-
-  // Keluarkan sesi dan kembali ke halaman login
-  const forceSignOut = async () => {
-    if (auth) {
-      await signOut(auth);
-    }
-    router.push("/admin/login");
-  };
+  const notify = useCallback((type: "success" | "error", message: string) => setToast({ type, message }), []);
+  const closeToast = useCallback(() => setToast(null), []);
+  const handleUnauthorized = useCallback(
+    (message: string) => {
+      setErrorMessage(message);
+      forceSignOut();
+    },
+    [forceSignOut]
+  );
+  const adminRequest = useAdminRequest(getAuthToken, handleUnauthorized);
+  const academy = useAcademyData(adminRequest, !authLoading && !!adminEmail);
 
   // 2. Ambil data pendaftaran dari Admin API (terautentikasi Firebase ID Token)
   const fetchRegistrations = async () => {
@@ -283,6 +283,39 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // 7. Konversi pendaftar menjadi murid aktif (Fase 2 API: POST /api/admin/registrations/[id]/convert)
+  const openConvert = (record: RegistrationRecord) => {
+    setConvertTarget(record);
+    setConvertGender("unspecified");
+    setConvertNickname("");
+    setConvertError(null);
+  };
+
+  const handleConvert = async () => {
+    if (!convertTarget) return;
+    setConvertLoading(true);
+    setConvertError(null);
+    const res = await adminRequest<ConvertRegistrationResult>(
+      "POST",
+      `/api/admin/registrations/${encodeURIComponent(convertTarget.id)}/convert`,
+      { gender: convertGender, ...(convertNickname.trim() ? { nickname: convertNickname.trim() } : {}) }
+    );
+    setConvertLoading(false);
+    if (!res.ok || !res.data) {
+      setConvertError(res.error || "Gagal mengonversi pendaftar menjadi murid.");
+      if (res.status === 409) await fetchRegistrations();
+      return;
+    }
+    const { student, guardian, guardianCreated } = res.data;
+    setConvertTarget(null);
+    if (selectedRecord?.id === convertTarget.id) setSelectedRecord(null);
+    notify(
+      "success",
+      `${student.fullName} resmi menjadi murid — Program ${student.program}, Level ${student.level}, kuota awal ${student.remainingSessions} sesi. Wali: ${guardian.fullName}${guardianCreated ? " (baru)" : " (sudah terdaftar)"}.`
+    );
+    await Promise.all([fetchRegistrations(), academy.reload("students", "guardians")]);
+  };
+
   // Statistik Jumlah Pendaftar
   const stats = useMemo(() => {
     return {
@@ -290,6 +323,7 @@ export default function AdminDashboardPage() {
       baru: registrations.filter((r) => r.status === "Baru").length,
       dihubungi: registrations.filter((r) => r.status === "Dihubungi").length,
       terjadwal: registrations.filter((r) => r.status === "Terjadwal").length,
+      diterima: registrations.filter((r) => r.status === "Diterima").length,
       selesai: registrations.filter((r) => r.status === "Selesai").length,
       dibatalkan: registrations.filter((r) => r.status === "Dibatalkan").length,
     };
@@ -358,7 +392,81 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+      {/* Navigasi Tab (Fase 3) */}
+      <nav className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-20 z-30" aria-label="Menu dashboard">
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
+          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2" role="tablist">
+            {TABS.map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              const count =
+                t.id === "registrations"
+                  ? registrations.filter(canConvert).length
+                  : t.id === "students"
+                  ? academy.state.students.items.length
+                  : t.id === "guardians"
+                  ? academy.state.guardians.items.length
+                  : academy.state.coaches.items.length + academy.state.locations.items.length;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(t.id)}
+                  className={`flex-shrink-0 inline-flex items-center gap-2 min-h-[44px] px-3.5 sm:px-4 rounded-xl text-sm font-bold transition-colors ${
+                    active ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:bg-brand-50 hover:text-brand-700"
+                  }`}
+                  data-testid={`admin-tab-${t.id}`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span className="sm:hidden">{t.short}</span>
+                  <span className="hidden sm:inline">{t.label}</span>
+                  <span className={`text-[11px] px-1.5 py-0.5 rounded-md ${active ? "bg-white/20" : "bg-slate-100 text-slate-500"}`}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-8">
+        {activeTab === "students" && (
+          <StudentsTab
+            students={academy.state.students.items}
+            guardians={academy.state.guardians.items}
+            guardianById={academy.guardianById}
+            loading={academy.state.students.loading || academy.state.guardians.loading}
+            error={academy.state.students.error}
+            request={adminRequest}
+            reload={academy.reload}
+            notify={notify}
+          />
+        )}
+        {activeTab === "guardians" && (
+          <GuardiansTab
+            guardians={academy.state.guardians.items}
+            students={academy.state.students.items}
+            loading={academy.state.guardians.loading}
+            error={academy.state.guardians.error}
+            request={adminRequest}
+            reload={academy.reload}
+            notify={notify}
+          />
+        )}
+        {activeTab === "staff" && (
+          <CoachesLocationsTab
+            coaches={academy.state.coaches.items}
+            locations={academy.state.locations.items}
+            coachesState={academy.state.coaches}
+            locationsState={academy.state.locations}
+            request={adminRequest}
+            reload={academy.reload}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "registrations" && (<>
         {/* Header Title & Refresh Button */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
@@ -381,7 +489,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* STATISTIK CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4">
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Pendaftar</p>
             <p className="text-2xl font-extrabold text-slate-900 mt-1">{stats.total}</p>
@@ -397,6 +505,10 @@ export default function AdminDashboardPage() {
           <div className="bg-white p-4 rounded-2xl border border-purple-200 shadow-sm bg-purple-50/40">
             <p className="text-xs font-bold text-purple-700 uppercase tracking-wider">Terjadwal</p>
             <p className="text-2xl font-extrabold text-purple-900 mt-1">{stats.terjadwal}</p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border border-teal-200 shadow-sm bg-teal-50/40">
+            <p className="text-xs font-bold text-teal-700 uppercase tracking-wider">Diterima</p>
+            <p className="text-2xl font-extrabold text-teal-900 mt-1" data-testid="stat-diterima">{stats.diterima}</p>
           </div>
           <div className="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm bg-emerald-50/40">
             <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Selesai</p>
@@ -571,6 +683,8 @@ export default function AdminDashboardPage() {
                                 ? "bg-purple-100 text-purple-800"
                                 : rec.status === "Selesai"
                                 ? "bg-emerald-100 text-emerald-800"
+                                : rec.status === "Diterima"
+                                ? "bg-teal-100 text-teal-800"
                                 : "bg-slate-200 text-slate-700"
                             }`}
                           >
@@ -588,6 +702,17 @@ export default function AdminDashboardPage() {
                             <Phone className="w-3.5 h-3.5" />
                             <span>WA</span>
                           </a>
+
+                          {canConvert(rec) && (
+                            <button
+                              onClick={() => openConvert(rec)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition font-bold text-xs shadow-sm"
+                              data-testid={`registration-convert-button-${rec.id}`}
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              <span>Terima & Jadi Murid</span>
+                            </button>
+                          )}
 
                           <button
                             onClick={() => handleOpenDetail(rec)}
@@ -645,6 +770,8 @@ export default function AdminDashboardPage() {
                             ? "bg-purple-100 text-purple-800"
                             : rec.status === "Selesai"
                             ? "bg-emerald-100 text-emerald-800"
+                            : rec.status === "Diterima"
+                            ? "bg-teal-100 text-teal-800"
                             : "bg-slate-200 text-slate-700"
                         }`}
                       >
@@ -668,6 +795,17 @@ export default function AdminDashboardPage() {
                         </p>
                       )}
                     </div>
+
+                    {canConvert(rec) && (
+                      <button
+                        onClick={() => openConvert(rec)}
+                        className="w-full min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
+                        data-testid={`registration-convert-mobile-button-${rec.id}`}
+                      >
+                        <UserCheck className="w-4 h-4" />
+                        <span>Terima & Jadi Murid</span>
+                      </button>
+                    )}
 
                     <div className="flex items-center gap-2 pt-1">
                       <a
@@ -699,6 +837,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         )}
+        </>)}
       </div>
 
       {/* MODAL DETAIL & MANAJEMEN PENDAFTARAN */}
@@ -797,7 +936,7 @@ export default function AdminDashboardPage() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Ubah Status Pendaftaran:
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {REGISTRATION_STATUSES.map((st) => (
                     <button
                       key={st}
@@ -925,6 +1064,57 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       )}
+      {/* MODAL KONVERSI PENDAFTAR -> MURID (Fase 3) */}
+      {convertTarget && (
+        <Modal
+          title="Terima & Jadikan Murid"
+          onClose={() => !convertLoading && setConvertTarget(null)}
+          testId="convert-modal"
+          footer={
+            <>
+              <button type="button" className={btn.secondary} onClick={() => setConvertTarget(null)} disabled={convertLoading}>
+                Batal
+              </button>
+              <button
+                type="button"
+                className={`${btn.primary} bg-teal-600 hover:bg-teal-700`}
+                onClick={handleConvert}
+                disabled={convertLoading}
+                data-testid="convert-submit-button"
+              >
+                {convertLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
+                Terima & Jadi Murid
+              </button>
+            </>
+          }
+        >
+          <FormError message={convertError} />
+          <div className="bg-slate-50 rounded-2xl p-4 text-sm text-slate-700 space-y-1">
+            <p className="text-base font-extrabold text-slate-900">{convertTarget.fullName}</p>
+            <p>{convertTarget.age} tahun • {convertTarget.programTitle} • Level {convertTarget.swimmingLevel}</p>
+            <p>Wali: <strong>{convertTarget.parentName}</strong> <span className="font-mono text-slate-500">({convertTarget.parentWhatsapp})</span></p>
+          </div>
+          <p className="text-xs text-slate-600 bg-brand-50 border border-brand-200 rounded-xl p-3">
+            Sistem otomatis membuat/menghubungkan data wali berdasarkan nomor WhatsApp, menentukan program dari usia
+            (paket Private tetap Private), level dari kemampuan, kuota sesi dari paket (Reguler 3 → 3, Reguler 4 → 4,
+            Private → 0), lalu mengubah status pendaftaran menjadi <strong>Diterima</strong>.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Jenis kelamin">
+              <select className={inputClass} value={convertGender} onChange={(e) => setConvertGender(e.target.value)} data-testid="convert-gender-select">
+                {GENDER_OPTIONS.map((g) => (
+                  <option key={g} value={g}>{GENDER_LABEL[g]}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Nama panggilan (opsional)">
+              <input className={inputClass} value={convertNickname} onChange={(e) => setConvertNickname(e.target.value)} data-testid="convert-nickname-input" />
+            </Field>
+          </div>
+        </Modal>
+      )}
+
+      <Toast toast={toast} onClose={closeToast} />
     </main>
   );
 }

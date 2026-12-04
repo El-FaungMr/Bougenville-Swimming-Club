@@ -4,6 +4,7 @@ import { logAdminAudit, diffChanges, type AuditAction } from "./audit-log";
 import {
   AcademyError,
   createEntity,
+  createStudentWithOptionalGuardian,
   deleteEntity,
   listEntities,
   parseListFilters,
@@ -92,7 +93,24 @@ export function createCollectionHandlers(entity: AcademyEntity) {
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
     try {
       const body = await readJson(request);
-      const record = await createEntity(entity, body);
+      let record: { id: string };
+      let createdGuardian: { id: string } | undefined;
+      if (entity === "students") {
+        const result = await createStudentWithOptionalGuardian(body);
+        record = result.student;
+        createdGuardian = result.guardian;
+      } else {
+        record = await createEntity(entity, body);
+      }
+      if (createdGuardian) {
+        await logAdminAudit({
+          actorEmail: auth.email || "unknown",
+          action: "guardian.create",
+          targetCollection: ACADEMY_COLLECTIONS.guardians,
+          targetId: createdGuardian.id,
+          changes: { created: true, viaStudentForm: true },
+        });
+      }
       await logAdminAudit({
         actorEmail: auth.email || "unknown",
         action: `${AUDIT_PREFIX[entity]}.create` as AuditAction,
@@ -100,7 +118,10 @@ export function createCollectionHandlers(entity: AcademyEntity) {
         targetId: record.id,
         changes: { created: true, ...pickSafe(entity, record as unknown as Record<string, unknown>) },
       });
-      return NextResponse.json({ success: true, data: record }, { status: 201 });
+      return NextResponse.json(
+        { success: true, data: record, ...(createdGuardian ? { guardian: createdGuardian } : {}) },
+        { status: 201 }
+      );
     } catch (error) {
       return errorResponse(error, `POST ${label}`);
     }

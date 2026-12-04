@@ -338,6 +338,54 @@ export async function createEntity<E extends AcademyEntity>(
   return record;
 }
 
+/**
+ * Tambah murid, opsional sekaligus membuat wali baru (`newGuardian`) dalam satu batch atomik.
+ * Murid & wali divalidasi lebih dulu sehingga tidak ada wali "yatim" bila data murid tidak valid;
+ * kedua dokumen ditulis bersamaan (berhasil semua atau gagal semua).
+ */
+export async function createStudentWithOptionalGuardian(
+  body: unknown
+): Promise<{ student: Student; guardian?: Guardian }> {
+  if (!body || typeof body !== "object" || Array.isArray(body) || !("newGuardian" in body)) {
+    return { student: await createEntity("students", body) };
+  }
+
+  const db = requireDb();
+  const { newGuardian, ...studentBody } = body as Record<string, unknown>;
+  if (studentBody.guardianId) {
+    throw new AcademyError(400, "Pilih wali yang sudah ada ATAU isi data wali baru, tidak keduanya.");
+  }
+
+  const guardianData = validateInput("guardians", newGuardian, "create");
+  const dup = await db
+    .collection(ACADEMY_COLLECTIONS.guardians)
+    .where("phone", "==", guardianData.phone)
+    .limit(1)
+    .get();
+  if (!dup.empty) {
+    const existing = dup.docs[0].data() as Guardian;
+    throw new AcademyError(
+      409,
+      `Nomor WhatsApp ini sudah terdaftar atas nama wali "${existing.fullName}". Pilih wali tersebut dari daftar.`
+    );
+  }
+
+  const gRef = db.collection(ACADEMY_COLLECTIONS.guardians).doc();
+  const studentData = validateInput("students", { ...studentBody, guardianId: gRef.id }, "create");
+  finalizeStudentCreate(studentData);
+
+  const sRef = db.collection(ACADEMY_COLLECTIONS.students).doc();
+  const ts = nowIso();
+  const guardian = { ...guardianData, id: gRef.id, createdAt: ts, updatedAt: ts } as Guardian;
+  const student = { ...studentData, id: sRef.id, createdAt: ts, updatedAt: ts } as Student;
+
+  const batch = db.batch();
+  batch.set(gRef, guardian);
+  batch.set(sRef, student);
+  await batch.commit();
+  return { student, guardian };
+}
+
 export async function updateEntity<E extends AcademyEntity>(
   entity: E,
   id: string,
