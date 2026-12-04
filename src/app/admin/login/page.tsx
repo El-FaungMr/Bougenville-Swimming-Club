@@ -109,19 +109,13 @@ export default function AdminLoginPage() {
           password
         );
 
-        const user = userCredential.user;
-
-        if (typeof window !== "undefined") {
-          localStorage.setItem("admin_auth_email", user.email || "");
-        }
-
         router.push("/admin");
       } else {
-        // Fallback Development Mode jika Firebase belum dikonfigurasi di .env
-        if (typeof window !== "undefined") {
-          localStorage.setItem("admin_auth_email", email.trim());
-        }
-        router.push("/admin");
+        // Keamanan: tidak ada mode simulasi. Jika Firebase tidak terkonfigurasi,
+        // login harus gagal dengan pesan yang jelas (tanpa login palsu).
+        setErrorMessage(
+          "Sistem autentikasi belum terkonfigurasi di server. Silakan hubungi pengelola teknis atau coba beberapa saat lagi."
+        );
       }
     } catch (err: any) {
       console.error("Login failed:", err);

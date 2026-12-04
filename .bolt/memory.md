@@ -2,36 +2,38 @@
 
 ## Product intent & audience
 
-- Bougenville Swimming Club (BSC): live production website being evolved into **BSC Academy Management System** — a professional swim academy management platform.
+- Bougenville Swimming Club (BSC): live production website being evolved into **BSC Academy Management System** — professional swim academy management platform.
 - Existing public features: homepage, about, swim programs, registration form, WhatsApp integration, privacy policy, contact.
-- Existing admin: dashboard (list/search/filter/edit status/schedule/notes, delete with confirm, stats), login, forgot-password OTP.
-- Audience includes parents registering children (registration data includes minors' names, ages, parent phone/WhatsApp numbers) — privacy-sensitive data.
-- Phase 1 (Academy modules: Students, Guardians, Coaches, Locations, RBAC, audit logs) previously worked on with Antigravity; progress claims largely unverified in code.
+- Audience includes parents registering children (minors' names, ages, parent phone/WhatsApp) — privacy-sensitive data; public registration form is an income source and must not break.
+- Admins: two official accounts `admin1@bougenville.sc`, `admin2@bougenville.sc` (identified from code, no new accounts to be created).
 
 ## Brand personality & voice
 
-- Not yet documented; existing pages suggest an established, community-oriented swim club tone (Indonesian-language site). No rebrand or rebuild requested.
+- Not documented; existing pages suggest an established, community-oriented Indonesian-language swim club tone. No rebrand or rebuild requested.
 
 ## Visual design & UX direction
 
-- Stack conventions: Next.js 14 App Router, React 18, TypeScript, Tailwind CSS, Firebase (Auth, Admin SDK, Firestore), Nodemailer, Vercel.
-- UX patterns in place: admin dashboard with search/filter/confirm dialogs; public form with honeypot anti-bot and per-field validation (name, age 3–80, phone 9–16 digits, program/level/schedule, privacy consent).
-- Prefer incremental UI changes consistent with existing dashboard; avoid rebuilds or framework swaps.
+- Stack: Next.js 14 App Router, React 18, TypeScript, Tailwind CSS, Firebase (Auth, Admin SDK, Firestore), Nodemailer, Vercel.
+- UX patterns: admin dashboard with search/filter/confirm dialogs; public form with honeypot and per-field validation (name, age 3–80, phone 9–16 digits, program/level/schedule, consent).
+- Prefer incremental UI changes; no rebuilds or framework swaps.
 
 ## Decisions, constraints & rationale
 
-- Workflow constraint: user demands **audit-only mode** — no code changes, no file deletions, no deployment, no dummy data, no secret disclosure until explicit approval. Implementation must wait for sign-off after the audit report.
-- Hard constraints: keep Firebase (never Supabase/Bolt DB), no new databases, no changes to production Firebase config, preserve `registrations` data, don't touch WhatsApp features.
-- Migration safety: Firebase ID Token verification must replace header-based admin auth **in parallel** so the live dashboard doesn't break (D1 fix can lock out the current UI).
-- Firestore rules are already hardened (default deny, admin-only reads, schema-validated public create, locked status field) — treat as good; avoid edits that could block the public registration form (income source).
-- Audit findings (validated): claimed "done" items actually missing — ID token auth, RBAC, audit logs, Academy CRUD, Academy UI, tests. Partial: anti-double-submission (client-only). Missing: `docs/` folder, `firestore.indexes.json`, any test framework. Repo clutter: `indexnew.html`, `legacy_backup/`. Other issues: login fallback accepts any credentials on misconfig; dashboard hides write errors with false success; OTP falls back to in-memory store; info-leaking audit-status endpoint; `Math.random()` IDs; client+API double-write; no public API rate limit.
-- Recommended sequence agreed in report: F0 secure admin APIs with token verification → F1 single write path + audit logs + rate limit → F2 Academy schema/services → F3 Academy UI + conversion flow → F4 tests/build/docs.
+- **Fase 0 (security recovery) approved and implemented**; Fase 1 awaits explicit approval — no Academy feature building until Fase 0 is tested in production.
+- Auth model now: `Authorization: Bearer <Firebase ID Token>` verified server-side with `verifyIdToken(token, true)`; email checked against `ADMIN_EMAILS` allowlist; deny-by-default if allowlist empty; `x-admin-email` header removed; login is never accepted as admin by itself.
+- Login simulation fallback removed; no localStorage-based auth; no fake success states in dashboard; single write path (API) — client+Firestore double-write removed.
+- Public registration API: rate limit 5 req/10 min per IP (in-memory); IDs use `crypto.getRandomValues` instead of `Math.random()`.
+- Admin APIs protected: `/api/admin/registrations`, `/api/admin/forgot-password/audit-status` (locked in all environments).
+- Untouched by design: `firestore.rules` (hardened, admin emails hardcoded there — known debt), `src/lib/server-db.ts`, WhatsApp, OTP, SMTP, homepage/programs/about, `registrations` data.
+- Hard constraints: keep Firebase (never Supabase/Bolt DB), no new DBs, no prod Firebase config changes, no auto-deploy, no Vercel config changes without approval, never ask user to paste private keys, never display env values.
+- Fase 0 changed files: new `src/lib/admin-auth.ts`; edits to `api/admin/registrations/route.ts`, `api/admin/forgot-password/audit-status/route.ts`, `api/registrations/route.ts`, `admin/login/page.tsx`, `admin/page.tsx`.
+- `tsc --noEmit` clean; `npm run build` succeeds (12 routes).
+- Deferred: audit logs, RBAC claims, Academy CRUD/UI/schema, tests, docs/, `firestore.indexes.json`; repo clutter (`indexnew.html`, `legacy_backup/`) not yet cleaned.
 
 ## Open questions & assumptions
 
-- Awaiting user approval of audit report; no implementation authorized yet.
-- Which phase (e.g., Fase 0) user will approve first is undecided.
-- Whether `ADMIN_EMAILS` env is properly set in production Vercel (unchecked; determines severity of open admin API).
-- Documentation claimed "done" (Schema & RBAC docs) exists elsewhere but not in repo — location unknown.
-- Git history not inspectable in this environment; prior Antigravity work unverifiable via commits.
-- Production data volume/scale of `registrations` collection unknown; matters for index planning.
+- **Critical manual step**: user must set `ADMIN_EMAILS` in Vercel before deploy — otherwise dashboard denies all access (by design). Also verify Firebase service account env is active.
+- Tests 1–4 and 7–10 (real-token flows) require running environment with real credentials — pending staging/production verification, not confirmed passing.
+- Rate limit and OTP store remain in-memory per serverless instance; may need shared store (e.g., Redis) in a later phase.
+- Production scale of `registrations` unknown; matters for index planning.
+- Prior Antigravity "done" claims for Phase 1 modules unverified; git history not inspectable here.

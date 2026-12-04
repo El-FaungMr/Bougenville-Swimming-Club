@@ -5,37 +5,16 @@ import {
   deleteRegistrationById,
 } from "@/lib/server-db";
 import { REGISTRATION_STATUSES } from "@/lib/constants";
+import { verifyAdminRequest } from "@/lib/admin-auth";
 
-// Helper verifikasi allowlist email admin
-function isAllowedAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  const cleanEmail = email.trim().toLowerCase();
-
-  const envAdmins = process.env.ADMIN_EMAILS
-    ? process.env.ADMIN_EMAILS.split(",").map((e) => e.trim().toLowerCase())
-    : [];
-
-  // Jika env belum diatur saat testing awal, kita izinkan development mode jika tidak ada env ADMIN_EMAILS
-  if (envAdmins.length === 0) {
-    return true;
+// GET: Mengambil daftar semua registrasi atlet (admin only)
+export async function GET(request: NextRequest) {
+  const auth = await verifyAdminRequest(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  return envAdmins.includes(cleanEmail);
-}
-
-// GET: Mengambil daftar semua registrasi atlet
-export async function GET(request: NextRequest) {
   try {
-    const adminEmail = request.headers.get("x-admin-email");
-
-    // Verifikasi otorisasi allowlist
-    if (process.env.ADMIN_EMAILS && !isAllowedAdminEmail(adminEmail)) {
-      return NextResponse.json(
-        { error: "Akses ditolak. Email tidak terdaftar dalam daftar pengelola resmi." },
-        { status: 403 }
-      );
-    }
-
     const records = await getAllRegistrations();
     return NextResponse.json({ success: true, data: records });
   } catch (error: any) {
@@ -47,18 +26,14 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// PATCH: Memperbarui status, jadwal yang disepakati, atau catatan internal
+// PATCH: Memperbarui status, jadwal yang disepakati, atau catatan internal (admin only)
 export async function PATCH(request: NextRequest) {
+  const auth = await verifyAdminRequest(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   try {
-    const adminEmail = request.headers.get("x-admin-email");
-
-    if (process.env.ADMIN_EMAILS && !isAllowedAdminEmail(adminEmail)) {
-      return NextResponse.json(
-        { error: "Akses ditolak. Anda tidak memiliki izin untuk mengubah data." },
-        { status: 403 }
-      );
-    }
-
     const body = await request.json();
     const { id, status, agreedSchedule, adminNotes } = body;
 
@@ -105,18 +80,14 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-// DELETE: Menghapus pendaftaran
+// DELETE: Menghapus pendaftaran (admin only)
 export async function DELETE(request: NextRequest) {
+  const auth = await verifyAdminRequest(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   try {
-    const adminEmail = request.headers.get("x-admin-email");
-
-    if (process.env.ADMIN_EMAILS && !isAllowedAdminEmail(adminEmail)) {
-      return NextResponse.json(
-        { error: "Akses ditolak. Anda tidak memiliki izin untuk menghapus data." },
-        { status: 403 }
-      );
-    }
-
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
 

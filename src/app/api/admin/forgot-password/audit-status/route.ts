@@ -2,21 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { isOfficialAdminAccount, RECOVERY_EMAIL, OTP_EXPIRATION_MS, RESEND_COOLDOWN_MS, MAX_ATTEMPTS } from "@/lib/otp-service";
 import { isFirebaseAdminConfigured, findAdminUser } from "@/lib/firebase-admin";
+import { verifyAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  // Endpoint diagnostik sensitif: hanya admin terautentikasi via Firebase ID Token,
+  // di semua lingkungan (bukan hanya produksi)
+  const auth = await verifyAdminRequest(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   try {
-    const adminEmail = request.headers.get("x-admin-email") || request.nextUrl.searchParams.get("email");
-
-    // Hanya izinkan admin resmi atau mode development lokal untuk mengakses data audit
-    if (process.env.NODE_ENV === "production" && (!adminEmail || !isOfficialAdminAccount(adminEmail))) {
-      return NextResponse.json(
-        { error: "Akses ditolak. Fitur audit hanya untuk akun pengelola resmi Bougenville Swimming Club." },
-        { status: 403 }
-      );
-    }
-
     // 1. Audit Ketersediaan Environment Variables (Nilai dirahasiakan, hanya status)
     const envStatus = {
       SMTP_USER: Boolean(process.env.SMTP_USER) ? "TERSEDIA" : "TIDAK TERSEDIA",

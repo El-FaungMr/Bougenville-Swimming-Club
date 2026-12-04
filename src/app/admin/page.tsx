@@ -4,9 +4,8 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Logo from "@/components/Logo";
-import { auth, isFirebaseConfigured, getClientDb } from "@/lib/firebase";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
-import { collection, query, orderBy, getDocs, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { RegistrationRecord, RegistrationStatus } from "@/lib/types";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
@@ -61,7 +60,7 @@ export default function AdminDashboardPage() {
   const [deleteConfirmRecord, setDeleteConfirmRecord] = useState<RegistrationRecord | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  // 1. Periksa sesi login
+  // 1. Periksa sesi login (wajib Firebase Auth — tidak ada fallback lokal)
   useEffect(() => {
     if (isFirebaseConfigured() && auth) {
       const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -70,65 +69,74 @@ export default function AdminDashboardPage() {
           setAdminEmail(user.email || "");
           setAuthLoading(false);
         } else {
-          // Cek fallback localStorage dev
-          const localEmail = typeof window !== "undefined" ? localStorage.getItem("admin_auth_email") : null;
-          if (localEmail) {
-            setAdminEmail(localEmail);
-            setAuthLoading(false);
-          } else {
-            router.push("/admin/login");
-          }
+          setCurrentUser(null);
+          setAuthLoading(false);
+          router.push("/admin/login");
         }
       });
       return () => unsubscribe();
     } else {
-      // Offline / dev mode fallback
-      const localEmail = typeof window !== "undefined" ? localStorage.getItem("admin_auth_email") : null;
-      if (localEmail) {
-        setAdminEmail(localEmail);
-        setAuthLoading(false);
-      } else {
-        router.push("/admin/login");
-      }
+      // Firebase client tidak terkonfigurasi: tidak ada cara sah untuk masuk
+      setAuthLoading(false);
+      router.push("/admin/login");
     }
   }, [router]);
 
-  // 2. Ambil data pendaftaran dari Cloud Firestore atau Admin API
+  // Ambil Firebase ID Token untuk dipakai memanggil API admin
+  const getAuthToken = async (): Promise<string | null> => {
+    if (!auth?.currentUser) return null;
+    try {
+      return await auth.currentUser.getIdToken();
+    } catch {
+      return null;
+    }
+  };
+
+  // Keluarkan sesi dan kembali ke halaman login
+  const forceSignOut = async () => {
+    if (auth) {
+      await signOut(auth);
+    }
+    router.push("/admin/login");
+  };
+
+  // 2. Ambil data pendaftaran dari Admin API (terautentikasi Firebase ID Token)
   const fetchRegistrations = async () => {
     setDataLoading(true);
     setErrorMessage(null);
     try {
-      let loadedRecords: RegistrationRecord[] = [];
-
-      // A. Coba ambil langsung dari Cloud Firestore menggunakan Client SDK (authenticated admin)
-      const clientDb = getClientDb();
-      if (clientDb && auth?.currentUser) {
-        try {
-          const q = query(collection(clientDb, "registrations"), orderBy("createdAt", "desc"));
-          const snap = await getDocs(q);
-          if (!snap.empty) {
-            loadedRecords = snap.docs.map((d) => d.data() as RegistrationRecord);
-          }
-        } catch (firestoreErr) {
-          console.warn("Direct Firestore read in Admin Dashboard:", firestoreErr);
-        }
+      const token = await getAuthToken();
+      if (!token) {
+        await forceSignOut();
+        return;
       }
 
-      // B. Fallback ke Admin API route jika direct Firestore belum mendapatkan data
-      if (loadedRecords.length === 0) {
-        const res = await fetch("/api/admin/registrations", {
-          headers: {
-            "x-admin-email": adminEmail,
-          },
-        });
+      const res = await fetch("/api/admin/registrations", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-        const json = await res.json();
-        if (res.ok && json.success && Array.isArray(json.data)) {
-          loadedRecords = json.data;
-        }
+      if (res.status === 401) {
+        // Token kedaluwarsa / sesi tidak valid
+        setErrorMessage("Sesi telah berakhir. Silakan masuk kembali.");
+        await forceSignOut();
+        return;
       }
 
-      setRegistrations(loadedRecords);
+      const json = await res.json();
+      if (res.status === 403) {
+        // Terautentikasi tetapi bukan pengelola resmi
+        setErrorMessage(json.error || "Akses ditolak. Akun ini bukan pengelola resmi.");
+        await forceSignOut();
+        return;
+      }
+
+      if (res.ok && json.success && Array.isArray(json.data)) {
+        setRegistrations(json.data);
+      } else {
+        setErrorMessage(json.error || "Gagal mengambil data pendaftaran.");
+      }
     } catch (err: any) {
       console.error("Fetch error:", err);
       setErrorMessage(err.message || "Gagal menghubungi server database.");
@@ -146,13 +154,7 @@ export default function AdminDashboardPage() {
   // 3. Logout action
   const handleLogout = async () => {
     if (confirm("Apakah Anda yakin ingin keluar dari Dashboard Admin?")) {
-      if (auth) {
-        await signOut(auth);
-      }
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("admin_auth_email");
-      }
-      router.push("/admin/login");
+      await forceSignOut();
     }
   };
 
@@ -165,47 +167,45 @@ export default function AdminDashboardPage() {
     setSaveSuccessNotice(false);
   };
 
-  // 5. Simpan perubahan detail (Status, Jadwal, Catatan Internal)
+  // 5. Simpan perubahan detail (Status, Jadwal, Catatan Internal) via Admin API
   const handleSaveDetail = async () => {
     if (!selectedRecord) return;
     setSaveLoading(true);
 
     try {
-      // A. Update langsung ke Cloud Firestore via Client SDK
-      const clientDb = getClientDb();
-      if (clientDb && auth?.currentUser) {
-        try {
-          await updateDoc(doc(clientDb, "registrations", selectedRecord.id), {
-            status: editStatus,
-            agreedSchedule: editAgreedSchedule,
-            adminNotes: editAdminNotes,
-            updatedAt: new Date().toISOString(),
-          });
-        } catch (clientErr) {
-          console.warn("Direct Firestore update error:", clientErr);
-        }
+      const token = await getAuthToken();
+      if (!token) {
+        await forceSignOut();
+        return;
       }
 
-      // B. Panggil juga Admin API route
-      try {
-        await fetch("/api/admin/registrations", {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            "x-admin-email": adminEmail,
-          },
-          body: JSON.stringify({
-            id: selectedRecord.id,
-            status: editStatus,
-            agreedSchedule: editAgreedSchedule,
-            adminNotes: editAdminNotes,
-          }),
-        });
-      } catch (apiErr) {
-        console.warn("Admin API patch error:", apiErr);
+      const res = await fetch("/api/admin/registrations", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id: selectedRecord.id,
+          status: editStatus,
+          agreedSchedule: editAgreedSchedule,
+          adminNotes: editAdminNotes,
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (res.status === 401 || res.status === 403) {
+        setErrorMessage(json.error || "Sesi tidak valid. Silakan masuk kembali.");
+        await forceSignOut();
+        return;
       }
 
-      // Update state lokal
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Gagal menyimpan perubahan.");
+      }
+
+      // Update state lokal hanya setelah server mengonfirmasi sukses
       setRegistrations((prev) =>
         prev.map((r) =>
           r.id === selectedRecord.id
@@ -234,38 +234,41 @@ export default function AdminDashboardPage() {
       setSaveSuccessNotice(true);
       setTimeout(() => setSaveSuccessNotice(false), 3000);
     } catch (err: any) {
-      alert("Error: " + err.message);
+      alert("Gagal menyimpan perubahan: " + (err.message || "kesalahan tidak diketahui"));
     } finally {
       setSaveLoading(false);
     }
   };
 
-  // 6. Hapus pendaftaran
+  // 6. Hapus pendaftaran via Admin API
   const handleDeleteConfirm = async () => {
     if (!deleteConfirmRecord) return;
     setDeleteLoading(true);
 
     try {
-      // A. Hapus langsung dari Cloud Firestore via Client SDK
-      const clientDb = getClientDb();
-      if (clientDb && auth?.currentUser) {
-        try {
-          await deleteDoc(doc(clientDb, "registrations", deleteConfirmRecord.id));
-        } catch (clientErr) {
-          console.warn("Direct Firestore delete error:", clientErr);
-        }
+      const token = await getAuthToken();
+      if (!token) {
+        await forceSignOut();
+        return;
       }
 
-      // B. Panggil juga Admin API route
-      try {
-        await fetch(`/api/admin/registrations?id=${deleteConfirmRecord.id}`, {
-          method: "DELETE",
-          headers: {
-            "x-admin-email": adminEmail,
-          },
-        });
-      } catch (apiErr) {
-        console.warn("Admin API delete error:", apiErr);
+      const res = await fetch(`/api/admin/registrations?id=${encodeURIComponent(deleteConfirmRecord.id)}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (res.status === 401 || res.status === 403) {
+        setErrorMessage(json.error || "Sesi tidak valid. Silakan masuk kembali.");
+        await forceSignOut();
+        return;
+      }
+
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Gagal menghapus pendaftaran.");
       }
 
       setRegistrations((prev) => prev.filter((r) => r.id !== deleteConfirmRecord.id));
@@ -274,7 +277,7 @@ export default function AdminDashboardPage() {
       }
       setDeleteConfirmRecord(null);
     } catch (err: any) {
-      alert("Gagal menghapus: " + err.message);
+      alert("Gagal menghapus: " + (err.message || "kesalahan tidak diketahui"));
     } finally {
       setDeleteLoading(false);
     }

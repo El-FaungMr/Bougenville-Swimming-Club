@@ -3,17 +3,71 @@ import { PROGRAMS } from "@/lib/constants";
 import { RegistrationRecord } from "@/lib/types";
 import { saveRegistration } from "@/lib/server-db";
 
+export const dynamic = "force-dynamic";
+
 function generateRegistrationId(): string {
+  const bytes = new Uint8Array(3);
+  crypto.getRandomValues(bytes);
+  const randomChars = Array.from(bytes)
+    .map((b) => b.toString(36).padStart(2, "0"))
+    .join("")
+    .substring(0, 3)
+    .toUpperCase();
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
-  const randomChars = Math.random().toString(36).substring(2, 6).toUpperCase();
   return `BSC-${year}${month}${day}-${randomChars}`;
+}
+
+// ---- Rate limit sederhana (in-memory, per instance serverless) ----
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 menit
+
+const globalForRate = globalThis as unknown as {
+  _regRateStore?: Map<string, { count: number; windowStart: number }>;
+};
+const rateStore = globalForRate._regRateStore || new Map();
+globalForRate._regRateStore = rateStore;
+
+function checkRateLimit(ip: string): { allowed: boolean; retryAfterSeconds?: number } {
+  const now = Date.now();
+  const entry = rateStore.get(ip);
+
+  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
+    rateStore.set(ip, { count: 1, windowStart: now });
+    return { allowed: true };
+  }
+
+  if (entry.count >= RATE_LIMIT_MAX) {
+    const retryAfterSeconds = Math.ceil((RATE_LIMIT_WINDOW_MS - (now - entry.windowStart)) / 1000);
+    return { allowed: false, retryAfterSeconds };
+  }
+
+  entry.count += 1;
+  return { allowed: true };
+}
+
+function getClientIp(request: NextRequest): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
 }
 
 export async function POST(request: NextRequest) {
   try {
+    // 0. Rate limit per IP untuk memperlambat spam bot
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(ip);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Terlalu banyak permintaan pendaftaran. Silakan coba lagi dalam ${Math.ceil((rl.retryAfterSeconds || 0) / 60)} menit.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds || 600) } }
+      );
+    }
+
     const body = await request.json();
 
     // 1. Honeypot check untuk mencegah bot spam
