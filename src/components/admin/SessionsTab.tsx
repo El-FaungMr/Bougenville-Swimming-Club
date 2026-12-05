@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import {
+  PROGRESS_SKILLS,
   SESSION_PROGRAMS,
   SESSION_STATUSES,
   type AttendanceRecord,
@@ -25,6 +26,7 @@ import {
   type Coach,
   type Guardian,
   type Location,
+  type ProgressReport,
   type SaveAttendanceResult,
   type SessionBalanceChange,
   type Student,
@@ -61,6 +63,14 @@ function formatDate(date: string): string {
 
 export function renewalMessage(guardian: Guardian, student: Student): string {
   return `Halo Bapak/Ibu ${guardian.fullName}, kami dari admin Bougenville Swimming Club. Sisa kuota latihan ananda ${student.fullName} saat ini tinggal ${student.remainingSessions} sesi. Yuk perpanjang paket latihannya agar jadwal renang ananda tetap berlanjut. Terima kasih.`;
+}
+
+export function sessionReminderMessage(guardian: Guardian, student: Student, session: TrainingSession, locationName: string): string {
+  return `Halo Bapak/Ibu ${guardian.fullName}, mengingatkan jadwal latihan renang Bougenville Swimming Club untuk ananda ${student.fullName} pada:\n📅 ${formatDate(session.date)}\n⏰ Pukul ${session.startTime} - ${session.endTime}\n📍 Lokasi: ${locationName}\nMohon hadir tepat waktu. Terima kasih.`;
+}
+
+export function progressReportMessage(guardian: Guardian, student: Student, session: TrainingSession, report: { focusSkill: string; levelNote: string; coachFeedback: string; parentSummary: string; sessionDate: string }): string {
+  return `Halo Bapak/Ibu ${guardian.fullName}, berikut Laporan Perkembangan Latihan Renang Bougenville Swimming Club untuk ananda ${student.fullName} (${report.sessionDate}):\n🎯 Fokus Latihan: ${report.focusSkill}\n⭐ Catatan Level: ${report.levelNote}\n💬 Feedback Pelatih: ${report.coachFeedback}\n📝 Ringkasan untuk Orang Tua: ${report.parentSummary}\nTerima kasih.`;
 }
 
 /** Memuat daftar jadwal dari API Fase 4. */
@@ -463,7 +473,9 @@ export default function SessionsTab({
           session={attendanceFor}
           studentById={studentById}
           guardianById={guardianById}
+          locationName={locationById.get(attendanceFor.locationId)?.name || "Kolam"}
           request={request}
+          notify={notify}
           onClose={() => setAttendanceFor(null)}
           onSaved={async (result) => {
             await Promise.all([reload(), reloadStudents()]);
@@ -486,14 +498,18 @@ function AttendancePanel({
   session,
   studentById,
   guardianById,
+  locationName,
   request,
+  notify,
   onClose,
   onSaved,
 }: {
   session: TrainingSession;
   studentById: Map<string, Student>;
   guardianById: Map<string, Guardian>;
+  locationName: string;
   request: AdminRequest;
+  notify: (type: "success" | "error", message: string) => void;
   onClose: () => void;
   onSaved: (result: SaveAttendanceResult) => Promise<void>;
 }) {
@@ -503,6 +519,7 @@ function AttendancePanel({
   const [existing, setExisting] = useState<Record<string, AttendanceRecord>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [reportStudent, setReportStudent] = useState<Student | null>(null);
 
   useEffect(() => {
     let cancelled = false;

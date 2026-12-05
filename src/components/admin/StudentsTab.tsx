@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Edit, Loader2, Minus, Phone, Plus, PlusCircle, Search, Trash2, UserPlus } from "lucide-react";
 import {
   GENDERS,
@@ -8,6 +8,7 @@ import {
   STUDENT_PROGRAMS,
   STUDENT_STATUSES,
   type Guardian,
+  type ProgressReport,
   type Student,
 } from "@/types/academy";
 import type { AdminRequest } from "./academy-client";
@@ -90,6 +91,29 @@ export default function StudentsTab({
   const [deleting, setDeleting] = useState<Student | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [sessionBusy, setSessionBusy] = useState<string | null>(null);
+  const [studentProgressReports, setStudentProgressReports] = useState<ProgressReport[]>([]);
+  const [loadingReports, setLoadingReports] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (editing && editing !== "new") {
+      setLoadingReports(true);
+      request<ProgressReport[]>("GET", `/api/admin/progress-reports?studentId=${editing.id}`).then((res) => {
+        if (cancelled) return;
+        setLoadingReports(false);
+        if (res.ok && Array.isArray(res.data)) {
+          setStudentProgressReports(res.data);
+        } else {
+          setStudentProgressReports([]);
+        }
+      });
+    } else {
+      setStudentProgressReports([]);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [editing, request]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -404,6 +428,31 @@ export default function StudentsTab({
           <Field label="Catatan medis / khusus">
             <textarea rows={3} className={inputClass} value={form.medicalNotes} onChange={(e) => set("medicalNotes", e.target.value)} data-testid="student-form-medical-input" />
           </Field>
+          {editing !== "new" && (
+            <div className="space-y-2 pt-4 border-t border-slate-200" data-testid="student-progress-reports-section">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-brand-700">Riwayat Laporan Perkembangan Anak</h4>
+              {loadingReports ? (
+                <div className="py-4 text-center"><Loader2 className="w-5 h-5 animate-spin text-brand-600 mx-auto" /></div>
+              ) : studentProgressReports.length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada riwayat laporan perkembangan.</p>
+              ) : (
+                <ul className="space-y-2 max-h-60 overflow-y-auto">
+                  {studentProgressReports.map((r) => (
+                    <li key={r.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                        <span>📅 {r.sessionDate}</span>
+                        <span className="text-brand-700">{r.focusSkill}</span>
+                      </div>
+                      <p className="text-xs text-slate-600"><strong>Level / Catatan:</strong> {r.levelNote}</p>
+                      {r.coachFeedback && <p className="text-xs text-slate-600"><strong>Feedback:</strong> {r.coachFeedback}</p>}
+                      {r.parentSummary && <p className="text-xs text-slate-600"><strong>Untuk Orang Tua:</strong> {r.parentSummary}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
         </Modal>
       )}
 

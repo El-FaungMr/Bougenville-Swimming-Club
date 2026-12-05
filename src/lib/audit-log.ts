@@ -20,7 +20,8 @@ export type AuditAction =
   | "registration.convert"
   | `${"guardian" | "student" | "coach" | "location" | "session"}.${"create" | "update" | "delete"}`
   | "attendance.record"
-  | "student.sessions_adjust";
+  | "student.sessions_adjust"
+  | "progress_report.save";
 
 export interface AuditFieldChange {
   from: unknown;

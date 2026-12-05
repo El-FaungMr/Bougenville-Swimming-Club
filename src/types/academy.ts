@@ -35,6 +35,7 @@ export const GENDERS = ["male", "female", "unspecified"] as const;
 export const SESSION_COLLECTIONS = {
   trainingSessions: "trainingSessions",
   attendance: "attendance",
+  progressReports: "progressReports",
 } as const;
 
 export const SESSION_PROGRAMS = [...STUDENT_PROGRAMS, "Mixed"] as const;
@@ -168,3 +169,32 @@ export interface SaveAttendanceResult {
   /** Murid yang hadir tetapi kuotanya sudah 0 (tidak dipotong). */
   quotaExhausted: string[];
 }
+
+// ---- Fase 5: Laporan Perkembangan Anak (Progress Reports) ----
+export const PROGRESS_SKILLS = [
+  "Water Confidence (Pengenalan Air)",
+  "Bobbing & Breathing (Pernapasan)",
+  "Kicking Mechanics (Gerakan Kaki)",
+  "Freestyle Arm Entry & Pull (Gaya Bebas)",
+  "Backstroke Technique (Gaya Punggung)",
+  "Breaststroke Timing (Gaya Dada)",
+  "Butterfly Coordination (Gaya Kupu-kupu)",
+  "Endurance & Stamina (Daya Tahan)",
+] as const;
+
+export type ProgressSkill = (typeof PROGRESS_SKILLS)[number];
+
+export interface ProgressReport extends Timestamps {
+  id: string;
+  sessionId: string;
+  studentId: string;
+  coachId: string;
+  sessionDate: string; // YYYY-MM-DD
+  focusSkill: string;
+  levelNote: string;
+  coachFeedback: string;
+  parentSummary: string;
+}
+
+export type ProgressReportInput = Omit<ProgressReport, "id" | "createdAt" | "updatedAt">;
+

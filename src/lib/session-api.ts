@@ -6,9 +6,11 @@ import {
   createSession,
   deleteSession,
   listAttendance,
+  listProgressReports,
   listSessions,
   parseSessionFilters,
   saveAttendance,
+  saveProgressReport,
   updateSession,
 } from "./academy-service";
 import { ACADEMY_COLLECTIONS, SESSION_COLLECTIONS, type SessionBalanceChange, type TrainingSession } from "@/types/academy";
@@ -176,5 +178,38 @@ export async function attendancePOST(request: NextRequest, { params }: Ctx) {
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
     return errorResponse(error, "POST /api/admin/sessions/[id]/attendance");
+  }
+}
+
+export async function progressReportsGET(request: NextRequest) {
+  const auth = await guard(request);
+  if (auth instanceof NextResponse) return auth;
+  try {
+    const url = new URL(request.url);
+    const studentId = url.searchParams.get("studentId") || undefined;
+    const sessionId = url.searchParams.get("sessionId") || undefined;
+    const data = await listProgressReports({ studentId, sessionId });
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    return errorResponse(error, "GET /api/admin/progress-reports");
+  }
+}
+
+export async function progressReportsPOST(request: NextRequest) {
+  const auth = await guard(request);
+  if (auth instanceof NextResponse) return auth;
+  try {
+    const body = await readJson(request);
+    const data = await saveProgressReport(body);
+    await logAdminAudit({
+      actorEmail: auth.email || "unknown",
+      action: "progress_report.save",
+      targetCollection: SESSION_COLLECTIONS.progressReports,
+      targetId: data.id,
+      changes: { saved: true, studentId: data.studentId, sessionId: data.sessionId, focusSkill: data.focusSkill },
+    });
+    return NextResponse.json({ success: true, data }, { status: 201 });
+  } catch (error) {
+    return errorResponse(error, "POST /api/admin/progress-reports");
   }
 }
