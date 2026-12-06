@@ -158,7 +158,8 @@ function buildReportHtml(
     </div>
     <div class="signature-box">
       <div style="font-size:11px; margin-bottom:3px;">Karawang, ${todayFormatted}</div>
-      <img src="/signature-fahd.png" alt="Tanda Tangan Head Coach" class="sign-img" onerror="this.style.display='none'" />
+      <img src="/signature-fahd.png.jpg" alt="Tanda Tangan Head Coach" class="sign-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+      <div style="font-size:9px; color:#ef4444; display:none; margin-top:2px;">Path error: /signature-fahd.png.jpg</div>
       <div class="sign-line"></div>
       <div class="sign-name">Fahd Maulana Malik Akbar</div>
       <div class="sign-title">Head Coach Bougenville Swimming Club</div>
@@ -326,6 +327,8 @@ export function printProgressReportPdf(
     </div>
     <div class="signature-box">
       <div style="font-size:12px; margin-bottom:4px;">Karawang, ${new Date().toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+      <img src="/signature-fahd.png.jpg" alt="Tanda Tangan Head Coach" class="sign-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+      <div style="font-size:9px; color:#ef4444; display:none; margin-top:2px;">Path error: /signature-fahd.png.jpg</div>
       <div class="sign-line"></div>
       <div class="sign-name">Fahd Maulana Malik Akbar</div>
       <div class="sign-title">Head Coach Bougenville Swimming Club</div>

@@ -10,7 +10,6 @@ function formatIndonesianDate(dateStr: string): string {
   const d = new Date(`${dateStr}T00:00:00`);
   if (isNaN(d.getTime())) return dateStr;
   return d.toLocaleDateString("id-ID", {
-    weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -139,8 +138,20 @@ export default async function RaporPage({ params }: { params: { id: string } }) 
             <div className="text-center w-60 shrink-0 space-y-2">
               <p className="text-xs font-medium text-slate-600">Karawang, {dateFormatted}</p>
               <p className="text-xs font-bold text-slate-800">Head Coach BSC Karawang</p>
-              <div className="h-20 flex items-center justify-center relative">
-                <img src="/signature-fahd.png" alt="Tanda Tangan Head Coach" className="max-h-16 object-contain" />
+              <div className="h-20 flex flex-col items-center justify-center relative">
+                <img 
+                  src="/signature-fahd.png.jpg" 
+                  alt="Tanda Tangan Head Coach" 
+                  className="max-h-16 object-contain"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    const errEl = target.nextElementSibling as HTMLElement;
+                    if (errEl) errEl.style.display = "block";
+                  }}
+                />
+                <span className="text-[10px] text-red-500 hidden mt-1" data-testid="img-error-indicator">
+                  Path error: /signature-fahd.png.jpg gagal dimuat
+                </span>
               </div>
               <div className="border-b-2 border-slate-900 pb-1">
                 <p className="font-extrabold text-sm text-slate-900">Fahd Maulana Malik Akbar</p>
