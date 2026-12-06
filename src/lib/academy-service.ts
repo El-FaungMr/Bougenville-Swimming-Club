@@ -1010,7 +1010,7 @@ export async function listProgressReports(filters: ProgressReportFilters): Promi
   }
   const snap = await q.get();
   const list = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProgressReport));
-  return list.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  return list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 }
 
 export async function saveProgressReport(body: unknown): Promise<ProgressReport> {
@@ -1131,13 +1131,13 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
   const coachMap = new Map<string, string>();
   coachesSnap.docs.forEach((d) => coachMap.set(d.id, (d.data() as any).fullName || "Pelatih"));
 
-  const sessionsSnap = await db
-    .collection(SESSION_COLLECTIONS.trainingSessions)
-    .where("status", "==", "scheduled")
-    .orderBy("date", "asc")
-    .get();
+  const sessionsMap = new Map<string, TrainingSession>();
+  const allSessionsSnap = await db.collection(SESSION_COLLECTIONS.trainingSessions).get();
+  allSessionsSnap.docs.forEach((d) => sessionsMap.set(d.id, d.data() as TrainingSession));
 
-  const allScheduledSessions = sessionsSnap.docs.map((d) => d.data() as TrainingSession);
+  const allScheduledSessions = Array.from(sessionsMap.values())
+    .filter((s) => s.status === "scheduled")
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   const attendanceSnap = studentIds.length > 0
     ? await db
@@ -1147,10 +1147,6 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     : { docs: [] };
 
   const allAttendance = attendanceSnap.docs.map((d) => d.data() as AttendanceRecord);
-
-  const sessionsMap = new Map<string, TrainingSession>();
-  const allSessionsSnap = await db.collection(SESSION_COLLECTIONS.trainingSessions).get();
-  allSessionsSnap.docs.forEach((d) => sessionsMap.set(d.id, d.data() as TrainingSession));
 
   const studentsOverview = await Promise.all(
     studentsData.map(async (student) => {
