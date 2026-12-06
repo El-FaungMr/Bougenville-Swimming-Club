@@ -421,8 +421,15 @@ export default function StudentsTab({
                 {STUDENT_STATUSES.map((s) => <option key={s} value={s}>{STUDENT_STATUS_LABEL[s]}</option>)}
               </select>
             </Field>
-            <Field label="Sisa pertemuan">
-              <input type="number" min={0} max={500} inputMode="numeric" className={inputClass} value={form.remainingSessions} onChange={(e) => set("remainingSessions", e.target.value)} data-testid="student-form-sessions-input" />
+            <Field label="Sisa pertemuan (Sesi)">
+              <div className="space-y-2">
+                <input type="number" min={0} max={500} inputMode="numeric" className={inputClass} value={form.remainingSessions} onChange={(e) => set("remainingSessions", e.target.value)} data-testid="student-form-sessions-input" />
+                <div className="flex flex-wrap gap-1.5" data-testid="student-session-quick-buttons">
+                  <button type="button" className="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 text-xs font-bold border border-brand-200 hover:bg-brand-100 min-h-[32px]" onClick={() => set("remainingSessions", String(Math.max(0, Number(form.remainingSessions || 0) + 1)))}>+1 Sesi</button>
+                  <button type="button" className="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 text-xs font-bold border border-brand-200 hover:bg-brand-100 min-h-[32px]" onClick={() => set("remainingSessions", String(Math.max(0, Number(form.remainingSessions || 0) + 4)))}>+4 Sesi</button>
+                  <button type="button" className="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 text-xs font-bold border border-brand-200 hover:bg-brand-100 min-h-[32px]" onClick={() => set("remainingSessions", String(Math.max(0, Number(form.remainingSessions || 0) + 8)))}>+8 Sesi</button>
+                </div>
+              </div>
             </Field>
           </div>
           <Field label="Catatan medis / khusus">

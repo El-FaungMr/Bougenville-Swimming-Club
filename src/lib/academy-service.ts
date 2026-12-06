@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type { DocumentReference, Firestore, Query, Transaction } from "firebase-admin/firestore";
 import { getAdminFirestore } from "./firebase-admin";
 import { REGISTRATION_ACCEPTED_STATUS } from "./constants";
@@ -16,6 +17,7 @@ import {
   type StudentLevel,
   type StudentProgram,
   type ProgressReport,
+  type ParentPortalOverview,
   ATTENDANCE_STATUSES,
   SESSION_COLLECTIONS,
   SESSION_PROGRAMS,
@@ -341,6 +343,10 @@ export async function createEntity<E extends AcademyEntity>(
     }
   }
 
+  if (entity === "guardians") {
+    (data as any).portalToken = crypto.randomBytes(16).toString("hex");
+    (data as any).portalEnabled = true;
+  }
   const ref = db.collection(ACADEMY_COLLECTIONS[entity]).doc();
   const ts = nowIso();
   const record = { ...data, id: ref.id, createdAt: ts, updatedAt: ts } as AcademyEntityMap[E];
@@ -567,6 +573,8 @@ export async function convertRegistrationToStudent(
         phone,
         email: "",
         address: "",
+        portalToken: crypto.randomBytes(16).toString("hex"),
+        portalEnabled: true,
         notes: `Dibuat otomatis dari pendaftaran ${registrationId}.`,
         createdAt: ts,
         updatedAt: ts,
@@ -891,28 +899,62 @@ export async function saveAttendance(sessionId: string, body: unknown, actorEmai
     const balanceChanges: SessionBalanceChange[] = [];
     const quotaExhausted: string[] = [];
 
+    let hadirCount = 0;
+    let izinCount = 0;
+    let alphaCount = 0;
+    let deductedCount = 0;
+    let refundedCount = 0;
+    const lowOrZeroQuotaStudents: string[] = [];
+
     parsed.forEach((p, i) => {
       const prev = attSnaps[i].exists ? (attSnaps[i].data() as AttendanceRecord) : null;
       const stu = stuSnaps[i];
-      let deducted = prev?.sessionDeducted ?? false;
-      const remaining = stu.exists ? Number((stu.data() as Student).remainingSessions) || 0 : 0;
+      let wasDeducted = prev?.sessionDeducted === true;
+      const currentRemaining = stu.exists ? Number((stu.data() as Student).remainingSessions) || 0 : 0;
 
-      if (p.status === "present" && prev?.status !== "present" && !deducted) {
+      const isHadir = p.status === "hadir" || p.status === "present";
+      const isAlpha = p.status === "alpha" || p.status === "absent";
+      const isIzin = p.status === "izin" || p.status === "excused";
+
+      if (isHadir) hadirCount++;
+      else if (isIzin) izinCount++;
+      else if (isAlpha) alphaCount++;
+
+      const shouldDeductNow = isHadir || isAlpha;
+      let deducted = wasDeducted;
+
+      // Kasus A: !wasDeducted && shouldDeductNow
+      if (!wasDeducted && shouldDeductNow) {
         if (!stu.exists) throw new AcademyError(400, `Murid ${p.studentId} sudah tidak ada.`);
-        if (remaining > 0) {
-          tx.update(stuRefs[i], { remainingSessions: remaining - 1, updatedAt: ts });
-          balanceChanges.push({ studentId: p.studentId, from: remaining, to: remaining - 1, reason: "attendance.present" });
+        if (currentRemaining > 0) {
+          const to = Math.max(0, currentRemaining - 1);
+          tx.update(stuRefs[i], { remainingSessions: to, updatedAt: ts });
+          balanceChanges.push({ studentId: p.studentId, from: currentRemaining, to, reason: "attendance.present" });
           deducted = true;
+          deductedCount++;
+          if (to <= 1) lowOrZeroQuotaStudents.push(p.studentId);
         } else {
           quotaExhausted.push(p.studentId);
+          lowOrZeroQuotaStudents.push(p.studentId);
+          deducted = false;
         }
-      } else if (p.status !== "present" && deducted) {
+      } 
+      // Kasus B: wasDeducted && !shouldDeductNow (e.g. changed to "izin" / "excused")
+      else if (wasDeducted && !shouldDeductNow) {
         if (stu.exists) {
-          const to = Math.min(500, remaining + 1);
+          const to = Math.min(500, currentRemaining + 1);
           tx.update(stuRefs[i], { remainingSessions: to, updatedAt: ts });
-          balanceChanges.push({ studentId: p.studentId, from: remaining, to, reason: "attendance.corrected" });
+          balanceChanges.push({ studentId: p.studentId, from: currentRemaining, to, reason: "attendance.corrected" });
+          refundedCount++;
+          if (to <= 1) lowOrZeroQuotaStudents.push(p.studentId);
         }
         deducted = false;
+      } 
+      // Kasus C: wasDeducted === shouldDeductNow
+      else {
+        if (stu.exists && currentRemaining <= 1) {
+          lowOrZeroQuotaStudents.push(p.studentId);
+        }
       }
 
       const rec: AttendanceRecord = {
@@ -931,9 +973,23 @@ export async function saveAttendance(sessionId: string, body: unknown, actorEmai
 
     const sessionStatus = session.status === "scheduled" ? "completed" : session.status;
     tx.update(sessionRef, { status: sessionStatus, updatedAt: ts });
-    return { sessionId, sessionStatus, attendance, balanceChanges, quotaExhausted };
+    return {
+      sessionId,
+      sessionStatus,
+      attendance,
+      balanceChanges,
+      quotaExhausted,
+      hadirCount,
+      izinCount,
+      alphaCount,
+      deductedCount,
+      refundedCount,
+      lowOrZeroQuotaStudents: Array.from(new Set(lowOrZeroQuotaStudents)),
+    };
   });
 }
+
+export const recordSessionAttendance = saveAttendance;
 
 // ---------------------------------------------------------------
 // Fase 5: Laporan Perkembangan Anak (Progress Reports)
@@ -990,4 +1046,164 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
 
   await ref.set(data, { merge: true });
   return data;
+}
+
+// ---------------------------------------------------------------
+// Fase 6: Parent Portal (Dasbor Orang Tua)
+// ---------------------------------------------------------------
+
+export function maskPhone(phone: string): string {
+  const digits = (phone || "").replace(/[^0-9]/g, "");
+  let national = digits;
+  if (national.startsWith("62")) national = "0" + national.slice(2);
+  if (national.length <= 6) return national;
+  const start = national.slice(0, 4);
+  const end = national.slice(-4);
+  return `${start}****${end}`;
+}
+export async function ensureGuardianPortalToken(guardianId: string): Promise<{ portalToken: string; portalEnabled: boolean }> {
+  const db = requireDb();
+  const ref = db.collection(ACADEMY_COLLECTIONS.guardians).doc(guardianId);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new AcademyError(404, "Data wali tidak ditemukan.");
+  }
+  const data = snap.data() as Guardian;
+  if (data.portalToken && typeof data.portalToken === "string" && data.portalToken.trim().length > 0) {
+    if (data.portalEnabled === undefined) {
+      await ref.update({ portalEnabled: true, updatedAt: nowIso() });
+      return { portalToken: data.portalToken, portalEnabled: true };
+    }
+    return { portalToken: data.portalToken, portalEnabled: data.portalEnabled ?? true };
+  }
+
+  const portalToken = crypto.randomBytes(16).toString("hex");
+  const ts = nowIso();
+  await ref.update({
+    portalToken,
+    portalEnabled: true,
+    updatedAt: ts,
+  });
+  return { portalToken, portalEnabled: true };
+}
+
+export async function getParentPortalOverview(portalToken: string): Promise<ParentPortalOverview> {
+  const db = requireDb();
+  if (!portalToken || typeof portalToken !== "string" || !portalToken.trim()) {
+    throw new AcademyError(401, "Token portal orang tua tidak valid.");
+  }
+
+  const gSnap = await db
+    .collection(ACADEMY_COLLECTIONS.guardians)
+    .where("portalToken", "==", portalToken.trim())
+    .limit(1)
+    .get();
+
+  if (gSnap.empty) {
+    throw new AcademyError(404, "Akses portal tidak ditemukan atau token kedaluwarsa.");
+  }
+
+  const gDoc = gSnap.docs[0];
+  const guardian = gDoc.data() as Guardian;
+
+  if (guardian.portalEnabled === false) {
+    throw new AcademyError(403, "Akses Portal Orang Tua telah dinonaktifkan oleh administrator.");
+  }
+
+  const ts = nowIso();
+  await gDoc.ref.update({ portalLastAccessedAt: ts });
+
+  const studentsSnap = await db
+    .collection(ACADEMY_COLLECTIONS.students)
+    .where("guardianId", "==", guardian.id)
+    .get();
+
+  const studentsData = studentsSnap.docs.map((d) => d.data() as Student);
+  const studentIds = studentsData.map((s) => s.id);
+
+  const todayStr = ts.slice(0, 10);
+
+  const locationsSnap = await db.collection(ACADEMY_COLLECTIONS.locations).get();
+  const locationMap = new Map<string, string>();
+  locationsSnap.docs.forEach((d) => locationMap.set(d.id, (d.data() as any).name || "Kolam"));
+
+  const coachesSnap = await db.collection(ACADEMY_COLLECTIONS.coaches).get();
+  const coachMap = new Map<string, string>();
+  coachesSnap.docs.forEach((d) => coachMap.set(d.id, (d.data() as any).fullName || "Pelatih"));
+
+  const sessionsSnap = await db
+    .collection(SESSION_COLLECTIONS.trainingSessions)
+    .where("status", "==", "scheduled")
+    .orderBy("date", "asc")
+    .get();
+
+  const allScheduledSessions = sessionsSnap.docs.map((d) => d.data() as TrainingSession);
+
+  const attendanceSnap = studentIds.length > 0
+    ? await db
+        .collection(SESSION_COLLECTIONS.attendance)
+        .where("studentId", "in", studentIds.slice(0, 10))
+        .get()
+    : { docs: [] };
+
+  const allAttendance = attendanceSnap.docs.map((d) => d.data() as AttendanceRecord);
+
+  const sessionsMap = new Map<string, TrainingSession>();
+  const allSessionsSnap = await db.collection(SESSION_COLLECTIONS.trainingSessions).get();
+  allSessionsSnap.docs.forEach((d) => sessionsMap.set(d.id, d.data() as TrainingSession));
+
+  const studentsOverview = await Promise.all(
+    studentsData.map(async (student) => {
+      const studentUpcoming = allScheduledSessions
+        .filter((s) => s.studentIds.includes(student.id) && s.date >= todayStr)
+        .slice(0, 5)
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          date: s.date,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          locationName: locationMap.get(s.locationId) || "Kolam Renang",
+          coachName: coachMap.get(s.coachId) || "Tim Pelatih",
+        }));
+
+      const studentAttendance = allAttendance
+        .filter((a) => a.studentId === student.id)
+        .map((a) => {
+          const sess = sessionsMap.get(a.sessionId);
+          return {
+            sessionId: a.sessionId,
+            date: sess?.date || "",
+            title: sess?.title || "Sesi Latihan",
+            status: a.status,
+            sessionDeducted: a.sessionDeducted,
+          };
+        })
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 10);
+
+      const progressReports = await listProgressReports({ studentId: student.id });
+
+      return {
+        id: student.id,
+        fullName: student.fullName,
+        program: student.program,
+        level: student.level,
+        status: student.status,
+        remainingSessions: student.remainingSessions,
+        upcomingSessions: studentUpcoming,
+        recentAttendance: studentAttendance,
+        progressReports,
+      };
+    })
+  );
+
+  return {
+    guardian: {
+      id: guardian.id,
+      fullName: guardian.fullName,
+      phoneMasked: maskPhone(guardian.phone),
+    },
+    students: studentsOverview,
+  };
 }

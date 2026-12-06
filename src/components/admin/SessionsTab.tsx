@@ -44,10 +44,34 @@ export const SESSION_STATUS_LABEL: Record<string, string> = {
 const SESSION_STATUS_TONE: Record<string, string> = { scheduled: "graduated", completed: "on", cancelled: "off" };
 
 const ATTENDANCE_OPTIONS: { value: AttendanceStatus; label: string; active: string }[] = [
-  { value: "present", label: "Hadir", active: "bg-emerald-600 text-white border-emerald-600" },
-  { value: "excused", label: "Izin/Sakit", active: "bg-amber-500 text-white border-amber-500" },
-  { value: "absent", label: "Alpha", active: "bg-rose-600 text-white border-rose-600" },
+  { value: "present", label: "Hadir (-1 Sesi)", active: "bg-emerald-600 text-white border-emerald-600" },
+  { value: "excused", label: "Izin / Sakit (Kuota Tetap)", active: "bg-amber-500 text-white border-amber-500" },
+  { value: "absent", label: "Alpha (-1 Sesi)", active: "bg-rose-600 text-white border-rose-600" },
 ];
+
+export function attendanceSummaryMessage(
+  guardian: Guardian,
+  student: Student,
+  session: TrainingSession,
+  locationName: string,
+  status: AttendanceStatus | undefined,
+  notes: string
+): string {
+  const remaining = student.remainingSessions;
+  const dateStr = formatDate(session.date);
+  const timeStr = `${session.startTime} - ${session.endTime}`;
+  if (status === "present" || status === "hadir") {
+    return `Halo Bapak/Ibu ${guardian.fullName}, konfirmasi kehadiran latihan renang Bougenville Swimming Club untuk ananda ${student.fullName} pada ${dateStr} (${timeStr}, ${locationName}) telah tercatat (Hadir). Sisa kuota sesi ananda saat ini: ${remaining} sesi.${remaining <= 1 ? " Pengingat: Kuota sesi hampir habis, mohon perpanjang paket latihan." : ""}`;
+  }
+  if (status === "absent" || status === "alpha") {
+    return `Halo Bapak/Ibu ${guardian.fullName}, pemberitahuan bahwa ketidakhadiran ananda ${student.fullName} pada sesi latihan ${dateStr} (${timeStr}) tercatat sebagai Alpha tanpa konfirmasi sebelumnya. Sesuai ketentuan klub, 1 kuota sesi tetap terpotong. Sisa kuota sesi ananda saat ini: ${remaining} sesi.`;
+  }
+  if (status === "excused" || status === "izin") {
+    const reason = notes.trim() ? `"${notes.trim()}"` : "Izin/Sakit";
+    return `Halo Bapak/Ibu ${guardian.fullName}, izin/sakit ananda ${student.fullName} pada sesi latihan ${dateStr} (${timeStr}) telah dicatat dengan alasan logis: ${reason}. Sesuai kebijakan klub, kuota sesi ananda aman (tidak dipotong). Sisa kuota sesi ananda saat ini: ${remaining} sesi. Silakan hubungi admin untuk opsi penjadwalan ulang jika tersedia.`;
+  }
+  return `Halo Bapak/Ibu ${guardian.fullName}, informasi absensi latihan renang Bougenville Swimming Club ananda ${student.fullName} pada ${dateStr}. Sisa kuota sesi: ${remaining} sesi. Terima kasih.`;
+}
 
 function todayLocal(): string {
   const d = new Date();
@@ -67,6 +91,10 @@ export function renewalMessage(guardian: Guardian, student: Student): string {
 
 export function sessionReminderMessage(guardian: Guardian, student: Student, session: TrainingSession, locationName: string): string {
   return `Halo Bapak/Ibu ${guardian.fullName}, mengingatkan jadwal latihan renang Bougenville Swimming Club untuk ananda ${student.fullName} pada:\n📅 ${formatDate(session.date)}\n⏰ Pukul ${session.startTime} - ${session.endTime}\n📍 Lokasi: ${locationName}\nMohon hadir tepat waktu. Terima kasih.`;
+}
+export function exhaustedPackageMessage(guardian: Guardian, student: Student): string {
+  const portalUrl = guardian.portalToken ? `${typeof window !== "undefined" ? window.location.origin : ""}/wali/${guardian.portalToken}` : "";
+  return `Halo Bapak/Ibu ${guardian.fullName}, kami dari admin Bougenville Swimming Club. Paket latihan renang ananda ${student.fullName} saat ini sudah habis (0 sesi). ${portalUrl ? `Anda dapat memantau kuota dan progres ananda melalui Parent Portal:\n${portalUrl}\n\n` : ""}Segera daftarkan paket lanjutan agar jadwal latihan ananda tetap berjalan. Terima kasih.`;
 }
 
 export function progressReportMessage(guardian: Guardian, student: Student, session: TrainingSession, report: { focusSkill: string; levelNote: string; coachFeedback: string; parentSummary: string; sessionDate: string }): string {
@@ -516,10 +544,10 @@ function AttendancePanel({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, AttendanceStatus | undefined>>({});
+  const [notesMap, setNotesMap] = useState<Record<string, string>>({});
   const [existing, setExisting] = useState<Record<string, AttendanceRecord>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [reportStudent, setReportStudent] = useState<Student | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -530,12 +558,15 @@ function AttendancePanel({
       if (!res.ok || !res.data) return setLoadError(res.error || "Gagal memuat absensi.");
       const map: Record<string, AttendanceRecord> = {};
       const m: Record<string, AttendanceStatus> = {};
+      const n: Record<string, string> = {};
       for (const a of res.data.attendance) {
         map[a.studentId] = a;
         m[a.studentId] = a.status;
+        if (a.notes) n[a.studentId] = a.notes;
       }
       setExisting(map);
       setMarks(m);
+      setNotesMap(n);
     })();
     return () => {
       cancelled = true;
@@ -545,7 +576,13 @@ function AttendancePanel({
   const markedCount = session.studentIds.filter((id) => marks[id]).length;
 
   const save = async () => {
-    const records = session.studentIds.filter((id) => marks[id]).map((id) => ({ studentId: id, status: marks[id] }));
+    const records = session.studentIds
+      .filter((id) => marks[id])
+      .map((id) => ({
+        studentId: id,
+        status: marks[id],
+        notes: notesMap[id] ?? existing[id]?.notes ?? "",
+      }));
     if (!records.length) return setSaveError("Pilih status minimal untuk satu murid.");
     setSaving(true);
     setSaveError(null);
@@ -591,8 +628,11 @@ function AttendancePanel({
             const g = s ? guardianById.get(s.guardianId) : undefined;
             const low = s ? s.remainingSessions <= 1 : false;
             const prev = existing[id];
+            const currentStatus = marks[id];
+            const currentNotes = notesMap[id] ?? prev?.notes ?? "";
+
             return (
-              <li key={id} className={`rounded-2xl border p-3 space-y-2.5 ${low ? "border-amber-300 bg-amber-50/50" : "border-slate-200"}`} data-testid={`attendance-row-${id}`}>
+              <li key={id} className={`rounded-2xl border p-3.5 space-y-2.5 ${low ? "border-amber-300 bg-amber-50/50" : "border-slate-200 bg-white"}`} data-testid={`attendance-row-${id}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-extrabold text-slate-900 truncate">{s?.fullName || "Murid sudah dihapus"}</p>
@@ -608,21 +648,10 @@ function AttendancePanel({
                     <span className="text-[10px] font-bold uppercase text-slate-500">sisa sesi</span>
                   </div>
                 </div>
-                {low && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold" data-testid="attendance-low-quota-badge">
-                      <AlertTriangle className="w-3.5 h-3.5" /> Kuota hampir habis
-                    </span>
-                    {s && g && (
-                      <a href={waLink(g.phone, renewalMessage(g, s))} target="_blank" rel="noopener noreferrer" className={btn.wa} data-testid="attendance-renewal-wa-link">
-                        <MessageCircle className="w-3.5 h-3.5" /> Kirim Pengingat Perpanjangan WA
-                      </a>
-                    )}
-                  </div>
-                )}
+
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={`Status absensi ${s?.fullName || id}`}>
                   {ATTENDANCE_OPTIONS.map((o) => {
-                    const active = marks[id] === o.value;
+                    const active = currentStatus === o.value;
                     return (
                       <button
                         key={o.value}
@@ -630,7 +659,7 @@ function AttendancePanel({
                         role="radio"
                         aria-checked={active}
                         onClick={() => setMarks((m) => ({ ...m, [id]: o.value }))}
-                        className={`min-h-[44px] rounded-xl border text-sm font-bold transition-colors ${active ? o.active : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"}`}
+                        className={`min-h-[44px] rounded-xl border text-xs sm:text-sm font-bold transition-colors px-1 ${active ? o.active : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"}`}
                         data-testid={`attendance-${o.value}-button`}
                       >
                         {o.label}
@@ -638,6 +667,39 @@ function AttendancePanel({
                     );
                   })}
                 </div>
+
+                {currentStatus === "excused" && (
+                  <div className="space-y-1 pt-1" data-testid={`attendance-excused-notes-${id}`}>
+                    <label className="text-[11px] font-bold text-amber-800">Alasan Izin / Sakit (Wajib diisi dengan alasan logis)</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      placeholder="Contoh: Demam / acara keluarga (konfirmasi H-1)"
+                      value={currentNotes}
+                      onChange={(e) => setNotesMap((nm) => ({ ...nm, [id]: e.target.value }))}
+                      data-testid={`attendance-reason-input-${id}`}
+                    />
+                  </div>
+                )}
+
+                {s && g && currentStatus && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+                    <a
+                      href={waLink(g.phone, attendanceSummaryMessage(g, s, session, locationName, currentStatus, currentNotes))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={btn.wa}
+                      data-testid={`attendance-wa-link-${id}`}
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" /> Kirim WhatsApp Wali
+                    </a>
+                    {low && (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold" data-testid="attendance-low-quota-badge">
+                        <AlertTriangle className="w-3.5 h-3.5" /> Kuota hampir habis
+                      </span>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

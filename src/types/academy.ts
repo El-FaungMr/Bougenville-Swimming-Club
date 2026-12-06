@@ -44,7 +44,7 @@ export type SessionProgram = (typeof SESSION_PROGRAMS)[number];
 export const SESSION_STATUSES = ["scheduled", "completed", "cancelled"] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
-export const ATTENDANCE_STATUSES = ["present", "excused", "absent"] as const;
+export const ATTENDANCE_STATUSES = ["hadir", "izin", "alpha", "present", "excused", "absent"] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export type Gender = (typeof GENDERS)[number];
 
@@ -61,6 +61,12 @@ export interface Guardian extends Timestamps {
   email?: string;
   address: string;
   notes: string;
+  /** Token akses unik untuk Parent Portal. */
+  portalToken?: string;
+  /** Status aktif akses Parent Portal. */
+  portalEnabled?: boolean;
+  /** Timestamp terakhir akses Parent Portal (ISO string). */
+  portalLastAccessedAt?: string;
 }
 
 export interface Student extends Timestamps {
@@ -168,6 +174,12 @@ export interface SaveAttendanceResult {
   balanceChanges: SessionBalanceChange[];
   /** Murid yang hadir tetapi kuotanya sudah 0 (tidak dipotong). */
   quotaExhausted: string[];
+  hadirCount: number;
+  izinCount: number;
+  alphaCount: number;
+  deductedCount: number;
+  refundedCount: number;
+  lowOrZeroQuotaStudents: string[];
 }
 
 // ---- Fase 5: Laporan Perkembangan Anak (Progress Reports) ----
@@ -197,4 +209,38 @@ export interface ProgressReport extends Timestamps {
 }
 
 export type ProgressReportInput = Omit<ProgressReport, "id" | "createdAt" | "updatedAt">;
+
+export interface ParentPortalOverview {
+  guardian: {
+    id: string;
+    fullName: string;
+    phoneMasked: string;
+  };
+  students: Array<{
+    id: string;
+    fullName: string;
+    program: string;
+    level: string;
+    status: StudentStatus;
+    remainingSessions: number;
+    upcomingSessions: Array<{
+      id: string;
+      title: string;
+      date: string;
+      startTime: string;
+      endTime: string;
+      locationName: string;
+      coachName: string;
+    }>;
+    recentAttendance: Array<{
+      sessionId: string;
+      date: string;
+      title: string;
+      status: AttendanceStatus;
+      sessionDeducted: boolean;
+    }>;
+    progressReports: ProgressReport[];
+  }>;
+}
+
 

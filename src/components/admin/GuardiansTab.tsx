@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Edit, Loader2, MapPin, Phone, PlusCircle, Search, Trash2, Users } from "lucide-react";
+import { Copy, Edit, ExternalLink, Loader2, MapPin, Phone, PlusCircle, Search, Share2, Trash2, Users } from "lucide-react";
 import type { Guardian, Student } from "@/types/academy";
 import type { AdminRequest } from "./academy-client";
 import { waLink } from "./academy-client";
@@ -41,6 +41,40 @@ export default function GuardiansTab({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Guardian | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [sharingGuardianId, setSharingGuardianId] = useState<string | null>(null);
+
+  const getOrEnsureToken = async (g: Guardian): Promise<string | null> => {
+    if (g.portalToken) return g.portalToken;
+    setSharingGuardianId(g.id);
+    const res = await request<{ portalToken: string; portalEnabled: boolean }>("POST", `/api/admin/guardians/${g.id}/portal-token`);
+    setSharingGuardianId(null);
+    if (!res.ok || !res.data?.portalToken) {
+      notify("error", res.error || "Gagal membuat token portal wali.");
+      return null;
+    }
+    await reload("guardians");
+    return res.data.portalToken;
+  };
+
+  const copyPortalLink = async (g: Guardian) => {
+    const token = await getOrEnsureToken(g);
+    if (!token) return;
+    const url = `${window.location.origin}/wali/${token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      notify("success", `Link Portal Orang Tua untuk ${g.fullName} berhasil disalin!`);
+    } catch {
+      notify("error", "Gagal menyalin ke clipboard.");
+    }
+  };
+
+  const sharePortalWa = async (g: Guardian) => {
+    const token = await getOrEnsureToken(g);
+    if (!token) return;
+    const url = `${window.location.origin}/wali/${token}`;
+    const text = `Halo Bapak/Ibu ${g.fullName}, berikut adalah tautan resmi Parent Portal Bougenville Swimming Club untuk memantau jadwal latihan, sisa kuota sesi, dan laporan perkembangan anak Anda:\n\n${url}\n\nSilakan disimpan dengan baik. Terima kasih.`;
+    window.open(waLink(g.phone, text), "_blank");
+  };
   const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
 
   const studentCount = useMemo(() => {
@@ -173,6 +207,28 @@ export default function GuardiansTab({
                     {g.notes && <p className="italic">{g.notes}</p>}
                   </div>
                 )}
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => copyPortalLink(g)}
+                    disabled={sharingGuardianId === g.id}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-300 transition shadow-sm"
+                    data-testid="copy-portal-link-btn"
+                  >
+                    {sharingGuardianId === g.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
+                    Salin Link Portal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sharePortalWa(g)}
+                    disabled={sharingGuardianId === g.id}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm"
+                    data-testid="share-portal-wa-btn"
+                  >
+                    {sharingGuardianId === g.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Share2 className="w-3.5 h-3.5" />}
+                    Kirim Link ke WA
+                  </button>
+                </div>
                 <div className="flex items-center gap-2">
                   <a
                     href={waLink(g.phone, `Halo Bapak/Ibu ${g.fullName}, kami dari admin Bougenville Swimming Club.`)}
