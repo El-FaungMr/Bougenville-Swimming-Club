@@ -1025,7 +1025,14 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
   const levelNote = str(input.levelNote || "Dasar", "Catatan level", 0, 100);
   const coachFeedback = str(input.coachFeedback || "", "Feedback pelatih", 0, 1000);
   const parentSummary = str(input.parentSummary || "", "Catatan untuk orang tua", 0, 1000);
-  const reportPdfUrl = input.reportPdfUrl !== undefined && input.reportPdfUrl !== null ? str(input.reportPdfUrl, "Link PDF Rapor", 0, 500) : "";
+  
+  let reportPdfUrl = "";
+  if (input.reportPdfUrl !== undefined && input.reportPdfUrl !== null) {
+    const trimmed = String(input.reportPdfUrl).trim();
+    if (trimmed) {
+      reportPdfUrl = str(trimmed, "Link PDF Rapor", 0, 500);
+    }
+  }
 
   const id = `${sessionId}_${studentId}`;
   const ref = db.collection(SESSION_COLLECTIONS.progressReports).doc(id);
@@ -1042,10 +1049,10 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
     levelNote,
     coachFeedback,
     parentSummary,
-    reportPdfUrl: reportPdfUrl || undefined,
+    ...(reportPdfUrl ? { reportPdfUrl } : {}),
     createdAt: snap.exists ? (snap.data() as ProgressReport).createdAt || ts : ts,
     updatedAt: ts,
-  };
+  } as ProgressReport;
 
   await ref.set(data, { merge: true });
   return data;
@@ -1068,9 +1075,15 @@ export async function updateProgressReport(id: string, body: unknown): Promise<P
   const levelNote = str(input.levelNote !== undefined ? input.levelNote : existing.levelNote, "Catatan level", 0, 100);
   const coachFeedback = str(input.coachFeedback !== undefined ? input.coachFeedback : existing.coachFeedback, "Feedback pelatih", 0, 1000);
   const parentSummary = str(input.parentSummary !== undefined ? input.parentSummary : existing.parentSummary, "Catatan untuk orang tua", 0, 1000);
-  const reportPdfUrl = input.reportPdfUrl !== undefined
-    ? (input.reportPdfUrl === null ? "" : str(input.reportPdfUrl, "Link PDF Rapor", 0, 500))
-    : (existing.reportPdfUrl || "");
+
+  let reportPdfUrl = existing.reportPdfUrl || "";
+  if (input.reportPdfUrl !== undefined) {
+    if (input.reportPdfUrl === null || String(input.reportPdfUrl).trim() === "") {
+      reportPdfUrl = "";
+    } else {
+      reportPdfUrl = str(input.reportPdfUrl, "Link PDF Rapor", 0, 500);
+    }
+  }
 
   const ts = nowIso();
   const updated: ProgressReport = {
@@ -1083,9 +1096,9 @@ export async function updateProgressReport(id: string, body: unknown): Promise<P
     levelNote,
     coachFeedback,
     parentSummary,
-    reportPdfUrl: reportPdfUrl || undefined,
+    ...(reportPdfUrl ? { reportPdfUrl } : {}),
     updatedAt: ts,
-  };
+  } as ProgressReport;
 
   await ref.set(updated, { merge: true });
   return updated;

@@ -159,7 +159,7 @@ export default function ProgressReportsTab({
       levelNote: formLevelNote.trim() || "Dasar",
       coachFeedback: formCoachFeedback.trim(),
       parentSummary: formParentSummary.trim(),
-      reportPdfUrl: formReportPdfUrl.trim() || undefined,
+      reportPdfUrl: formReportPdfUrl.trim(),
     };
 
     let res;
