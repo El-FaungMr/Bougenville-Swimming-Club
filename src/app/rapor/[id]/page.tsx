@@ -1,12 +1,10 @@
-import { Metadata } from "next";
-import Image from "next/image";
-import { notFound } from "next/navigation";
-import { getProgressReportDetail } from "@/lib/academy-service";
+"use client";
 
-export const dynamic = "force-dynamic";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 
 function formatIndonesianDate(dateStr: string): string {
-  if (!dateStr) return "-";
+  if (!dateStr) return "6 Desember 2026";
   const d = new Date(`${dateStr}T00:00:00`);
   if (isNaN(d.getTime())) return dateStr;
   return d.toLocaleDateString("id-ID", {
@@ -16,28 +14,74 @@ function formatIndonesianDate(dateStr: string): string {
   });
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const data = await getProgressReportDetail(params.id);
-  if (!data || !data.student) return { title: "Rapor Resmi • Bougenville Swimming Club" };
-  return {
-    title: `Rapor Perkembangan ${data.student.fullName} • Bougenville Swimming Club`,
-  };
-}
+export default function RaporClientPage() {
+  const params = useParams();
+  const reportId = Array.isArray(params?.id) ? params.id[0] : params?.id;
 
-export default async function RaporPage({ params }: { params: { id: string } }) {
-  const reportId = params?.id;
-  if (!reportId) notFound();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reportData, setReportData] = useState<any>(null);
 
-  const data = await getProgressReportDetail(reportId);
-  if (!data || !data.report || !data.student) {
-    notFound();
+  useEffect(() => {
+    if (!reportId) {
+      setError("ID Rapor tidak ditemukan");
+      setLoading(false);
+      return;
+    }
+
+    async function fetchReport() {
+      try {
+        const res = await fetch(`/api/rapor/${encodeURIComponent(reportId as string)}`);
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Gagal memuat rapor");
+        }
+        setReportData(json.data);
+      } catch (err: any) {
+        setError(err.message || "Terjadi kesalahan saat memuat rapor");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchReport();
+  }, [reportId]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center text-slate-700">
+        <div className="text-center space-y-3">
+          <div className="w-10 h-10 border-4 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-sm font-bold">Memuat Rapor Resmi Bougenville Swimming Club...</p>
+        </div>
+      </div>
+    );
   }
 
-  const { report, student, guardian, coach } = data;
-  const dateFormatted = formatIndonesianDate(report.sessionDate || report.createdAt.slice(0, 10));
+  if (error || !reportData) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center text-slate-800 p-4">
+        <div className="bg-white p-8 rounded-3xl shadow-xl border border-slate-200 max-w-md w-full text-center space-y-4">
+          <div className="w-12 h-12 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto text-xl font-bold">!</div>
+          <h1 className="text-lg font-black text-slate-900">Rapor Tidak Ditemukan</h1>
+          <p className="text-xs text-slate-500">{error || "Data rapor tidak tersedia atau telah dihapus."}</p>
+          <a
+            href="/"
+            className="inline-block px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow-md transition"
+          >
+            Kembali ke Beranda
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const { report, student, guardian, coach } = reportData;
+  const dateFormatted = formatIndonesianDate(report.sessionDate || report.createdAt?.slice(0, 10) || "");
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 py-8 px-4 print:p-0 print:bg-white">
+      {/* Action Bar */}
       <div className="max-w-3xl mx-auto mb-6 print:hidden flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-2">
           <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -55,17 +99,18 @@ export default async function RaporPage({ params }: { params: { id: string } }) 
               📂 Buka PDF Google Drive
             </a>
           )}
-          <a
-            href={`https://wa.me/${guardian?.phone || "6285135630305"}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1"
+          <button
+            onClick={() => window.print()}
+            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5"
           >
-            💬 Hubungi Wali / Admin
-          </a>
+            🖨️ Simpan PDF / Cetak
+          </button>
         </div>
       </div>
+
+      {/* Rapor Card Container */}
       <div className="max-w-3xl mx-auto bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden print:shadow-none print:border-none print:rounded-none">
+        {/* Header */}
         <div className="bg-brand-900 text-white p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 print:bg-brand-900 print:text-white border-b-4 border-brand-600">
           <div className="flex items-center gap-4 text-center sm:text-left">
             <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-2xl p-1.5 shadow-md flex items-center justify-center shrink-0">
@@ -83,6 +128,7 @@ export default async function RaporPage({ params }: { params: { id: string } }) 
           </div>
         </div>
 
+        {/* Content */}
         <div className="p-6 sm:p-10 space-y-8">
           <div className="text-center space-y-2 pb-6 border-b border-slate-200">
             <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-wide text-slate-900">
@@ -93,6 +139,7 @@ export default async function RaporPage({ params }: { params: { id: string } }) 
             </p>
           </div>
 
+          {/* Student & Session Info */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-5 rounded-2xl border border-slate-200">
             <div className="space-y-2">
               <p className="text-slate-500">Nama Lengkap Murid: <strong className="text-slate-900 font-bold block text-sm">{student.fullName}</strong></p>
@@ -106,6 +153,7 @@ export default async function RaporPage({ params }: { params: { id: string } }) 
             </div>
           </div>
 
+          {/* Evaluation Details */}
           <div className="space-y-4">
             <div className="bg-brand-50 border border-brand-200 rounded-2xl p-5 space-y-2">
               <span className="text-xs font-black text-brand-800 uppercase tracking-wider block">🎯 Fokus Latihan (Focus Skill)</span>
@@ -128,6 +176,7 @@ export default async function RaporPage({ params }: { params: { id: string } }) 
             </div>
           </div>
 
+          {/* Footer & Signature Block */}
           <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-6 print:break-inside-avoid">
             <div className="text-xs text-slate-500 text-center sm:text-left space-y-1">
               <p>Dicetak otomatis dari Sistem Akademik</p>
@@ -138,21 +187,10 @@ export default async function RaporPage({ params }: { params: { id: string } }) 
             <div className="text-center w-60 shrink-0 space-y-2">
               <p className="text-xs font-medium text-slate-600">Karawang, {dateFormatted}</p>
               <p className="text-xs font-bold text-slate-800">Head Coach BSC Karawang</p>
-              <div className="h-20 flex flex-col items-center justify-center relative">
-                <img 
-                  src="/signature-fahd.png.jpg" 
-                  alt="Tanda Tangan Head Coach" 
-                  className="max-h-16 object-contain"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    const errEl = target.nextElementSibling as HTMLElement;
-                    if (errEl) errEl.style.display = "block";
-                  }}
-                />
-                <span className="text-[10px] text-red-500 hidden mt-1" data-testid="img-error-indicator">
-                  Path error: /signature-fahd.png.jpg gagal dimuat
-                </span>
-              </div>
+              
+              {/* Ruang kosong bersih setinggi h-16 tanpa gambar tanda tangan digital */}
+              <div className="h-16 w-full flex items-center justify-center"></div>
+
               <div className="border-b-2 border-slate-900 pb-1">
                 <p className="font-extrabold text-sm text-slate-900">Fahd Maulana Malik Akbar</p>
               </div>
