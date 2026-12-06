@@ -27,6 +27,46 @@ export function formatIndonesianDate(dateStr: string): string {
   return `${day} ${monthName} ${year}`;
 }
 
+async function getBase64Image(url: string): Promise<string> {
+  try {
+    return await new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || img.width || 150;
+        canvas.height = img.naturalHeight || img.height || 150;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0);
+          resolve(canvas.toDataURL("image/jpeg"));
+        } else {
+          resolve("");
+        }
+      };
+      img.onerror = () => resolve("");
+      img.src = url;
+    });
+  } catch {
+    return "";
+  }
+}
+
+async function loadJsPDF(): Promise<any> {
+  const win = window as any;
+  if (win.jspdf && win.jspdf.jsPDF) {
+    return win.jspdf.jsPDF;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Gagal memuat pustaka jsPDF dari CDN."));
+    document.head.appendChild(script);
+  });
+  return win.jspdf.jsPDF;
+}
+
 function buildReportHtml(
   student: Student | { fullName: string; program: string; level: string; remainingSessions: number },
   report: ProgressReport,
