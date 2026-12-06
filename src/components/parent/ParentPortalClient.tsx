@@ -379,7 +379,9 @@ export default function ParentPortalClient({ token }: { token: string }) {
                   {currentStudent.progressReports.map((report) => (
                     <div
                       key={report.id}
-                      className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2.5"
+                      onClick={() => window.open(`/rapor/${report.id}`, "_blank")}
+                      className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2.5 cursor-pointer hover:border-brand-500 hover:bg-white transition shadow-sm group"
+                      data-testid={`progress-report-card-${report.id}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-brand-700">
@@ -389,7 +391,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
                           {report.levelNote}
                         </span>
                       </div>
-                      <p className="text-sm font-extrabold text-slate-900">
+                      <p className="text-sm font-extrabold text-slate-900 group-hover:text-brand-700 transition">
                         🎯 Fokus: {report.focusSkill}
                       </p>
                       {report.coachFeedback && (
@@ -402,23 +404,11 @@ export default function ParentPortalClient({ token }: { token: string }) {
                           <span className="font-bold text-slate-900">📝 Ringkasan Orang Tua:</span> {report.parentSummary}
                         </p>
                       )}
-                      <div className="pt-2 flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => window.open(report.reportPdfUrl || `/rapor/${report.id}`, "_blank")}
-                          className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
-                          data-testid={`parent-download-pdf-${report.id}`}
-                        >
-                          📄 Buka / Simpan PDF
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => window.open(`/rapor/${report.id}`, "_blank")}
-                          className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
-                          data-testid={`parent-print-pdf-${report.id}`}
-                        >
-                          🖨️ Cetak PDF
-                        </button>
+                      <div className="pt-2 flex items-center justify-between text-xs text-brand-600 font-bold">
+                        <span className="text-[11px] text-slate-400">ID: {report.id}</span>
+                        <span className="group-hover:translate-x-1 transition-transform">
+                          Klik untuk membuka rapor resmi →
+                        </span>
                       </div>
                     </div>
                   ))}
