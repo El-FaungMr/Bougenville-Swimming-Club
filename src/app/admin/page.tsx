@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Logo from "@/components/Logo";
@@ -10,6 +10,7 @@ import StudentsTab from "@/components/admin/StudentsTab";
 import GuardiansTab from "@/components/admin/GuardiansTab";
 import CoachesLocationsTab from "@/components/admin/CoachesLocationsTab";
 import SessionsTab, { useSessions } from "@/components/admin/SessionsTab";
+import ProgressReportsTab from "@/components/admin/ProgressReportsTab";
 import { btn, Field, FormError, GENDER_LABEL, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
@@ -39,9 +40,10 @@ import {
   GraduationCap,
   ClipboardList,
   Waves,
+  FileText,
 } from "lucide-react";
 
-type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions";
+type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions" | "progress-reports";
 
 const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[] = [
   { id: "registrations", label: "Pendaftaran Masuk", short: "Pendaftaran", icon: ClipboardList },
@@ -49,6 +51,7 @@ const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[]
   { id: "guardians", label: "Orang Tua / Wali", short: "Wali", icon: Users },
   { id: "staff", label: "Pelatih & Lokasi", short: "Pelatih & Kolam", icon: Waves },
   { id: "sessions", label: "Jadwal & Absensi", short: "Jadwal", icon: CalendarCheck },
+  { id: "progress-reports", label: "Laporan Perkembangan", short: "Laporan", icon: FileText },
 ];
 
 const GENDER_OPTIONS = ["unspecified", "male", "female"] as const;
@@ -57,7 +60,7 @@ const GENDER_OPTIONS = ["unspecified", "male", "female"] as const;
 const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
 
 export default function AdminDashboardPage() {
-  // 1. Sesi login (wajib Firebase Auth — tidak ada fallback lokal), alur Fase 0
+  // 1. Sesi login (wajib Firebase Auth â€” tidak ada fallback lokal), alur Fase 0
   const { authLoading, adminEmail, getAuthToken, forceSignOut } = useAdminSession();
 
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
@@ -314,7 +317,7 @@ export default function AdminDashboardPage() {
     if (selectedRecord?.id === convertTarget.id) setSelectedRecord(null);
     notify(
       "success",
-      `${student.fullName} resmi menjadi murid — Program ${student.program}, Level ${student.level}, kuota awal ${student.remainingSessions} sesi. Wali: ${guardian.fullName}${guardianCreated ? " (baru)" : " (sudah terdaftar)"}.`
+      `${student.fullName} resmi menjadi murid â€” Program ${student.program}, Level ${student.level}, kuota awal ${student.remainingSessions} sesi. Wali: ${guardian.fullName}${guardianCreated ? " (baru)" : " (sudah terdaftar)"}.`
     );
     await Promise.all([fetchRegistrations(), academy.reload("students", "guardians")]);
   };
@@ -480,6 +483,18 @@ export default function AdminDashboardPage() {
             locations={academy.state.locations.items}
             request={adminRequest}
             reloadStudents={() => academy.reload("students")}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "progress-reports" && (
+          <ProgressReportsTab
+            students={academy.state.students.items}
+            guardians={academy.state.guardians.items}
+            guardianById={academy.guardianById}
+            coaches={academy.state.coaches.items}
+            sessions={sessionsState.sessions}
+            request={adminRequest}
             notify={notify}
           />
         )}
@@ -671,7 +686,7 @@ export default function AdminDashboardPage() {
                             {rec.fullName}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {rec.age} Tahun • Level: {rec.swimmingLevel}
+                            {rec.age} Tahun â€¢ Level: {rec.swimmingLevel}
                           </span>
                         </td>
                         <td className="py-4 px-6">
@@ -774,7 +789,7 @@ export default function AdminDashboardPage() {
                           {rec.fullName}
                         </h4>
                         <p className="text-xs text-slate-500">
-                          {rec.age} Tahun • Level: {rec.swimmingLevel}
+                          {rec.age} Tahun â€¢ Level: {rec.swimmingLevel}
                         </p>
                       </div>
 
@@ -930,7 +945,7 @@ export default function AdminDashboardPage() {
                   Program & Preferensi
                 </p>
                 <p className="text-slate-800">
-                  Program: <strong>{selectedRecord.programTitle}</strong> — {selectedRecord.priceDisplay}
+                  Program: <strong>{selectedRecord.programTitle}</strong> â€” {selectedRecord.priceDisplay}
                 </p>
                 <p className="text-slate-800">
                   Preferensi Hari/Jam: <strong>{selectedRecord.preferredSchedule}</strong>
@@ -1109,13 +1124,13 @@ export default function AdminDashboardPage() {
           <FormError message={convertError} />
           <div className="bg-slate-50 rounded-2xl p-4 text-sm text-slate-700 space-y-1">
             <p className="text-base font-extrabold text-slate-900">{convertTarget.fullName}</p>
-            <p>{convertTarget.age} tahun • {convertTarget.programTitle} • Level {convertTarget.swimmingLevel}</p>
+            <p>{convertTarget.age} tahun â€¢ {convertTarget.programTitle} â€¢ Level {convertTarget.swimmingLevel}</p>
             <p>Wali: <strong>{convertTarget.parentName}</strong> <span className="font-mono text-slate-500">({convertTarget.parentWhatsapp})</span></p>
           </div>
           <p className="text-xs text-slate-600 bg-brand-50 border border-brand-200 rounded-xl p-3">
             Sistem otomatis membuat/menghubungkan data wali berdasarkan nomor WhatsApp, menentukan program dari usia
-            (paket Private tetap Private), level dari kemampuan, kuota sesi dari paket (Reguler 3 → 3, Reguler 4 → 4,
-            Private → 0), lalu mengubah status pendaftaran menjadi <strong>Diterima</strong>.
+            (paket Private tetap Private), level dari kemampuan, kuota sesi dari paket (Reguler 3 â†’ 3, Reguler 4 â†’ 4,
+            Private â†’ 0), lalu mengubah status pendaftaran menjadi <strong>Diterima</strong>.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Jenis kelamin">

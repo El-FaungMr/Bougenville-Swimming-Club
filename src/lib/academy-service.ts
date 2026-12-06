@@ -1171,6 +1171,9 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
             sessionId: a.sessionId,
             date: sess?.date || "",
             title: sess?.title || "Sesi Latihan",
+            startTime: sess?.startTime || "",
+            endTime: sess?.endTime || "",
+            locationName: sess ? (locationMap.get(sess.locationId) || "Kolam Renang") : "Kolam Renang",
             status: a.status,
             sessionDeducted: a.sessionDeducted,
           };

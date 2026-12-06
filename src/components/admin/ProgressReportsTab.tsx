@@ -1,0 +1,425 @@
+﻿"use client";
+
+import { useState, useEffect, useMemo, useCallback } from "react";
+import {
+  FileText,
+  Search,
+  PlusCircle,
+  MessageCircle,
+  Calendar,
+  CheckCircle2,
+  AlertTriangle,
+  Loader2,
+} from "lucide-react";
+import {
+  PROGRESS_SKILLS,
+  type Student,
+  type Guardian,
+  type Coach,
+  type TrainingSession,
+  type ProgressReport,
+} from "@/types/academy";
+import type { AdminRequest } from "./academy-client";
+import { waLink } from "./academy-client";
+import { btn, Field, FormError, inputClass, Modal, StateBlock } from "./ui";
+import { progressReportMessage } from "./SessionsTab";
+
+function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export default function ProgressReportsTab({
+  students,
+  guardians,
+  guardianById,
+  coaches,
+  sessions,
+  request,
+  notify,
+}: {
+  students: Student[];
+  guardians: Guardian[];
+  guardianById: Map<string, Guardian>;
+  coaches: Coach[];
+  sessions: TrainingSession[];
+  request: AdminRequest;
+  notify: (type: "success" | "error", message: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [filterExhausted, setFilterExhausted] = useState<boolean | null>(null);
+  const [reportsByStudent, setReportsByStudent] = useState<Record<string, ProgressReport[]>>({});
+  const [loadingReports, setLoadingReports] = useState(true);
+
+  const [activeStudentForModal, setActiveStudentForModal] = useState<Student | null>(null);
+  const [formSessionId, setFormSessionId] = useState("");
+  const [formCoachId, setFormCoachId] = useState("");
+  const [formSessionDate, setFormSessionDate] = useState(todayLocal());
+  const [formFocusSkill, setFormFocusSkill] = useState<string>(PROGRESS_SKILLS[0]);
+  const [formLevelNote, setFormLevelNote] = useState("Dasar");
+  const [formCoachFeedback, setFormCoachFeedback] = useState("");
+  const [formParentSummary, setFormParentSummary] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const fetchAllReports = useCallback(async () => {
+    setLoadingReports(true);
+    const res = await request<ProgressReport[]>("GET", "/api/admin/progress-reports");
+    setLoadingReports(false);
+    if (res.ok && Array.isArray(res.data)) {
+      const map: Record<string, ProgressReport[]> = {};
+      for (const r of res.data) {
+        if (!map[r.studentId]) map[r.studentId] = [];
+        map[r.studentId].push(r);
+      }
+      setReportsByStudent(map);
+    } else {
+      notify("error", res.error || "Gagal memuat laporan perkembangan.");
+    }
+  }, [request, notify]);
+
+  useEffect(() => {
+    fetchAllReports();
+  }, [fetchAllReports]);
+
+  const filteredStudents = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return students.filter((s) => {
+      const g = guardianById.get(s.guardianId);
+      const matchQ =
+        !q ||
+        s.fullName.toLowerCase().includes(q) ||
+        (s.nickname || "").toLowerCase().includes(q) ||
+        (g?.fullName || "").toLowerCase().includes(q);
+      const isExhausted = (s.remainingSessions ?? 0) === 0;
+      const matchExhausted = filterExhausted === null || (filterExhausted ? isExhausted : !isExhausted);
+      return matchQ && matchExhausted;
+    });
+  }, [students, guardianById, query, filterExhausted]);
+
+  const openCreateModal = (student: Student) => {
+    setActiveStudentForModal(student);
+    setFormSessionId(sessions[0]?.id || "manual_session");
+    setFormCoachId(coaches[0]?.id || "");
+    setFormSessionDate(todayLocal());
+    setFormFocusSkill(PROGRESS_SKILLS[0]);
+    setFormLevelNote(student.level || "Dasar");
+    setFormCoachFeedback("");
+    setFormParentSummary("");
+    setFormError(null);
+  };
+
+  const handleSaveReport = async () => {
+    if (!activeStudentForModal) return;
+    if (!formFocusSkill.trim()) return setFormError("Fokus latihan wajib diisi.");
+    if (!formCoachId) return setFormError("Pilih pelatih penanggung jawab.");
+
+    setSaving(true);
+    setFormError(null);
+    const body = {
+      sessionId: formSessionId || `session_${Date.now()}`,
+      studentId: activeStudentForModal.id,
+      coachId: formCoachId,
+      sessionDate: formSessionDate,
+      focusSkill: formFocusSkill.trim(),
+      levelNote: formLevelNote.trim() || "Dasar",
+      coachFeedback: formCoachFeedback.trim(),
+      parentSummary: formParentSummary.trim(),
+    };
+
+    const res = await request<ProgressReport>("POST", "/api/admin/progress-reports", body);
+    setSaving(false);
+    if (!res.ok) {
+      return setFormError(res.error || "Gagal menyimpan laporan perkembangan.");
+    }
+
+    notify("success", `Laporan perkembangan untuk ${activeStudentForModal.fullName} berhasil disimpan.`);
+    setActiveStudentForModal(null);
+    fetchAllReports();
+  };
+
+  const handleWhatsAppSend = (student: Student, report: ProgressReport) => {
+    const guardian = guardianById.get(student.guardianId);
+    if (!guardian || !guardian.phone) {
+      return notify("error", `Wali untuk ${student.fullName} tidak memiliki nomor WhatsApp.`);
+    }
+    const msg = progressReportMessage(guardian, student, {} as TrainingSession, {
+      focusSkill: report.focusSkill,
+      levelNote: report.levelNote,
+      coachFeedback: report.coachFeedback,
+      parentSummary: report.parentSummary,
+      sessionDate: report.sessionDate,
+    });
+    window.open(waLink(guardian.phone, msg), "_blank");
+  };
+
+  return (
+    <div className="space-y-6" data-testid="progress-reports-tab">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <FileText className="w-6 h-6 text-brand-600" /> Laporan Perkembangan Per Siswa
+          </h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Dikelompokkan 1 kartu per siswa agar tidak menumpuk per pertemuan. Dilengkapi penanda sisa sesi habis (`remainingSessions === 0`).
+          </p>
+        </div>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={fetchAllReports}
+            className={btn.secondary}
+            data-testid="refresh-progress-reports"
+          >
+            Muat Ulang
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Cari nama murid atau wali..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className={`${inputClass} pl-9`}
+            data-testid="progress-report-search"
+          />
+        </div>
+        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+          <button
+            type="button"
+            onClick={() => setFilterExhausted(null)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              filterExhausted === null ? "bg-brand-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Semua ({students.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterExhausted(true)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              filterExhausted === true ? "bg-rose-600 text-white shadow-sm" : "bg-rose-50 text-rose-700 hover:bg-rose-100"
+            }`}
+          >
+            Siap Dievaluasi / Sisa 0 Sesi ({students.filter((s) => (s.remainingSessions ?? 0) === 0).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterExhausted(false)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              filterExhausted === false ? "bg-emerald-600 text-white shadow-sm" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+            }`}
+          >
+            Sesi Aktif ({students.filter((s) => (s.remainingSessions ?? 0) > 0).length})
+          </button>
+        </div>
+      </div>
+
+      <StateBlock
+        loading={loadingReports}
+        error={null}
+        empty={filteredStudents.length === 0}
+        emptyTitle="Tidak ada murid ditemukan"
+        emptyText="Coba ubah kata kunci pencarian atau filter paket sesi."
+        onRetry={fetchAllReports}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="student-progress-cards-grid">
+          {filteredStudents.map((student) => {
+            const guardian = guardianById.get(student.guardianId);
+            const reports = reportsByStudent[student.id] || [];
+            const remaining = student.remainingSessions ?? 0;
+            const isExhausted = remaining === 0;
+
+            return (
+              <div
+                key={student.id}
+                className={`bg-white rounded-2xl border p-5 space-y-4 shadow-sm flex flex-col justify-between ${
+                  isExhausted ? "border-rose-300 ring-2 ring-rose-100" : "border-slate-200"
+                }`}
+                data-testid={`student-progress-card-${student.id}`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-base font-extrabold text-slate-900">{student.fullName}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Wali: <strong className="text-slate-700">{guardian?.fullName || "-"}</strong> {guardian?.phone && `(${guardian.phone})`}
+                      </p>
+                    </div>
+                    <div>
+                      {isExhausted ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700 border border-rose-200" data-testid={`badge-exhausted-${student.id}`}>
+                          <AlertTriangle className="w-3.5 h-3.5" /> Siap Dievaluasi / Sisa 0 Sesi
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200" data-testid={`badge-active-${student.id}`}>
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Sisa {remaining} Sesi Aktif
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">
+                    <span>Program: <strong className="text-slate-800">{student.program}</strong></span>
+                    <span>•</span>
+                    <span>Level: <strong className="text-slate-800">{student.level}</strong></span>
+                    <span>•</span>
+                    <span>Laporan: <strong className="text-brand-700">{reports.length}</strong></span>
+                  </div>
+
+                  {reports.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-slate-100">
+                      <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Riwayat Terbaru</span>
+                      {reports.slice(0, 1).map((rep) => (
+                        <div key={rep.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/75 space-y-1.5">
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                            <span className="flex items-center gap-1 text-brand-700"><Calendar className="w-3.5 h-3.5" /> {rep.sessionDate}</span>
+                            <span className="px-2 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px]">{rep.levelNote}</span>
+                          </div>
+                          <p className="text-xs text-slate-600">🎯 <strong className="text-slate-800">Fokus:</strong> {rep.focusSkill}</p>
+                          <div className="pt-1 flex justify-end">
+                            {guardian?.phone && (
+                              <button
+                                type="button"
+                                onClick={() => handleWhatsAppSend(student, rep)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1 shadow-sm"
+                                data-testid={`wa-report-${rep.id}`}
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" /> Kirim WA
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400">Bisa dibuat kapan saja</span>
+                  <button
+                    type="button"
+                    onClick={() => openCreateModal(student)}
+                    className={btn.primary}
+                    data-testid={`create-report-btn-${student.id}`}
+                  >
+                    <PlusCircle className="w-4 h-4" /> Laporan Baru
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </StateBlock>
+
+      {activeStudentForModal && (
+        <Modal
+          title={`Laporan Perkembangan — ${activeStudentForModal.fullName}`}
+          onClose={() => setActiveStudentForModal(null)}
+        >
+          <div className="space-y-4">
+            <FormError message={formError} />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Tanggal Sesi" required>
+                <input
+                  type="date"
+                  value={formSessionDate}
+                  onChange={(e) => setFormSessionDate(e.target.value)}
+                  className={inputClass}
+                  data-testid="report-session-date-input"
+                />
+              </Field>
+              <Field label="Pelatih Penanggung Jawab" required>
+                <select
+                  value={formCoachId}
+                  onChange={(e) => setFormCoachId(e.target.value)}
+                  className={inputClass}
+                  data-testid="report-coach-select"
+                >
+                  <option value="">Pilih Pelatih</option>
+                  {coaches.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.fullName}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <Field label="Fokus Keterampilan (Focus Skill)" required>
+              <select
+                value={formFocusSkill}
+                onChange={(e) => setFormFocusSkill(e.target.value)}
+                className={inputClass}
+                data-testid="report-focus-skill-select"
+              >
+                {PROGRESS_SKILLS.map((skill) => (
+                  <option key={skill} value={skill}>
+                    {skill}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Catatan Level (Level Note)">
+              <input
+                type="text"
+                value={formLevelNote}
+                onChange={(e) => setFormLevelNote(e.target.value)}
+                placeholder="Contoh: Dasar / Menengah / Lanjutan"
+                className={inputClass}
+                data-testid="report-level-note-input"
+              />
+            </Field>
+
+            <Field label="Feedback Pelatih (Coach Feedback)">
+              <textarea
+                value={formCoachFeedback}
+                onChange={(e) => setFormCoachFeedback(e.target.value)}
+                rows={3}
+                placeholder="Catatan detail performa renang anak..."
+                className={inputClass}
+                data-testid="report-coach-feedback-textarea"
+              />
+            </Field>
+
+            <Field label="Ringkasan untuk Orang Tua (Parent Summary)">
+              <textarea
+                value={formParentSummary}
+                onChange={(e) => setFormParentSummary(e.target.value)}
+                rows={3}
+                placeholder="Ringkasan ramah yang dikirim ke wali..."
+                className={inputClass}
+                data-testid="report-parent-summary-textarea"
+              />
+            </Field>
+
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setActiveStudentForModal(null)}
+                className={btn.secondary}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveReport}
+                disabled={saving}
+                className={btn.primary}
+                data-testid="save-progress-report-submit"
+              >
+                {saving && <Loader2 className="w-4 h-4 animate-spin" />} Simpan Laporan
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

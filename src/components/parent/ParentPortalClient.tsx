@@ -419,9 +419,16 @@ export default function ParentPortalClient({ token }: { token: string }) {
                       key={idx}
                       className="bg-slate-50 rounded-2xl border border-slate-200 p-3 flex items-center justify-between text-xs"
                     >
-                      <div>
+                      <div className="space-y-1">
                         <p className="font-bold text-slate-900">{att.title}</p>
-                        <p className="text-slate-500 mt-0.5">{formatDate(att.date)}</p>
+                        <p className="text-slate-500">
+                          {formatDate(att.date)} {att.startTime && att.endTime ? `(${att.startTime} - ${att.endTime})` : ""}
+                        </p>
+                        {att.locationName && (
+                          <p className="text-slate-500 flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-slate-400 shrink-0" /> {att.locationName}
+                          </p>
+                        )}
                       </div>
                       <div className="text-right">
                         <span

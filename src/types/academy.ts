@@ -236,6 +236,9 @@ export interface ParentPortalOverview {
       sessionId: string;
       date: string;
       title: string;
+      startTime: string;
+      endTime: string;
+      locationName: string;
       status: AttendanceStatus;
       sessionDeducted: boolean;
     }>;
