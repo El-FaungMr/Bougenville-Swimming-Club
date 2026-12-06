@@ -206,6 +206,7 @@ export interface ProgressReport extends Timestamps {
   levelNote: string;
   coachFeedback: string;
   parentSummary: string;
+  reportPdfUrl?: string;
 }
 
 export type ProgressReportInput = Omit<ProgressReport, "id" | "createdAt" | "updatedAt">;

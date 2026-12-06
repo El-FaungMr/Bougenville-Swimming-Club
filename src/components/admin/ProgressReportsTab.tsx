@@ -65,6 +65,7 @@ export default function ProgressReportsTab({
   const [formLevelNote, setFormLevelNote] = useState("Dasar");
   const [formCoachFeedback, setFormCoachFeedback] = useState("");
   const [formParentSummary, setFormParentSummary] = useState("");
+  const [formReportPdfUrl, setFormReportPdfUrl] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [polishing, setPolishing] = useState(false);
@@ -124,6 +125,7 @@ export default function ProgressReportsTab({
     setFormLevelNote(student.level || "Dasar");
     setFormCoachFeedback("");
     setFormParentSummary("");
+    setFormReportPdfUrl("");
     setFormError(null);
   };
 
@@ -137,6 +139,7 @@ export default function ProgressReportsTab({
     setFormLevelNote(report.levelNote || "Dasar");
     setFormCoachFeedback(report.coachFeedback || "");
     setFormParentSummary(report.parentSummary || "");
+    setFormReportPdfUrl(report.reportPdfUrl || "");
     setFormError(null);
   };
 
@@ -156,6 +159,7 @@ export default function ProgressReportsTab({
       levelNote: formLevelNote.trim() || "Dasar",
       coachFeedback: formCoachFeedback.trim(),
       parentSummary: formParentSummary.trim(),
+      reportPdfUrl: formReportPdfUrl.trim() || undefined,
     };
 
     let res;
@@ -360,15 +364,15 @@ export default function ProgressReportsTab({
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => downloadProgressReportPdf(student, rep, guardian, coaches.find(c => c.id === rep.coachId))}
+                                onClick={() => window.open(rep.reportPdfUrl || `/rapor/${rep.id}`, "_blank")}
                                 className="px-2 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
                                 data-testid={`download-pdf-${rep.id}`}
                               >
-                                📄 Unduh PDF
+                                📄 Buka / Simpan PDF
                               </button>
                               <button
                                 type="button"
-                                onClick={() => printProgressReportPdf(student, rep, guardian, coaches.find(c => c.id === rep.coachId))}
+                                onClick={() => window.open(`/rapor/${rep.id}`, "_blank")}
                                 className="px-2 py-1 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
                                 data-testid={`print-pdf-${rep.id}`}
                               >
@@ -510,6 +514,17 @@ export default function ProgressReportsTab({
                 placeholder="Ringkasan ramah yang dikirim ke wali..."
                 className={inputClass}
                 data-testid="report-parent-summary-textarea"
+              />
+            </Field>
+
+            <Field label="Link PDF Rapor (Google Drive) — Opsional">
+              <input
+                type="url"
+                value={formReportPdfUrl}
+                onChange={(e) => setFormReportPdfUrl(e.target.value)}
+                placeholder="https://drive.google.com/..."
+                className={inputClass}
+                data-testid="report-pdf-url-input"
               />
             </Field>
 

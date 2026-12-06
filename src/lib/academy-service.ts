@@ -14,6 +14,7 @@ import {
   type ConvertRegistrationResult,
   type Guardian,
   type Student,
+  type Coach,
   type StudentLevel,
   type StudentProgram,
   type ProgressReport,
@@ -1024,6 +1025,7 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
   const levelNote = str(input.levelNote || "Dasar", "Catatan level", 0, 100);
   const coachFeedback = str(input.coachFeedback || "", "Feedback pelatih", 0, 1000);
   const parentSummary = str(input.parentSummary || "", "Catatan untuk orang tua", 0, 1000);
+  const reportPdfUrl = input.reportPdfUrl !== undefined && input.reportPdfUrl !== null ? str(input.reportPdfUrl, "Link PDF Rapor", 0, 500) : "";
 
   const id = `${sessionId}_${studentId}`;
   const ref = db.collection(SESSION_COLLECTIONS.progressReports).doc(id);
@@ -1040,6 +1042,7 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
     levelNote,
     coachFeedback,
     parentSummary,
+    reportPdfUrl: reportPdfUrl || undefined,
     createdAt: snap.exists ? (snap.data() as ProgressReport).createdAt || ts : ts,
     updatedAt: ts,
   };
@@ -1065,6 +1068,9 @@ export async function updateProgressReport(id: string, body: unknown): Promise<P
   const levelNote = str(input.levelNote !== undefined ? input.levelNote : existing.levelNote, "Catatan level", 0, 100);
   const coachFeedback = str(input.coachFeedback !== undefined ? input.coachFeedback : existing.coachFeedback, "Feedback pelatih", 0, 1000);
   const parentSummary = str(input.parentSummary !== undefined ? input.parentSummary : existing.parentSummary, "Catatan untuk orang tua", 0, 1000);
+  const reportPdfUrl = input.reportPdfUrl !== undefined
+    ? (input.reportPdfUrl === null ? "" : str(input.reportPdfUrl, "Link PDF Rapor", 0, 500))
+    : (existing.reportPdfUrl || "");
 
   const ts = nowIso();
   const updated: ProgressReport = {
@@ -1077,11 +1083,43 @@ export async function updateProgressReport(id: string, body: unknown): Promise<P
     levelNote,
     coachFeedback,
     parentSummary,
+    reportPdfUrl: reportPdfUrl || undefined,
     updatedAt: ts,
   };
 
   await ref.set(updated, { merge: true });
   return updated;
+}
+
+export async function getProgressReportDetail(reportId: string): Promise<{
+  report: ProgressReport;
+  student: Student | null;
+  guardian: Guardian | null;
+  coach: Coach | null;
+} | null> {
+  const db = requireDb();
+  const repSnap = await db.collection(SESSION_COLLECTIONS.progressReports).doc(reportId).get();
+  if (!repSnap.exists) return null;
+  const report = { id: repSnap.id, ...repSnap.data() } as ProgressReport;
+
+  let student: Student | null = null;
+  let guardian: Guardian | null = null;
+  let coach: Coach | null = null;
+
+  if (report.studentId) {
+    const sSnap = await db.collection(ACADEMY_COLLECTIONS.students).doc(report.studentId).get();
+    if (sSnap.exists) student = { id: sSnap.id, ...sSnap.data() } as Student;
+  }
+  if (student && student.guardianId) {
+    const gSnap = await db.collection(ACADEMY_COLLECTIONS.guardians).doc(student.guardianId).get();
+    if (gSnap.exists) guardian = { id: gSnap.id, ...gSnap.data() } as Guardian;
+  }
+  if (report.coachId) {
+    const cSnap = await db.collection(ACADEMY_COLLECTIONS.coaches).doc(report.coachId).get();
+    if (cSnap.exists) coach = { id: cSnap.id, ...cSnap.data() } as Coach;
+  }
+
+  return { report, student, guardian, coach };
 }
 
 export async function deleteProgressReport(id: string): Promise<ProgressReport> {

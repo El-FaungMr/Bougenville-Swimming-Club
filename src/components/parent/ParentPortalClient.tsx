@@ -405,15 +405,15 @@ export default function ParentPortalClient({ token }: { token: string }) {
                       <div className="pt-2 flex items-center justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => downloadProgressReportPdf(currentStudent, report, guardian)}
+                          onClick={() => window.open(report.reportPdfUrl || `/rapor/${report.id}`, "_blank")}
                           className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                           data-testid={`parent-download-pdf-${report.id}`}
                         >
-                          📄 Unduh PDF
+                          📄 Buka / Simpan PDF
                         </button>
                         <button
                           type="button"
-                          onClick={() => printProgressReportPdf(currentStudent, report, guardian)}
+                          onClick={() => window.open(`/rapor/${report.id}`, "_blank")}
                           className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                           data-testid={`parent-print-pdf-${report.id}`}
                         >
