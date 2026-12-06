@@ -1048,6 +1048,55 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
   return data;
 }
 
+export async function updateProgressReport(id: string, body: unknown): Promise<ProgressReport> {
+  const db = requireDb();
+  const ref = db.collection(SESSION_COLLECTIONS.progressReports).doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new AcademyError(404, "Laporan perkembangan tidak ditemukan.");
+  }
+  const existing = snap.data() as ProgressReport;
+  const input = asObject(body);
+  const sessionId = str(input.sessionId !== undefined ? input.sessionId : existing.sessionId, "ID sesi", 1, 128);
+  const studentId = str(input.studentId !== undefined ? input.studentId : existing.studentId, "ID murid", 1, 128);
+  const coachId = str(input.coachId !== undefined ? input.coachId : existing.coachId, "ID pelatih", 1, 128);
+  const sessionDate = str(input.sessionDate !== undefined ? input.sessionDate : existing.sessionDate, "Tanggal sesi", 0, 10);
+  const focusSkill = str(input.focusSkill !== undefined ? input.focusSkill : existing.focusSkill, "Fokus latihan", 2, 200);
+  const levelNote = str(input.levelNote !== undefined ? input.levelNote : existing.levelNote, "Catatan level", 0, 100);
+  const coachFeedback = str(input.coachFeedback !== undefined ? input.coachFeedback : existing.coachFeedback, "Feedback pelatih", 0, 1000);
+  const parentSummary = str(input.parentSummary !== undefined ? input.parentSummary : existing.parentSummary, "Catatan untuk orang tua", 0, 1000);
+
+  const ts = nowIso();
+  const updated: ProgressReport = {
+    ...existing,
+    sessionId,
+    studentId,
+    coachId,
+    sessionDate: sessionDate || existing.sessionDate || ts.slice(0, 10),
+    focusSkill,
+    levelNote,
+    coachFeedback,
+    parentSummary,
+    updatedAt: ts,
+  };
+
+  await ref.set(updated, { merge: true });
+  return updated;
+}
+
+export async function deleteProgressReport(id: string): Promise<ProgressReport> {
+  const db = requireDb();
+  const ref = db.collection(SESSION_COLLECTIONS.progressReports).doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new AcademyError(404, "Laporan perkembangan tidak ditemukan.");
+  }
+  const data = snap.data() as ProgressReport;
+  await ref.delete();
+  return data;
+}
+
+
 // ---------------------------------------------------------------
 // Fase 6: Parent Portal (Dasbor Orang Tua)
 // ---------------------------------------------------------------

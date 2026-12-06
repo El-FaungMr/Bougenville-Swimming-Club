@@ -12,7 +12,7 @@ export interface ApiResult<T = unknown> {
 }
 
 export type AdminRequest = <T = unknown>(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown
 ) => Promise<ApiResult<T>>;
@@ -26,7 +26,7 @@ export function useAdminRequest(
   onUnauthorized: (message: string) => void
 ): AdminRequest {
   return useCallback(
-    async <T,>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => {
+    async <T,>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) => {
       const token = await getAuthToken();
       if (!token) {
         onUnauthorized("Sesi telah berakhir. Silakan masuk kembali.");

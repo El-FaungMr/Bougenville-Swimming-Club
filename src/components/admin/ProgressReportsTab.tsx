@@ -23,7 +23,7 @@ import type { AdminRequest } from "./academy-client";
 import { waLink } from "./academy-client";
 import { btn, Field, FormError, inputClass, Modal, StateBlock } from "./ui";
 import { progressReportMessage } from "./SessionsTab";
-import { printProgressReportPdf } from "@/lib/progress-report-pdf";
+import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 
 function todayLocal(): string {
   const d = new Date();
@@ -57,6 +57,7 @@ export default function ProgressReportsTab({
   const [loadingReports, setLoadingReports] = useState(true);
 
   const [activeStudentForModal, setActiveStudentForModal] = useState<Student | null>(null);
+  const [editingReport, setEditingReport] = useState<ProgressReport | null>(null);
   const [formSessionId, setFormSessionId] = useState("");
   const [formCoachId, setFormCoachId] = useState("");
   const [formSessionDate, setFormSessionDate] = useState(todayLocal());
@@ -115,6 +116,7 @@ export default function ProgressReportsTab({
 
   const openCreateModal = (student: Student) => {
     setActiveStudentForModal(student);
+    setEditingReport(null);
     setFormSessionId(sessions[0]?.id || "manual_session");
     setFormCoachId(coaches[0]?.id || "");
     setFormSessionDate(todayLocal());
@@ -122,6 +124,19 @@ export default function ProgressReportsTab({
     setFormLevelNote(student.level || "Dasar");
     setFormCoachFeedback("");
     setFormParentSummary("");
+    setFormError(null);
+  };
+
+  const openEditModal = (student: Student, report: ProgressReport) => {
+    setActiveStudentForModal(student);
+    setEditingReport(report);
+    setFormSessionId(report.sessionId || "");
+    setFormCoachId(report.coachId || coaches[0]?.id || "");
+    setFormSessionDate(report.sessionDate || todayLocal());
+    setFormFocusSkill(report.focusSkill || PROGRESS_SKILLS[0]);
+    setFormLevelNote(report.levelNote || "Dasar");
+    setFormCoachFeedback(report.coachFeedback || "");
+    setFormParentSummary(report.parentSummary || "");
     setFormError(null);
   };
 
@@ -143,14 +158,33 @@ export default function ProgressReportsTab({
       parentSummary: formParentSummary.trim(),
     };
 
-    const res = await request<ProgressReport>("POST", "/api/admin/progress-reports", body);
+    let res;
+    if (editingReport) {
+      res = await request<ProgressReport>("PUT", `/api/admin/progress-reports/${editingReport.id}`, body);
+    } else {
+      res = await request<ProgressReport>("POST", "/api/admin/progress-reports", body);
+    }
+
     setSaving(false);
     if (!res.ok) {
       return setFormError(res.error || "Gagal menyimpan laporan perkembangan.");
     }
 
-    notify("success", `Laporan perkembangan untuk ${activeStudentForModal.fullName} berhasil disimpan.`);
+    notify("success", `Laporan perkembangan untuk ${activeStudentForModal.fullName} berhasil ${editingReport ? "diperbarui" : "disimpan"}.`);
     setActiveStudentForModal(null);
+    setEditingReport(null);
+    fetchAllReports();
+  };
+
+  const handleDeleteReport = async (reportId: string, studentName: string) => {
+    if (!window.confirm(`Apakah Anda yakin ingin menghapus laporan perkembangan untuk ${studentName}?`)) {
+      return;
+    }
+    const res = await request<{ success: boolean }>("DELETE", `/api/admin/progress-reports/${reportId}`);
+    if (!res.ok) {
+      return notify("error", res.error || "Gagal menghapus laporan perkembangan.");
+    }
+    notify("success", "Laporan perkembangan berhasil dihapus.");
     fetchAllReports();
   };
 
@@ -306,26 +340,69 @@ export default function ProgressReportsTab({
                   </div>
 
                   {reports.length > 0 && (
-                    <div className="space-y-2 pt-2 border-t border-slate-100">
-                      <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Riwayat Terbaru</span>
-                      {reports.slice(0, 1).map((rep) => (
-                        <div key={rep.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/75 space-y-1.5">
+                    <div className="space-y-3 pt-2 border-t border-slate-100 max-h-80 overflow-y-auto pr-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Riwayat Laporan ({reports.length})</span>
+                      </div>
+                      {reports.map((rep) => (
+                        <div key={rep.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2">
                           <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                             <span className="flex items-center gap-1 text-brand-700"><Calendar className="w-3.5 h-3.5" /> {rep.sessionDate}</span>
                             <span className="px-2 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px]">{rep.levelNote}</span>
                           </div>
                           <p className="text-xs text-slate-600">🎯 <strong className="text-slate-800">Fokus:</strong> {rep.focusSkill}</p>
-                          <div className="pt-1 flex justify-end">
-                            {guardian?.phone && (
+                          {rep.coachFeedback && (
+                            <p className="text-xs text-slate-500 bg-white p-2 rounded-lg border border-slate-200/60 line-clamp-2">
+                              💬 {rep.coachFeedback}
+                            </p>
+                          )}
+                          <div className="pt-1 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-200/60">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => handleWhatsAppSend(student, rep)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1 shadow-sm"
-                                data-testid={`wa-report-${rep.id}`}
+                                onClick={() => downloadProgressReportPdf(student, rep, guardian, coaches.find(c => c.id === rep.coachId))}
+                                className="px-2 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
+                                data-testid={`download-pdf-${rep.id}`}
                               >
-                                <MessageCircle className="w-3.5 h-3.5" /> Kirim WA
+                                📄 Unduh PDF
                               </button>
-                            )}
+                              <button
+                                type="button"
+                                onClick={() => printProgressReportPdf(student, rep, guardian, coaches.find(c => c.id === rep.coachId))}
+                                className="px-2 py-1 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
+                                data-testid={`print-pdf-${rep.id}`}
+                              >
+                                🖨️ Cetak PDF
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {guardian?.phone && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleWhatsAppSend(student, rep)}
+                                  className="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 flex items-center gap-1 shadow-sm"
+                                  data-testid={`wa-report-${rep.id}`}
+                                >
+                                  <MessageCircle className="w-3 h-3" /> WA
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(student, rep)}
+                                className="px-2 py-1 rounded bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-sm"
+                                data-testid={`edit-report-${rep.id}`}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteReport(rep.id, student.fullName)}
+                                className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-sm"
+                                data-testid={`delete-report-${rep.id}`}
+                              >
+                                Hapus
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -352,8 +429,11 @@ export default function ProgressReportsTab({
 
       {activeStudentForModal && (
         <Modal
-          title={`Laporan Perkembangan — ${activeStudentForModal.fullName}`}
-          onClose={() => setActiveStudentForModal(null)}
+          title={`${editingReport ? "Edit" : "Buat"} Laporan Perkembangan — ${activeStudentForModal.fullName}`}
+          onClose={() => {
+            setActiveStudentForModal(null);
+            setEditingReport(null);
+          }}
         >
           <div className="space-y-4">
             <FormError message={formError} />
@@ -436,7 +516,10 @@ export default function ProgressReportsTab({
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
               <button
                 type="button"
-                onClick={() => setActiveStudentForModal(null)}
+                onClick={() => {
+                  setActiveStudentForModal(null);
+                  setEditingReport(null);
+                }}
                 className={btn.secondary}
               >
                 Batal
@@ -448,7 +531,7 @@ export default function ProgressReportsTab({
                 className={btn.primary}
                 data-testid="save-progress-report-submit"
               >
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />} Simpan Laporan
+                {saving && <Loader2 className="w-4 h-4 animate-spin" />} {editingReport ? "Simpan Perubahan" : "Simpan Laporan"}
               </button>
             </div>
           </div>

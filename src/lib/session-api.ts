@@ -5,12 +5,14 @@ import { errorResponse } from "./academy-api";
 import {
   createSession,
   deleteSession,
+  deleteProgressReport,
   listAttendance,
   listProgressReports,
   listSessions,
   parseSessionFilters,
   saveAttendance,
   saveProgressReport,
+  updateProgressReport,
   updateSession,
 } from "./academy-service";
 import { ACADEMY_COLLECTIONS, SESSION_COLLECTIONS, type SessionBalanceChange, type TrainingSession } from "@/types/academy";
@@ -213,3 +215,42 @@ export async function progressReportsPOST(request: NextRequest) {
     return errorResponse(error, "POST /api/admin/progress-reports");
   }
 }
+
+
+export async function progressReportsPUT(request: NextRequest, { params }: Ctx) {
+  const auth = await guard(request);
+  if (auth instanceof NextResponse) return auth;
+  try {
+    const body = await readJson(request);
+    const data = await updateProgressReport(params.id, body);
+    await logAdminAudit({
+      actorEmail: auth.email || "unknown",
+      action: "progress_report.update",
+      targetCollection: SESSION_COLLECTIONS.progressReports,
+      targetId: params.id,
+      changes: { updated: true, studentId: data.studentId, focusSkill: data.focusSkill },
+    });
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    return errorResponse(error, "PUT /api/admin/progress-reports/[id]");
+  }
+}
+
+export async function progressReportsDELETE(request: NextRequest, { params }: Ctx) {
+  const auth = await guard(request);
+  if (auth instanceof NextResponse) return auth;
+  try {
+    const data = await deleteProgressReport(params.id);
+    await logAdminAudit({
+      actorEmail: auth.email || "unknown",
+      action: "progress_report.delete",
+      targetCollection: SESSION_COLLECTIONS.progressReports,
+      targetId: params.id,
+      changes: { deleted: true, studentId: data.studentId },
+    });
+    return NextResponse.json({ success: true, message: "Laporan perkembangan berhasil dihapus." });
+  } catch (error) {
+    return errorResponse(error, "DELETE /api/admin/progress-reports/[id]");
+  }
+}
+

@@ -14,7 +14,7 @@ import {
   User,
 } from "lucide-react";
 import type { ParentPortalOverview } from "@/types/academy";
-import { printProgressReportPdf } from "@/lib/progress-report-pdf";
+import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 
 const ADMIN_WA = "6285135630305";
 
@@ -402,14 +402,22 @@ export default function ParentPortalClient({ token }: { token: string }) {
                           <span className="font-bold text-slate-900">📝 Ringkasan Orang Tua:</span> {report.parentSummary}
                         </p>
                       )}
-                      <div className="pt-2 flex justify-end">
+                      <div className="pt-2 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => downloadProgressReportPdf(currentStudent, report, guardian)}
+                          className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
+                          data-testid={`parent-download-pdf-${report.id}`}
+                        >
+                          📄 Unduh PDF
+                        </button>
                         <button
                           type="button"
                           onClick={() => printProgressReportPdf(currentStudent, report, guardian)}
-                          className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
-                          data-testid={`parent-pdf-report-${report.id}`}
+                          className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
+                          data-testid={`parent-print-pdf-${report.id}`}
                         >
-                          📄 Unduh / Cetak PDF
+                          🖨️ Cetak PDF
                         </button>
                       </div>
                     </div>

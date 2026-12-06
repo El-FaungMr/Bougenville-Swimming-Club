@@ -22,6 +22,8 @@ export type AuditAction =
   | "attendance.record"
   | "student.sessions_adjust"
   | "progress_report.save"
+  | "progress_report.update"
+  | "progress_report.delete"
   | "guardian.portal_token.ensure";
 
 export interface AuditFieldChange {
