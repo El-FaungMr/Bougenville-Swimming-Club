@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import type { ParentPortalOverview } from "@/types/academy";
+import { printProgressReportPdf } from "@/lib/progress-report-pdf";
 
 const ADMIN_WA = "6285135630305";
 
@@ -378,7 +379,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
                   {currentStudent.progressReports.map((report) => (
                     <div
                       key={report.id}
-                      className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2"
+                      className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-brand-700">
@@ -391,12 +392,26 @@ export default function ParentPortalClient({ token }: { token: string }) {
                       <p className="text-sm font-extrabold text-slate-900">
                         🎯 Fokus: {report.focusSkill}
                       </p>
-                      {report.parentSummary && (
+                      {report.coachFeedback && (
                         <p className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-200">
-                          <span className="font-bold text-slate-900">Ringkasan Orang Tua:</span>{" "}
-                          {report.parentSummary}
+                          <span className="font-bold text-slate-900">💬 Feedback Pelatih:</span> {report.coachFeedback}
                         </p>
                       )}
+                      {report.parentSummary && (
+                        <p className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-200">
+                          <span className="font-bold text-slate-900">📝 Ringkasan Orang Tua:</span> {report.parentSummary}
+                        </p>
+                      )}
+                      <div className="pt-2 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => printProgressReportPdf(currentStudent, report, guardian)}
+                          className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
+                          data-testid={`parent-pdf-report-${report.id}`}
+                        >
+                          📄 Unduh / Cetak PDF
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

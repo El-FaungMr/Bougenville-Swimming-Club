@@ -23,6 +23,7 @@ import type { AdminRequest } from "./academy-client";
 import { waLink } from "./academy-client";
 import { btn, Field, FormError, inputClass, Modal, StateBlock } from "./ui";
 import { progressReportMessage } from "./SessionsTab";
+import { printProgressReportPdf } from "@/lib/progress-report-pdf";
 
 function todayLocal(): string {
   const d = new Date();
@@ -37,6 +38,8 @@ export default function ProgressReportsTab({
   sessions,
   request,
   notify,
+  targetStudentId,
+  clearTargetStudentId,
 }: {
   students: Student[];
   guardians: Guardian[];
@@ -45,6 +48,8 @@ export default function ProgressReportsTab({
   sessions: TrainingSession[];
   request: AdminRequest;
   notify: (type: "success" | "error", message: string) => void;
+  targetStudentId?: string | null;
+  clearTargetStudentId?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [filterExhausted, setFilterExhausted] = useState<boolean | null>(null);
@@ -61,6 +66,7 @@ export default function ProgressReportsTab({
   const [formParentSummary, setFormParentSummary] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [polishing, setPolishing] = useState(false);
 
   const fetchAllReports = useCallback(async () => {
     setLoadingReports(true);
@@ -81,6 +87,16 @@ export default function ProgressReportsTab({
   useEffect(() => {
     fetchAllReports();
   }, [fetchAllReports]);
+
+  useEffect(() => {
+    if (targetStudentId && students.length > 0) {
+      const target = students.find((s) => s.id === targetStudentId);
+      if (target) {
+        openCreateModal(target);
+        clearTargetStudentId?.();
+      }
+    }
+  }, [targetStudentId, students]);
 
   const filteredStudents = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -151,6 +167,24 @@ export default function ProgressReportsTab({
       sessionDate: report.sessionDate,
     });
     window.open(waLink(guardian.phone, msg), "_blank");
+  };
+
+  const handlePolishWithAI = async () => {
+    setPolishing(true);
+    const res = await request<{ coachFeedback: string; parentSummary: string }>("POST", "/api/admin/progress-reports/polish", {
+      coachFeedback: formCoachFeedback,
+      parentSummary: formParentSummary,
+      studentName: activeStudentForModal?.fullName || "",
+      focusSkill: formFocusSkill,
+    });
+    setPolishing(false);
+    if (res.ok && res.data) {
+      setFormCoachFeedback(res.data.coachFeedback);
+      setFormParentSummary(res.data.parentSummary);
+      notify("success", "Bahasa berhasil dirapikan dengan AI.");
+    } else {
+      notify("error", res.error || "Gagal merapikan bahasa.");
+    }
   };
 
   return (

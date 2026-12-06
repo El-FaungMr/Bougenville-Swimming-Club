@@ -60,17 +60,23 @@ export function attendanceSummaryMessage(
   const remaining = student.remainingSessions;
   const dateStr = formatDate(session.date);
   const timeStr = `${session.startTime} - ${session.endTime}`;
+  const renewalWarning = remaining <= 0 
+    ? " Peringatan: Kuota sesi ananda telah habis (0 sesi). Mohon segera lakukan perpanjangan paket latihan."
+    : remaining === 1 
+    ? " Pengingat: Kuota sesi hampir habis (sisa 1 sesi), mohon perpanjang paket latihan."
+    : "";
+
   if (status === "present" || status === "hadir") {
-    return `Halo Bapak/Ibu ${guardian.fullName}, konfirmasi kehadiran latihan renang Bougenville Swimming Club untuk ananda ${student.fullName} pada ${dateStr} (${timeStr}, ${locationName}) telah tercatat (Hadir). Sisa kuota sesi ananda saat ini: ${remaining} sesi.${remaining <= 1 ? " Pengingat: Kuota sesi hampir habis, mohon perpanjang paket latihan." : ""}`;
+    return `Halo Bapak/Ibu ${guardian.fullName}, konfirmasi kehadiran latihan renang Bougenville Swimming Club untuk ananda ${student.fullName} pada ${dateStr} (${timeStr}, ${locationName}) telah tercatat (Hadir). Sisa kuota sesi ananda saat ini: ${remaining} sesi.${renewalWarning}`;
   }
   if (status === "absent" || status === "alpha") {
-    return `Halo Bapak/Ibu ${guardian.fullName}, pemberitahuan bahwa ketidakhadiran ananda ${student.fullName} pada sesi latihan ${dateStr} (${timeStr}) tercatat sebagai Alpha tanpa konfirmasi sebelumnya. Sesuai ketentuan klub, 1 kuota sesi tetap terpotong. Sisa kuota sesi ananda saat ini: ${remaining} sesi.`;
+    return `Halo Bapak/Ibu ${guardian.fullName}, pemberitahuan bahwa ketidakhadiran ananda ${student.fullName} pada sesi latihan ${dateStr} (${timeStr}) tercatat sebagai Alpha tanpa konfirmasi sebelumnya. Sesuai ketentuan klub, 1 kuota sesi tetap terpotong. Sisa kuota sesi ananda saat ini: ${remaining} sesi.${renewalWarning}`;
   }
   if (status === "excused" || status === "izin") {
     const reason = notes.trim() ? `"${notes.trim()}"` : "Izin/Sakit";
-    return `Halo Bapak/Ibu ${guardian.fullName}, izin/sakit ananda ${student.fullName} pada sesi latihan ${dateStr} (${timeStr}) telah dicatat dengan alasan logis: ${reason}. Sesuai kebijakan klub, kuota sesi ananda aman (tidak dipotong). Sisa kuota sesi ananda saat ini: ${remaining} sesi. Silakan hubungi admin untuk opsi penjadwalan ulang jika tersedia.`;
+    return `Halo Bapak/Ibu ${guardian.fullName}, izin/sakit ananda ${student.fullName} pada sesi latihan ${dateStr} (${timeStr}) telah dicatat dengan alasan logis: ${reason}. Sesuai kebijakan klub, kuota sesi ananda aman (tidak dipotong). Sisa kuota sesi ananda saat ini: ${remaining} sesi.${renewalWarning}`;
   }
-  return `Halo Bapak/Ibu ${guardian.fullName}, informasi absensi latihan renang Bougenville Swimming Club ananda ${student.fullName} pada ${dateStr}. Sisa kuota sesi: ${remaining} sesi. Terima kasih.`;
+  return `Halo Bapak/Ibu ${guardian.fullName}, informasi absensi latihan renang Bougenville Swimming Club ananda ${student.fullName} pada ${dateStr}. Sisa kuota sesi: ${remaining} sesi.${renewalWarning}`;
 }
 
 function todayLocal(): string {
@@ -98,7 +104,8 @@ export function exhaustedPackageMessage(guardian: Guardian, student: Student): s
 }
 
 export function progressReportMessage(guardian: Guardian, student: Student, session: TrainingSession, report: { focusSkill: string; levelNote: string; coachFeedback: string; parentSummary: string; sessionDate: string }): string {
-  return `Halo Bapak/Ibu ${guardian.fullName}, berikut Laporan Perkembangan Latihan Renang Bougenville Swimming Club untuk ananda ${student.fullName} (${report.sessionDate}):\n🎯 Fokus Latihan: ${report.focusSkill}\n⭐ Catatan Level: ${report.levelNote}\n💬 Feedback Pelatih: ${report.coachFeedback}\n📝 Ringkasan untuk Orang Tua: ${report.parentSummary}\nTerima kasih.`;
+  const portalUrl = guardian.portalToken ? `${typeof window !== "undefined" ? window.location.origin : ""}/wali/${guardian.portalToken}` : "";
+  return `Halo Bapak/Ibu ${guardian.fullName}, berikut Laporan Perkembangan Latihan Renang Bougenville Swimming Club untuk ananda ${student.fullName} (${report.sessionDate}):\n🎯 Fokus Latihan: ${report.focusSkill}\n⭐ Catatan Level: ${report.levelNote}\n💬 Feedback Pelatih: ${report.coachFeedback}\n📝 Ringkasan untuk Orang Tua: ${report.parentSummary}${portalUrl ? `\n\nPantau selengkapnya via Parent Portal:\n${portalUrl}` : ""}\nTerima kasih.`;
 }
 
 /** Memuat daftar jadwal dari API Fase 4. */
@@ -143,6 +150,7 @@ export default function SessionsTab({
   request,
   reloadStudents,
   notify,
+  onOpenProgressReport,
 }: {
   sessionsState: ReturnType<typeof useSessions>;
   students: Student[];
@@ -152,6 +160,7 @@ export default function SessionsTab({
   request: AdminRequest;
   reloadStudents: () => Promise<void>;
   notify: (type: "success" | "error", message: string) => void;
+  onOpenProgressReport?: (studentId: string) => void;
 }) {
   const { sessions, loading, error, reload } = sessionsState;
   const [statusFilter, setStatusFilter] = useState("all");

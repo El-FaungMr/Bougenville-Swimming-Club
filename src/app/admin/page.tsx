@@ -87,6 +87,7 @@ export default function AdminDashboardPage() {
   // Fase 3: tab, notifikasi, dan konversi pendaftar -> murid
   const [activeTab, setActiveTab] = useState<AdminTab>("registrations");
   const [toast, setToast] = useState<ToastState>(null);
+  const [progressReportTargetStudentId, setProgressReportTargetStudentId] = useState<string | null>(null);
   const [convertTarget, setConvertTarget] = useState<RegistrationRecord | null>(null);
   const [convertGender, setConvertGender] = useState<string>("unspecified");
   const [convertNickname, setConvertNickname] = useState("");
@@ -484,6 +485,10 @@ export default function AdminDashboardPage() {
             request={adminRequest}
             reloadStudents={() => academy.reload("students")}
             notify={notify}
+            onOpenProgressReport={(studentId) => {
+              setProgressReportTargetStudentId(studentId);
+              setActiveTab("progress-reports");
+            }}
           />
         )}
 
@@ -496,6 +501,8 @@ export default function AdminDashboardPage() {
             sessions={sessionsState.sessions}
             request={adminRequest}
             notify={notify}
+            targetStudentId={progressReportTargetStudentId}
+            clearTargetStudentId={() => setProgressReportTargetStudentId(null)}
           />
         )}
 
