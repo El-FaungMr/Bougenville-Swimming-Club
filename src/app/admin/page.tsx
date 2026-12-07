@@ -693,7 +693,7 @@ export default function AdminDashboardPage() {
                             {rec.fullName}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {rec.age} Tahun â€¢ Level: {rec.swimmingLevel}
+                            {rec.age} Tahun • Level: {rec.swimmingLevel}
                           </span>
                         </td>
                         <td className="py-4 px-6">
@@ -796,7 +796,7 @@ export default function AdminDashboardPage() {
                           {rec.fullName}
                         </h4>
                         <p className="text-xs text-slate-500">
-                          {rec.age} Tahun â€¢ Level: {rec.swimmingLevel}
+                          {rec.age} Tahun • Level: {rec.swimmingLevel}
                         </p>
                       </div>
 
@@ -1131,7 +1131,7 @@ export default function AdminDashboardPage() {
           <FormError message={convertError} />
           <div className="bg-slate-50 rounded-2xl p-4 text-sm text-slate-700 space-y-1">
             <p className="text-base font-extrabold text-slate-900">{convertTarget.fullName}</p>
-            <p>{convertTarget.age} tahun â€¢ {convertTarget.programTitle} â€¢ Level {convertTarget.swimmingLevel}</p>
+            <p>{convertTarget.age} tahun • {convertTarget.programTitle} • Level {convertTarget.swimmingLevel}</p>
             <p>Wali: <strong>{convertTarget.parentName}</strong> <span className="font-mono text-slate-500">({convertTarget.parentWhatsapp})</span></p>
           </div>
           <p className="text-xs text-slate-600 bg-brand-50 border border-brand-200 rounded-xl p-3">
