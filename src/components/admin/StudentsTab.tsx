@@ -7,6 +7,7 @@ import {
   STUDENT_LEVELS,
   STUDENT_PROGRAMS,
   STUDENT_STATUSES,
+  type Coach,
   type Guardian,
   type ProgressReport,
   type Student,
@@ -41,6 +42,7 @@ interface StudentForm {
   level: string;
   status: string;
   remainingSessions: string;
+  coachId: string;
   medicalNotes: string;
   gFullName: string;
   gPhone: string;
@@ -58,6 +60,7 @@ const emptyForm = (): StudentForm => ({
   level: "Dasar",
   status: "active",
   remainingSessions: "0",
+  coachId: "",
   medicalNotes: "",
   gFullName: "",
   gPhone: "",
@@ -68,6 +71,7 @@ export default function StudentsTab({
   students,
   guardians,
   guardianById,
+  coaches = [],
   loading,
   error,
   request,
@@ -77,6 +81,7 @@ export default function StudentsTab({
   students: Student[];
   guardians: Guardian[];
   guardianById: Map<string, Guardian>;
+  coaches?: Coach[];
   loading: boolean;
   error: string | null;
   request: AdminRequest;
@@ -167,6 +172,7 @@ export default function StudentsTab({
       level: s.level,
       status: s.status,
       remainingSessions: String(s.remainingSessions ?? 0),
+      coachId: s.coachId || "",
       medicalNotes: s.medicalNotes || "",
     });
     setFormError(null);
@@ -194,6 +200,7 @@ export default function StudentsTab({
       level: form.level,
       status: form.status,
       remainingSessions: Number(form.remainingSessions || 0),
+      coachId: form.coachId,
       medicalNotes: form.medicalNotes.trim(),
     };
     if (form.age.trim()) body.age = Number(form.age);
@@ -315,6 +322,11 @@ export default function StudentsTab({
                   <p className="text-xs text-slate-600" data-testid="student-guardian">
                     Wali: <strong>{g?.fullName || "— (wali tidak ditemukan)"}</strong>
                     {g && <span className="font-mono text-slate-400"> • {g.phone}</span>}
+                    {s.coachId && (
+                      <span className="text-brand-700 font-semibold">
+                        {" "}• Pelatih: {coaches.find((c) => c.id === s.coachId)?.fullName || "Pelatih"}
+                      </span>
+                    )}
                   </p>
                 </div>
 
@@ -423,6 +435,16 @@ export default function StudentsTab({
             <Field label="Level" required>
               <select className={inputClass} value={form.level} onChange={(e) => set("level", e.target.value)} data-testid="student-form-level-select">
                 {STUDENT_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </Field>
+            <Field label="Pelatih Utama (Tersinkron dengan Tab Pelatih)" hint="Nomor WA pelatih otomatis dipakai untuk konfirmasi & reschedule di Portal Wali.">
+              <select className={inputClass} value={form.coachId} onChange={(e) => set("coachId", e.target.value)} data-testid="student-form-coach-select">
+                <option value="">-- Otomatis / Pelatih Aktif Utama --</option>
+                {coaches.filter((c) => c.isActive || c.id === form.coachId).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.fullName} ({c.phone})
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Status">

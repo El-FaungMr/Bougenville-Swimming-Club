@@ -122,6 +122,7 @@ export interface Student extends Timestamps {
   status: StudentStatus;
   /** Kuota sisa pertemuan paket. */
   remainingSessions: number;
+  coachId?: string;
   medicalNotes?: string;
   /** ID dokumen `registrations` asal bila murid dibuat lewat konversi. */
   sourceRegistrationId?: string;
@@ -295,6 +296,7 @@ export interface ParentPortalOverview {
     level: string;
     status: StudentStatus;
     remainingSessions: number;
+  coachId?: string;
     preferredPool?: string;
     upcomingSessions: Array<{
       id: string;
