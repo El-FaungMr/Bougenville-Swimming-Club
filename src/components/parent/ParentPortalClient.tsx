@@ -367,9 +367,9 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
           });
           const upcomingCount = currentStudent.upcomingSessions.length;
           const pendingGuardianCount = currentStudent.pendingGuardianSessions?.length ?? 0;
-  const suspendedSessionsCount = pendingSlotsCount + pendingGuardianCount;
-  const effectiveRemainingSessions = Math.max(0, currentStudent.remainingSessions - suspendedSessionsCount);
-  const availableToBook = effectiveRemainingSessions;
+  const upcomingScheduledCount = currentStudent.upcomingSessions?.length ?? 0;
+  const reservedSessionsCount = pendingSlotsCount + pendingGuardianCount + upcomingScheduledCount;
+  const availableToBook = Math.max(0, currentStudent.remainingSessions - reservedSessionsCount);
           const trulyExhausted = currentStudent.remainingSessions <= 0 && pendingSlotsCount === 0 && upcomingCount === 0;
 
           return (
@@ -487,7 +487,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                     <p className="text-xs text-slate-500 mt-0.5">
                       {availableToBook > 0 ? (
                         <>
-                          Tersedia <strong>{availableToBook} sesi</strong>{suspendedSessionsCount > 0 ? ` (dari total ${currentStudent.remainingSessions} sesi, ${suspendedSessionsCount} sesi sedang ditangguhkan/diajukan)` : ` dari ${currentStudent.remainingSessions} sesi`} yang dapat dijadwalkan sekaligus atau satu per satu di hari berbeda (durasi otomatis 60 menit/sesi).
+                          Tersedia <strong>{availableToBook} sesi</strong>{reservedSessionsCount > 0 ? ` dari ${currentStudent.remainingSessions} kuota paket (${reservedSessionsCount} sesi sudah terjadwal/diajukan)` : ` dari ${currentStudent.remainingSessions} kuota paket`} yang dapat dijadwalkan sekaligus atau satu per satu di hari berbeda (durasi otomatis 60 menit/sesi).
                         </>
                       ) : pendingSlotsCount > 0 ? (
                         <>
