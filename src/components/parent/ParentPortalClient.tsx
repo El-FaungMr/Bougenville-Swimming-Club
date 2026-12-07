@@ -578,6 +578,11 @@ export default function ParentPortalClient({ token }: { token: string }) {
                               </li>
                             ))}
                           </ul>
+                          {req.status === "approved" && (
+                            <p className="text-[11px] text-emerald-700 font-semibold">
+                              Admin telah menyetujui jadwal latihan ini. Jangan lupa datang tepat waktu sesuai jadwal &amp; lokasi kolam.
+                            </p>
+                          )}
                           {req.adminNote && <p className="text-[11px] text-rose-700 font-medium">Catatan Admin: {req.adminNote}</p>}
                         </div>
                       ))}

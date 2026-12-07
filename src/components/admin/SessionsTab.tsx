@@ -438,7 +438,7 @@ export default function SessionsTab({
                 .map((sl, idx) => `${idx + 1}. ${formatDate(sl.date)} | Pukul ${sl.startTime} - ${sl.endTime} WIB | Kolam: ${sl.locationName}`)
                 .join("\n") +
               portalUrl +
-              `\n\nSampai jumpa di kolam latihan!`;
+              `\n\nMohon hadir tepat waktu sesuai jadwal & lokasi kolam di atas. Sampai jumpa di kolam latihan!`;
             return (
               <a
                 href={waLink(approvedReqFollowUp.guardianPhone, msg)}

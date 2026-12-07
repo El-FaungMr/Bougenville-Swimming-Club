@@ -966,8 +966,9 @@ export async function saveAttendance(sessionId: string, body: unknown, actorEmai
       else if (isIzin) izinCount++;
       else if (isAlpha) alphaCount++;
 
+      const isPreDeductedSession = session.notes === "Jadwal mandiri disetujui admin";
       const shouldDeductNow = isHadir || isAlpha;
-      let deducted = wasDeducted;
+      let deducted = prev ? wasDeducted : isPreDeductedSession;
 
       // Kasus A: !wasDeducted && shouldDeductNow
       if (!wasDeducted && shouldDeductNow) {
@@ -1483,7 +1484,14 @@ export async function createScheduleRequestFromPortal(
     updatedAt: ts,
   };
 
-  await ref.set(reqDoc);
+  const newRemaining = Math.max(0, student.remainingSessions - formattedSlots.length);
+  await db.runTransaction(async (tx) => {
+    tx.set(ref, reqDoc);
+    tx.update(db.collection(ACADEMY_COLLECTIONS.students).doc(student.id), {
+      remainingSessions: newRemaining,
+      updatedAt: ts,
+    });
+  });
   return reqDoc;
 }
 
@@ -1515,7 +1523,18 @@ export async function updateScheduleRequestStatus(
       adminNote: adminNote || "",
       updatedAt: ts,
     };
-    await ref.update({ status: "rejected", adminNote: adminNote || "", updatedAt: ts });
+    await db.runTransaction(async (tx) => {
+      const stuRef = db.collection(ACADEMY_COLLECTIONS.students).doc(reqData.studentId);
+      const stuSnap = await tx.get(stuRef);
+      if (stuSnap.exists) {
+        const curRem = Number((stuSnap.data() as Student).remainingSessions) || 0;
+        tx.update(stuRef, {
+          remainingSessions: curRem + reqData.slots.length,
+          updatedAt: ts,
+        });
+      }
+      tx.update(ref, { status: "rejected", adminNote: adminNote || "", updatedAt: ts });
+    });
     return { scheduleRequest: updated };
   }
 
