@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { calculateAge, getAgeCategory } from "@/types/academy";
 
 export default function AktivasiWaliPage() {
   const router = useRouter();
@@ -13,28 +14,21 @@ export default function AktivasiWaliPage() {
   const [addr, setAddr] = useState("");
   const [emergency, setEmergency] = useState("");
   const [students, setStudents] = useState([{
-    fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "" as any, sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Kids", level: "Dasar", remainingSessions: 4 as any, medicalNotes: ""
+    fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "" as any, ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Kids", level: "Dasar", remainingSessions: 4 as any, medicalNotes: ""
   }]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const calcAge = (bd: string) => {
-    if (!bd) return "";
-    const b = new Date(bd);
-    if (isNaN(b.getTime())) return "";
-    const t = new Date();
-    let age = t.getFullYear() - b.getFullYear();
-    const m = t.getMonth() - b.getMonth();
-    if (m < 0 || (m === 0 && t.getDate() < b.getDate())) age--;
-    return age >= 0 ? age : "";
-  };
-
-  const addS = () => setStudents(p => [...p, { fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Kids", level: "Dasar", remainingSessions: 4, medicalNotes: "" }]);
+  const addS = () => setStudents(p => [...p, { fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Kids", level: "Dasar", remainingSessions: 4, medicalNotes: "" }]);
   const removeS = (i: number) => students.length > 1 && setStudents(p => p.filter((_, idx) => idx !== i));
   const updateS = (i: number, f: string, v: any) => setStudents(p => {
     const n: any = [...p];
     n[i][f] = v;
-    if (f === "birthDate") n[i].age = calcAge(v);
+    if (f === "birthDate") {
+      const a = calculateAge(v);
+      n[i].age = a !== null ? a : "";
+      n[i].ageCategory = a !== null ? getAgeCategory(a) : "";
+    }
     return n;
   });
 
@@ -53,7 +47,7 @@ export default function AktivasiWaliPage() {
         body: JSON.stringify({
           guardianName: gn.trim(), relationship: rel, whatsapp: wa.trim(), email: email.trim(), address: addr.trim(), emergencyContact: emergency.trim(),
           students: students.map(s => ({
-            fullName: s.fullName.trim(), nickname: s.nickname.trim(), gender: s.gender, birthDate: s.birthDate, age: s.age === "" ? 7 : Number(s.age), address: s.sameAddress ? addr.trim() : s.address.trim(), preferredPool: s.preferredPool, program: s.program, level: s.level, remainingSessions: s.remainingSessions === "" ? 0 : Number(s.remainingSessions), medicalNotes: s.medicalNotes.trim()
+            fullName: s.fullName.trim(), nickname: s.nickname.trim(), gender: s.gender, birthDate: s.birthDate, age: s.age === "" ? 7 : Number(s.age), ageCategory: s.ageCategory || getAgeCategory(s.age === "" ? 7 : Number(s.age)), address: s.sameAddress ? addr.trim() : s.address.trim(), preferredPool: s.preferredPool, program: s.program, level: s.level, remainingSessions: s.remainingSessions === "" ? 0 : Number(s.remainingSessions), medicalNotes: s.medicalNotes.trim()
           }))
         }),
       });
@@ -89,7 +83,16 @@ export default function AktivasiWaliPage() {
               <input type="text" required placeholder="Nama Lengkap Anak" value={s.fullName} onChange={e => updateS(i, "fullName", e.target.value)} className="w-full p-2 border rounded text-sm" />
               <input type="text" required placeholder="Panggilan" value={s.nickname} onChange={e => updateS(i, "nickname", e.target.value)} className="w-full p-2 border rounded text-sm" />
               <select value={s.gender} onChange={e => updateS(i, "gender", e.target.value)} className="w-full p-2 border rounded text-sm"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select>
-              <div className="flex gap-2"><input type="date" required value={s.birthDate} onChange={e => updateS(i, "birthDate", e.target.value)} className="w-full p-2 border rounded text-sm" />{s.age !== "" && <span className="p-2 bg-slate-100 text-xs font-bold rounded flex items-center">{s.age} thn</span>}</div>
+              <div className="space-y-1">
+                <input type="date" required value={s.birthDate} onChange={e => updateS(i, "birthDate", e.target.value)} className="w-full p-2 border rounded text-sm" />
+                {s.age !== "" && s.ageCategory && (
+                  <div className="p-2 bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs rounded font-medium flex items-center justify-between">
+                    <span>Usia: {s.age} tahun</span>
+                    <span>•</span>
+                    <span>Kategori Kelas Otomatis: <strong className="font-bold">{s.ageCategory}</strong></span>
+                  </div>
+                )}
+              </div>
               <div className="flex items-center gap-2 text-xs"><input type="checkbox" checked={s.sameAddress} onChange={e => updateS(i, "sameAddress", e.target.checked)} /> Alamat sama dengan wali</div>
               {!s.sameAddress && <textarea placeholder="Alamat siswa" rows={2} value={s.address} onChange={e => updateS(i, "address", e.target.value)} className="w-full p-2 border rounded text-sm" />}
               <select value={s.preferredPool} onChange={e => updateS(i, "preferredPool", e.target.value)} className="w-full p-2 border rounded text-sm"><option value="Kolam Renang Wonderland Galuh Mas Karawang">Kolam Renang Wonderland Galuh Mas Karawang</option><option value="Olaa Waterland Karawang">Olaa Waterland Karawang</option><option value="Kolam Renang Warung Bambu">Kolam Renang Warung Bambu</option><option value="Sesuai Rekomendasi Pelatih / Lainnya">Sesuai Rekomendasi Pelatih / Lainnya</option></select>

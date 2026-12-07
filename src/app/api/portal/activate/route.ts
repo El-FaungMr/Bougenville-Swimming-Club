@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "crypto";
 import { getAdminFirestore } from "@/lib/firebase-admin";
-import { ACADEMY_COLLECTIONS, type Guardian, type Student } from "@/types/academy";
+import { ACADEMY_COLLECTIONS, type Guardian, type Student, calculateAge, getAgeCategory } from "@/types/academy";
 import { normalizePhone } from "@/lib/academy-service";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
         gender?: string;
         birthDate?: string;
         age?: number;
+        ageCategory?: string;
         address?: string;
         preferredPool?: string;
         program?: string;
@@ -161,7 +162,11 @@ export async function POST(request: NextRequest) {
       const nickname = (s.nickname || "").trim();
       const gender = (s.gender || "Laki-laki").trim();
       const birthDate = (s.birthDate || "").trim();
-      const age = Number(s.age) || 7;
+      let age = Number(s.age);
+      if (isNaN(age) || age < 0) {
+        age = birthDate ? (calculateAge(birthDate) ?? 7) : 7;
+      }
+      const ageCategory = (s.ageCategory || "").trim() || getAgeCategory(age);
       const sAddress = (s.address || "").trim();
       const preferredPool = (s.preferredPool || "").trim();
       const program = (s.program || "Kids").trim();
@@ -176,6 +181,7 @@ export async function POST(request: NextRequest) {
           gender,
           birthDate,
           age,
+          ageCategory,
           address: sAddress,
           preferredPool,
           program,
@@ -192,6 +198,7 @@ export async function POST(request: NextRequest) {
           nickname,
           birthDate,
           age,
+          ageCategory,
           gender,
           address: sAddress,
           preferredPool,

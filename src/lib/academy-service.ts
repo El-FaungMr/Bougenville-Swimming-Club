@@ -28,6 +28,7 @@ import {
   type SaveAttendanceResult,
   type SessionBalanceChange,
   type TrainingSession,
+  getAgeCategory,
 } from "@/types/academy";
 
 /**
@@ -245,11 +246,13 @@ function ageFromBirthDate(birthDate: string): number | null {
 function finalizeStudentCreate(data: Record<string, unknown>) {
   if (data.age === undefined) {
     const computed = ageFromBirthDate(String(data.birthDate || ""));
-    if (computed === null || computed < 1) {
+    if (computed === null || computed < 0) {
       throw new AcademyError(400, "Usia atau tanggal lahir murid wajib diisi.");
     }
     data.age = computed;
   }
+  const ageNum = Number(data.age) || 0;
+  data.ageCategory = (data.ageCategory as string) || getAgeCategory(ageNum);
 }
 
 // ---------------------------------------------------------------
@@ -419,7 +422,16 @@ export async function updateEntity<E extends AcademyEntity>(
   }
   if (entity === "students" && typeof updates.birthDate === "string" && updates.age === undefined) {
     const computed = ageFromBirthDate(updates.birthDate);
-    if (computed !== null && computed >= 1) updates.age = computed;
+    if (computed !== null && computed >= 0) updates.age = computed;
+  }
+  if (entity === "students") {
+    const ageVal = updates.age !== undefined ? Number(updates.age) : null;
+    if (ageVal !== null && !isNaN(ageVal)) {
+      updates.ageCategory = getAgeCategory(ageVal);
+    } else if (typeof updates.birthDate === "string" && updates.birthDate) {
+      const computed = ageFromBirthDate(updates.birthDate);
+      if (computed !== null) updates.ageCategory = getAgeCategory(computed);
+    }
   }
   if (entity === "guardians" && typeof updates.phone === "string") {
     const dup = await db
@@ -585,6 +597,7 @@ export async function convertRegistrationToStudent(
     }
 
     const age = Number(reg.age) || 0;
+    const ageCategory = getAgeCategory(age);
     const sRef = db.collection(ACADEMY_COLLECTIONS.students).doc();
     const student: Student = {
       id: sRef.id,
@@ -592,6 +605,7 @@ export async function convertRegistrationToStudent(
       nickname: opts.nickname || "",
       birthDate: reg.birthDate || "",
       age,
+      ageCategory,
       gender: (opts.gender as Student["gender"]) || "unspecified",
       guardianId: guardian.id,
       program: programFromRegistration(reg.program, age),

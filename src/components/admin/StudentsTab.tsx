@@ -10,6 +10,8 @@ import {
   type Guardian,
   type ProgressReport,
   type Student,
+  calculateAge,
+  getAgeCategory,
 } from "@/types/academy";
 import type { AdminRequest } from "./academy-client";
 import { waLink } from "./academy-client";
@@ -137,6 +139,12 @@ export default function StudentsTab({
     for (const s of students) c[s.status] = (c[s.status] || 0) + 1;
     return c;
   }, [students]);
+
+  const getStudentAgeCategory = (s: Student): string => {
+    if (s.ageCategory) return s.ageCategory;
+    const age = s.age ?? (s.birthDate ? calculateAge(s.birthDate) : 7) ?? 7;
+    return getAgeCategory(age);
+  };
 
   const set = (k: keyof StudentForm, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -298,6 +306,7 @@ export default function StudentsTab({
                       {s.nickname ? <span className="font-semibold text-slate-500"> ({s.nickname})</span> : null}
                     </h3>
                     <Badge tone="program" testId="student-program">{s.program}</Badge>
+                    <Badge tone={getStudentAgeCategory(s)} testId="student-age-category">{getStudentAgeCategory(s)}</Badge>
                     <Badge tone={s.status} testId="student-status">{STUDENT_STATUS_LABEL[s.status]}</Badge>
                   </div>
                   <p className="text-xs text-slate-500">

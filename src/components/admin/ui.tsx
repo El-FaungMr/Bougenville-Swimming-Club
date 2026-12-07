@@ -223,6 +223,14 @@ const BADGE_TONES: Record<string, string> = {
   on: "bg-emerald-100 text-emerald-800",
   off: "bg-slate-200 text-slate-600",
   program: "bg-cyan-50 text-cyan-600 border border-cyan-400/40",
+  Baby: "bg-purple-100 text-purple-800",
+  Kids: "bg-blue-100 text-blue-800",
+  Youth: "bg-indigo-100 text-indigo-800",
+  Adult: "bg-teal-100 text-teal-800",
+  baby: "bg-purple-100 text-purple-800",
+  kids: "bg-blue-100 text-blue-800",
+  youth: "bg-indigo-100 text-indigo-800",
+  adult: "bg-teal-100 text-teal-800",
 };
 
 export function Badge({ tone, children, testId }: { tone: string; children: ReactNode; testId?: string }) {

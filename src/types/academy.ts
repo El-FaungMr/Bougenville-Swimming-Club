@@ -11,6 +11,39 @@
  * ID dokumen = Firestore auto-ID dan disalin ke field `id`.
  */
 
+export type AgeCategory = "Baby" | "Kids" | "Youth" | "Adult";
+
+export function getAgeCategory(age: number): AgeCategory {
+  if (age < 4) return "Baby";
+  if (age <= 11) return "Kids";
+  if (age <= 17) return "Youth";
+  return "Adult";
+}
+
+export function calculateAge(birthDate: string): number | null {
+  if (!birthDate) return null;
+  const parts = birthDate.split("-");
+  if (parts.length !== 3) {
+    const b = new Date(birthDate);
+    if (isNaN(b.getTime())) return null;
+    const t = new Date();
+    let age = t.getFullYear() - b.getFullYear();
+    const m = t.getMonth() - b.getMonth();
+    if (m < 0 || (m === 0 && t.getDate() < b.getDate())) age--;
+    return age >= 0 ? age : null;
+  }
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10) - 1;
+  const day = parseInt(parts[2], 10);
+  const b = new Date(year, month, day);
+  if (isNaN(b.getTime())) return null;
+  const t = new Date();
+  let age = t.getFullYear() - b.getFullYear();
+  const m = t.getMonth() - b.getMonth();
+  if (m < 0 || (m === 0 && t.getDate() < b.getDate())) age--;
+  return age >= 0 ? age : null;
+}
+
 export const ACADEMY_COLLECTIONS = {
   guardians: "guardians",
   students: "students",
@@ -78,6 +111,7 @@ export interface Student extends Timestamps {
   /** YYYY-MM-DD; boleh kosong bila hanya usia yang diketahui. */
   birthDate: string;
   age: number;
+  ageCategory?: AgeCategory | string;
   gender: Gender | string;
   address?: string;
   preferredPool?: string;
