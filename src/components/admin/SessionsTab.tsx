@@ -28,6 +28,7 @@ import {
   type Location,
   type ProgressReport,
   type SaveAttendanceResult,
+  type ScheduleRequest,
   type SessionBalanceChange,
   type Student,
   type TrainingSession,
@@ -177,6 +178,53 @@ export default function SessionsTab({
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [attendanceFor, setAttendanceFor] = useState<TrainingSession | null>(null);
   const [followUpSession, setFollowUpSession] = useState<TrainingSession | null>(null);
+  const [scheduleRequests, setScheduleRequests] = useState<ScheduleRequest[]>([]);
+  const [reqActionLoading, setReqActionLoading] = useState<string | null>(null);
+  const [approvedReqFollowUp, setApprovedReqFollowUp] = useState<ScheduleRequest | null>(null);
+
+  const loadScheduleRequests = useCallback(async () => {
+    const res = await request<ScheduleRequest[]>("GET", "/api/admin/schedule-requests");
+    if (res.ok && Array.isArray(res.data)) {
+      setScheduleRequests(res.data);
+    }
+  }, [request]);
+
+  useEffect(() => {
+    loadScheduleRequests();
+  }, [loadScheduleRequests]);
+
+  const handleScheduleRequestAction = async (reqItem: ScheduleRequest, action: "approve" | "reject") => {
+    let adminNote = "";
+    if (action === "reject") {
+      const promptNote = window.prompt(
+        `Masukkan alasan penolakan / saran jadwal pengganti untuk ${reqItem.studentName} (opsional):`,
+        "Mohon pilih jam lain karena slot tersebut sudah terisi."
+      );
+      if (promptNote === null) return;
+      adminNote = promptNote.trim();
+    }
+    setReqActionLoading(reqItem.id);
+    const res = await request<{ scheduleRequest: ScheduleRequest }>(
+      "PATCH",
+      `/api/admin/schedule-requests/${reqItem.id}`,
+      { action, adminNote }
+    );
+    setReqActionLoading(null);
+    if (!res.ok) {
+      return notify("error", res.error || "Gagal memproses pengajuan jadwal.");
+    }
+    if (action === "approve") {
+      setApprovedReqFollowUp(res.data?.scheduleRequest || { ...reqItem, status: "approved" });
+      notify(
+        "success",
+        `Pengajuan jadwal ${reqItem.studentName} (${reqItem.slots.length} sesi) disetujui & masuk daftar Jadwal & Absensi.`
+      );
+      await Promise.all([reload(), loadScheduleRequests()]);
+    } else {
+      notify("success", `Pengajuan jadwal ${reqItem.studentName} ditolak dengan catatan.`);
+      await loadScheduleRequests();
+    }
+  };
 
   const studentById = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const coachById = useMemo(() => new Map(coaches.map((c) => [c.id, c])), [coaches]);
@@ -361,7 +409,110 @@ export default function SessionsTab({
         </div>
       </div>
 
-            {followUpSession && (
+            {approvedReqFollowUp && (
+        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-3 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-extrabold text-emerald-950">
+                Pengajuan Jadwal {approvedReqFollowUp.studentName} Disetujui & Siap Absensi!
+              </p>
+              <p className="text-xs text-emerald-800 mt-0.5">
+                Jadwal sudah otomatis masuk ke daftar di bawah (tombol "Isi Absensi"). Klik tombol di bawah untuk mengabari orang tua/wali via WhatsApp:
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setApprovedReqFollowUp(null)}
+              className="text-xs font-bold text-emerald-800 hover:underline px-2 py-1"
+            >
+              Tutup
+            </button>
+          </div>
+          {(() => {
+            const gd = guardianById.get(approvedReqFollowUp.guardianId);
+            const origin = typeof window !== "undefined" ? window.location.origin : "https://bougenville-swimming-club.vercel.app";
+            const portalUrl = gd?.portalToken ? `\n\nCek jadwal lengkap & absensi di Portal Wali:\n${origin}/wali/${gd.portalToken}` : "";
+            const msg =
+              `Halo Bapak/Ibu ${approvedReqFollowUp.guardianName}, pengajuan jadwal latihan renang Bougenville Swimming Club untuk ananda ${approvedReqFollowUp.studentName} telah *DISETUJUI* oleh Admin:\n` +
+              approvedReqFollowUp.slots
+                .map((sl, idx) => `${idx + 1}. ${formatDate(sl.date)} | Pukul ${sl.startTime} - ${sl.endTime} WIB | Kolam: ${sl.locationName}`)
+                .join("\n") +
+              portalUrl +
+              `\n\nSampai jumpa di kolam latihan!`;
+            return (
+              <a
+                href={waLink(approvedReqFollowUp.guardianPhone, msg)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={btn.wa}
+              >
+                <MessageCircle className="w-4 h-4" /> Kirim WhatsApp Persetujuan ke {approvedReqFollowUp.guardianName}
+              </a>
+            );
+          })()}
+        </div>
+      )}
+
+      {scheduleRequests.filter((r) => r.status === "pending").length > 0 && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-4 space-y-3 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-amber-950 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600" /> Pengajuan Jadwal Baru dari Orang Tua/Wali ({scheduleRequests.filter((r) => r.status === "pending").length})
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {scheduleRequests
+              .filter((r) => r.status === "pending")
+              .map((reqItem) => {
+                const st = studentById.get(reqItem.studentId);
+                const busy = reqActionLoading === reqItem.id;
+                return (
+                  <div key={reqItem.id} className="bg-white rounded-2xl border border-amber-200 p-4 space-y-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-extrabold text-slate-900">{reqItem.studentName}</p>
+                        <p className="text-xs text-slate-500">
+                          Wali: <strong className="text-slate-700">{reqItem.guardianName}</strong> • Sisa kuota saat ini:{" "}
+                          <strong className="text-brand-700">{st?.remainingSessions ?? "-"} sesi</strong>
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
+                        {reqItem.slots.length} Sesi Diajukan
+                      </span>
+                    </div>
+                    <ul className="text-xs text-slate-700 space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                      {reqItem.slots.map((sl, idx) => (
+                        <li key={idx} className="font-medium">
+                          <strong>Sesi {idx + 1}:</strong> {formatDate(sl.date)} • <strong>{sl.startTime}-{sl.endTime} WIB</strong> • {sl.locationName}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleScheduleRequestAction(reqItem, "approve")}
+                        className={`${btn.primary} flex-1 bg-emerald-600 hover:bg-emerald-700`}
+                      >
+                        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCheck className="w-4 h-4" />} Setujui Jadwal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleScheduleRequestAction(reqItem, "reject")}
+                        className={`${btn.secondary} text-rose-700 border-rose-200 hover:bg-rose-50`}
+                      >
+                        Tolak / Minta Ganti
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {followUpSession && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 space-y-3 shadow-sm" data-testid="session-whatsapp-followup-banner">
           <div className="flex items-start justify-between gap-3">
             <div>

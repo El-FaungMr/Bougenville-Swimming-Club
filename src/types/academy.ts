@@ -69,6 +69,7 @@ export const SESSION_COLLECTIONS = {
   trainingSessions: "trainingSessions",
   attendance: "attendance",
   progressReports: "progressReports",
+  scheduleRequests: "scheduleRequests",
 } as const;
 
 export const SESSION_PROGRAMS = [...STUDENT_PROGRAMS, "Mixed"] as const;
@@ -249,12 +250,42 @@ export interface ProgressReport extends Timestamps {
 
 export type ProgressReportInput = Omit<ProgressReport, "id" | "createdAt" | "updatedAt">;
 
+export type ScheduleRequestStatus = "pending" | "approved" | "rejected";
+
+export interface ScheduleRequestSlot {
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  locationId: string;
+  locationName: string;
+}
+
+export interface ScheduleRequest extends Timestamps {
+  id: string;
+  guardianId: string;
+  guardianName: string;
+  guardianPhone: string;
+  studentId: string;
+  studentName: string;
+  slots: ScheduleRequestSlot[];
+  status: ScheduleRequestStatus;
+  adminNote?: string;
+}
+
 export interface ParentPortalOverview {
   guardian: {
     id: string;
     fullName: string;
     phoneMasked: string;
+    portalToken?: string;
   };
+  locations: Array<{
+    id: string;
+    name: string;
+    city: string;
+    address: string;
+  }>;
+  scheduleRequests: ScheduleRequest[];
   students: Array<{
     id: string;
     fullName: string;
@@ -262,6 +293,7 @@ export interface ParentPortalOverview {
     level: string;
     status: StudentStatus;
     remainingSessions: number;
+    preferredPool?: string;
     upcomingSessions: Array<{
       id: string;
       title: string;

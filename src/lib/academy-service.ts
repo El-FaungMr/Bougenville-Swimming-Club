@@ -29,7 +29,7 @@ import {
   type SessionBalanceChange,
   type TrainingSession,
   getAgeCategory,
-} from "@/types/academy";
+} from "@/types/academy"; import type { Location as AcademyLocation, ScheduleRequest, ScheduleRequestSlot } from "@/types/academy";
 
 /**
  * Service layer server-side BSC Academy (Fase 2) — Firebase Admin SDK.
@@ -1293,6 +1293,20 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
 
   const allAttendance = attendanceSnap.docs.map((d) => d.data() as AttendanceRecord);
 
+  const activeLocations = locationsSnap.docs
+    .map((d) => d.data() as AcademyLocation)
+    .filter((l) => l.isActive !== false)
+    .map((l) => ({ id: l.id, name: l.name, city: l.city || "", address: l.address || "" }));
+
+  const scheduleReqsSnap = await db
+    .collection(SESSION_COLLECTIONS.scheduleRequests)
+    .where("guardianId", "==", guardian.id)
+    .get();
+
+  const scheduleRequests = scheduleReqsSnap.docs
+    .map((d) => d.data() as ScheduleRequest)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
   const studentsOverview = await Promise.all(
     studentsData.map(async (student) => {
       const studentUpcoming = allScheduledSessions
@@ -1335,6 +1349,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         level: student.level,
         status: student.status,
         remainingSessions: student.remainingSessions,
+        preferredPool: student.preferredPool,
         upcomingSessions: studentUpcoming,
         recentAttendance: studentAttendance,
         progressReports,
@@ -1347,7 +1362,198 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
       id: guardian.id,
       fullName: guardian.fullName,
       phoneMasked: maskPhone(guardian.phone),
+      portalToken: guardian.portalToken,
     },
+    locations: activeLocations,
+    scheduleRequests,
     students: studentsOverview,
   };
+}
+
+export async function createScheduleRequestFromPortal(
+  portalToken: string,
+  input: {
+    studentId: string;
+    slots: Array<{
+      date: string;
+      startTime: string;
+      locationId: string;
+    }>;
+  }
+): Promise<ScheduleRequest> {
+  const db = requireDb();
+  if (!portalToken || !portalToken.trim()) {
+    throw new AcademyError(401, "Token portal orang tua wajib.");
+  }
+  const gSnap = await db
+    .collection(ACADEMY_COLLECTIONS.guardians)
+    .where("portalToken", "==", portalToken.trim())
+    .limit(1)
+    .get();
+
+  if (gSnap.empty) {
+    throw new AcademyError(404, "Akses portal tidak ditemukan.");
+  }
+
+  const guardian = gSnap.docs[0].data() as Guardian;
+  if (guardian.portalEnabled === false) {
+    throw new AcademyError(403, "Akses portal nonaktif.");
+  }
+
+  if (!input.studentId) {
+    throw new AcademyError(400, "Pilih murid yang ingin diajukan jadwalnya.");
+  }
+
+  const sDoc = await db.collection(ACADEMY_COLLECTIONS.students).doc(input.studentId).get();
+  if (!sDoc.exists) {
+    throw new AcademyError(404, "Data murid tidak ditemukan.");
+  }
+  const student = sDoc.data() as Student;
+  if (student.guardianId !== guardian.id) {
+    throw new AcademyError(403, "Anda tidak berhak mengajukan jadwal untuk murid ini.");
+  }
+
+  if (!Array.isArray(input.slots) || input.slots.length === 0) {
+    throw new AcademyError(400, "Minimal 1 slot sesi latihan harus diajukan.");
+  }
+
+  if (student.remainingSessions <= 0) {
+    throw new AcademyError(400, "Sisa kuota sesi murid habis (0). Harap lakukan perpanjangan paket.");
+  }
+
+  if (input.slots.length > student.remainingSessions) {
+    throw new AcademyError(400, `Pengajuan maksimal ${student.remainingSessions} sesi sesuai sisa kuota.`);
+  }
+
+  const dates = new Set<string>();
+  const activeLocationsSnap = await db.collection(ACADEMY_COLLECTIONS.locations).get();
+  const locationMap = new Map<string, string>();
+  activeLocationsSnap.docs.forEach((d) => {
+    const loc = d.data() as AcademyLocation;
+    locationMap.set(d.id, loc.name);
+  });
+
+  const formattedSlots: ScheduleRequestSlot[] = [];
+
+  for (let i = 0; i < input.slots.length; i++) {
+    const slot = input.slots[i];
+    if (!slot.date || !/^\d{4}-\d{2}-\d{2}$/.test(slot.date)) {
+      throw new AcademyError(400, `Tanggal sesi ${i + 1} tidak valid.`);
+    }
+    if (dates.has(slot.date)) {
+      throw new AcademyError(400, `Setiap sesi wajib berada pada tanggal yang berbeda (${slot.date} dipilih lebih dari satu kali).`);
+    }
+    dates.add(slot.date);
+
+    if (!slot.startTime || !/^\d{2}:\d{2}$/.test(slot.startTime)) {
+      throw new AcademyError(400, `Jam mulai sesi ${i + 1} wajib diisi (format HH:mm).`);
+    }
+
+    const [h, m] = slot.startTime.split(":").map(Number);
+    const endTotal = h * 60 + m + 60;
+    const endH = Math.floor(endTotal / 60) % 24;
+    const endM = endTotal % 60;
+    const endTime = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
+
+    if (!slot.locationId || !locationMap.has(slot.locationId)) {
+      throw new AcademyError(400, `Pilih lokasi kolam renang yang valid untuk sesi ${i + 1}.`);
+    }
+
+    formattedSlots.push({
+      date: slot.date,
+      startTime: slot.startTime,
+      endTime,
+      locationId: slot.locationId,
+      locationName: locationMap.get(slot.locationId) || "Kolam Renang",
+    });
+  }
+
+  const ts = nowIso();
+  const ref = db.collection(SESSION_COLLECTIONS.scheduleRequests).doc();
+  const reqDoc: ScheduleRequest = {
+    id: ref.id,
+    guardianId: guardian.id,
+    guardianName: guardian.fullName,
+    guardianPhone: guardian.phone,
+    studentId: student.id,
+    studentName: student.fullName,
+    slots: formattedSlots,
+    status: "pending",
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  await ref.set(reqDoc);
+  return reqDoc;
+}
+
+export async function listScheduleRequests(): Promise<ScheduleRequest[]> {
+  const db = requireDb();
+  const snap = await db.collection(SESSION_COLLECTIONS.scheduleRequests).get();
+  const list = snap.docs.map((d) => d.data() as ScheduleRequest);
+  return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function updateScheduleRequestStatus(
+  id: string,
+  action: "approve" | "reject",
+  adminNote?: string
+): Promise<{ scheduleRequest: ScheduleRequest; createdSessions?: TrainingSession[] }> {
+  const db = requireDb();
+  const ref = db.collection(SESSION_COLLECTIONS.scheduleRequests).doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new AcademyError(404, "Pengajuan jadwal tidak ditemukan.");
+  }
+  const reqData = snap.data() as ScheduleRequest;
+  const ts = nowIso();
+
+  if (action === "reject") {
+    const updated: ScheduleRequest = {
+      ...reqData,
+      status: "rejected",
+      adminNote: adminNote || "",
+      updatedAt: ts,
+    };
+    await ref.update({ status: "rejected", adminNote: adminNote || "", updatedAt: ts });
+    return { scheduleRequest: updated };
+  }
+
+  const sDoc = await db.collection(ACADEMY_COLLECTIONS.students).doc(reqData.studentId).get();
+  const student = sDoc.exists ? (sDoc.data() as Student) : null;
+  const program = student?.program || "Kids";
+
+  const coachesSnap = await db.collection(ACADEMY_COLLECTIONS.coaches).where("isActive", "==", true).limit(1).get();
+  const defaultCoachId = coachesSnap.empty ? "" : coachesSnap.docs[0].id;
+
+  const createdSessions: TrainingSession[] = [];
+  for (const slot of reqData.slots) {
+    const sessRef = db.collection(SESSION_COLLECTIONS.trainingSessions).doc();
+    const newSession: TrainingSession = {
+      id: sessRef.id,
+      title: `Latihan ${reqData.studentName}`,
+      date: slot.date,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      locationId: slot.locationId,
+      coachId: defaultCoachId,
+      program: program as any,
+      studentIds: [reqData.studentId],
+      status: "scheduled",
+      notes: "Jadwal mandiri disetujui admin",
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    await sessRef.set(newSession);
+    createdSessions.push(newSession);
+  }
+
+  const updated: ScheduleRequest = {
+    ...reqData,
+    status: "approved",
+    updatedAt: ts,
+  };
+  await ref.update({ status: "approved", updatedAt: ts });
+
+  return { scheduleRequest: updated, createdSessions };
 }

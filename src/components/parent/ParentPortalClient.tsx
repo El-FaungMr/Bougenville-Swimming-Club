@@ -13,10 +13,22 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import type { ParentPortalOverview } from "@/types/academy";
+import type { ParentPortalOverview, ScheduleRequest } from "@/types/academy";
 import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 
 const ADMIN_WA = "6285135630305";
+
+function addOneHour(timeStr: string): string {
+  if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return "";
+  const [h, m] = timeStr.split(":").map(Number);
+  const total = h * 60 + m + 60;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function todayStrLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 function formatDate(dateStr: string): string {
   const d = new Date(`${dateStr}T00:00:00`);
@@ -37,6 +49,11 @@ export default function ParentPortalClient({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<ParentPortalOverview | null>(null);
   const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
+  const [reqOpen, setReqOpen] = useState(false);
+  const [reqSlots, setReqSlots] = useState<Array<{ date: string; startTime: string; locationId: string }>>([]);
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+  const [reqError, setReqError] = useState<string | null>(null);
+  const [submittedReq, setSubmittedReq] = useState<ScheduleRequest | null>(null);
 
   const fetchOverview = async (silent = false) => {
     if (silent) { setRefreshing(true); } else { setLoading(true); }
@@ -103,6 +120,71 @@ export default function ParentPortalClient({ token }: { token: string }) {
       </div>
     );
   }
+
+  const openRequestForm = () => {
+    if (!overview || !currentStudent || currentStudent.remainingSessions <= 0) return;
+    const defaultLoc =
+      overview.locations.find(
+        (l) => currentStudent.preferredPool && l.name.toLowerCase().includes(currentStudent.preferredPool.toLowerCase())
+      )?.id ||
+      overview.locations[0]?.id ||
+      "";
+    setReqSlots([{ date: todayStrLocal(), startTime: "08:00", locationId: defaultLoc }]);
+    setReqError(null);
+    setSubmittedReq(null);
+    setReqOpen(true);
+  };
+
+  const addRequestSlot = () => {
+    if (!overview || !currentStudent || reqSlots.length >= currentStudent.remainingSessions) return;
+    const lastSlot = reqSlots[reqSlots.length - 1];
+    const baseDate = lastSlot?.date ? new Date(`${lastSlot.date}T00:00:00`) : new Date();
+    baseDate.setDate(baseDate.getDate() + 2);
+    const nextDate = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, "0")}-${String(baseDate.getDate()).padStart(2, "0")}`;
+    setReqSlots((prev) => [
+      ...prev,
+      {
+        date: nextDate,
+        startTime: lastSlot?.startTime || "08:00",
+        locationId: lastSlot?.locationId || overview.locations[0]?.id || "",
+      },
+    ]);
+  };
+
+  const submitScheduleRequest = async () => {
+    if (!currentStudent) return;
+    setReqError(null);
+    const seenDates = new Set<string>();
+    for (let i = 0; i < reqSlots.length; i++) {
+      const s = reqSlots[i];
+      if (!s.date) return setReqError(`Tanggal Sesi ${i + 1} wajib dipilih.`);
+      if (seenDates.has(s.date)) {
+        return setReqError(`Tanggal Sesi ${i + 1} (${formatDate(s.date)}) sama dengan sesi lain. Pilih hari yang berbeda.`);
+      }
+      seenDates.add(s.date);
+      if (!s.startTime) return setReqError(`Jam mulai Sesi ${i + 1} wajib diisi.`);
+      if (!s.locationId) return setReqError(`Lokasi kolam Sesi ${i + 1} wajib dipilih.`);
+    }
+    setReqSubmitting(true);
+    try {
+      const res = await fetch(`/api/portal/schedule-requests?token=${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: currentStudent.id, slots: reqSlots }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Gagal mengirim pengajuan jadwal.");
+      }
+      setSubmittedReq(json.data);
+      setReqOpen(false);
+      await fetchOverview(true);
+    } catch (err: any) {
+      setReqError(err.message || "Terjadi kesalahan saat menyimpan pengajuan.");
+    } finally {
+      setReqSubmitting(false);
+    }
+  };
 
   const { guardian, students } = overview;
   const currentStudent = students.find((s) => s.id === activeStudentId) || students[0];
@@ -280,6 +362,229 @@ export default function ParentPortalClient({ token }: { token: string }) {
                 </div>
               )}
             </div>
+
+            {/* Pengajuan Jadwal Mandiri & Status Pengajuan */}
+            {currentStudent.remainingSessions > 0 && (
+              <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-brand-600" /> Pengajuan Jadwal Latihan Mandiri
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Tersedia <strong>{currentStudent.remainingSessions} sesi</strong> yang dapat dijadwalkan sekaligus di hari berbeda (durasi otomatis 60 menit/sesi).
+                    </p>
+                  </div>
+                  {!reqOpen && (
+                    <button
+                      type="button"
+                      onClick={openRequestForm}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs transition shadow-sm"
+                    >
+                      <Calendar className="w-3.5 h-3.5" /> Ajukan Jadwal ({currentStudent.remainingSessions} Sesi)
+                    </button>
+                  )}
+                </div>
+
+                {submittedReq && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                      <div className="space-y-1 text-xs">
+                        <p className="font-extrabold text-emerald-950">
+                          Pengajuan {submittedReq.slots.length} Sesi Tersimpan (Menunggu Persetujuan Admin)
+                        </p>
+                        <p className="text-emerald-800">
+                          Silakan kirim konfirmasi ke WhatsApp Admin agar jadwal segera disetujui dan masuk ke daftar absensi:
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
+                        `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} telah mengajukan jadwal latihan untuk ananda ${currentStudent.fullName} sebanyak ${submittedReq.slots.length} sesi:\n` +
+                          submittedReq.slots
+                            .map(
+                              (sl, idx) =>
+                                `${idx + 1}. ${formatDate(sl.date)} | Pukul ${sl.startTime} - ${sl.endTime} WIB | Kolam: ${sl.locationName}`
+                            )
+                            .join("\n") +
+                          `\n\nMohon konfirmasi persetujuannya melalui Portal Admin. Terima kasih.`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm"
+                    >
+                      <MessageCircle className="w-4 h-4" /> Kirim Konfirmasi Pengajuan ke WA Admin
+                    </a>
+                  </div>
+                )}
+
+                {reqOpen && (
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-slate-800">
+                        Slot Jadwal Diajukan ({reqSlots.length} dari maksimal {currentStudent.remainingSessions} sesi)
+                      </span>
+                      {reqSlots.length < currentStudent.remainingSessions && (
+                        <button
+                          type="button"
+                          onClick={addRequestSlot}
+                          className="text-xs font-bold text-brand-700 hover:underline"
+                        >
+                          + Tambah Sesi ({reqSlots.length + 1}/{currentStudent.remainingSessions})
+                        </button>
+                      )}
+                    </div>
+
+                    {reqError && (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                        {reqError}
+                      </div>
+                    )}
+
+                    <div className="space-y-3">
+                      {reqSlots.map((slot, idx) => {
+                        const endPreview = addOneHour(slot.startTime);
+                        return (
+                          <div key={idx} className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-extrabold text-brand-700">Sesi ke-{idx + 1}</span>
+                              {reqSlots.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setReqSlots((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="text-[11px] font-bold text-rose-600 hover:underline"
+                                >
+                                  Hapus Sesi
+                                </button>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                              <label className="space-y-1 block">
+                                <span className="font-bold text-slate-700">Tanggal Latihan *</span>
+                                <input
+                                  type="date"
+                                  min={todayStrLocal()}
+                                  value={slot.date}
+                                  onChange={(e) =>
+                                    setReqSlots((prev) =>
+                                      prev.map((item, i) => (i === idx ? { ...item, date: e.target.value } : item))
+                                    )
+                                  }
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium"
+                                />
+                                {slot.date && (
+                                  <span className="block text-[11px] font-semibold text-brand-700">
+                                    {formatDate(slot.date)}
+                                  </span>
+                                )}
+                              </label>
+
+                              <label className="space-y-1 block">
+                                <span className="font-bold text-slate-700">Jam Mulai (Otomatis 1 Jam) *</span>
+                                <input
+                                  type="time"
+                                  value={slot.startTime}
+                                  onChange={(e) =>
+                                    setReqSlots((prev) =>
+                                      prev.map((item, i) => (i === idx ? { ...item, startTime: e.target.value } : item))
+                                    )
+                                  }
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium"
+                                />
+                                {endPreview && (
+                                  <span className="block text-[11px] font-semibold text-emerald-700">
+                                    Selesai otomatis: {endPreview} WIB (60 menit)
+                                  </span>
+                                )}
+                              </label>
+
+                              <label className="space-y-1 block">
+                                <span className="font-bold text-slate-700">Lokasi Kolam Renang *</span>
+                                <select
+                                  value={slot.locationId}
+                                  onChange={(e) =>
+                                    setReqSlots((prev) =>
+                                      prev.map((item, i) => (i === idx ? { ...item, locationId: e.target.value } : item))
+                                    )
+                                  }
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium"
+                                >
+                                  <option value="">-- Pilih Kolam --</option>
+                                  {(overview.locations || []).map((loc) => (
+                                    <option key={loc.id} value={loc.id}>
+                                      {loc.name} {loc.city ? `(${loc.city})` : ""}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setReqOpen(false)}
+                        disabled={reqSubmitting}
+                        className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs hover:bg-slate-100"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={submitScheduleRequest}
+                        disabled={reqSubmitting}
+                        className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm disabled:opacity-60"
+                      >
+                        {reqSubmitting ? "Menyimpan..." : `Kirim Pengajuan (${reqSlots.length} Sesi)`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(overview.scheduleRequests || []).filter((r) => r.studentId === currentStudent.id).length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-100">
+                    <p className="text-xs font-extrabold text-slate-700">Status Pengajuan Jadwal Ananda:</p>
+                    {(overview.scheduleRequests || [])
+                      .filter((r) => r.studentId === currentStudent.id)
+                      .slice(0, 3)
+                      .map((req) => (
+                        <div key={req.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-3 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">{req.slots.length} Sesi Diajukan</span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                req.status === "approved"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : req.status === "rejected"
+                                  ? "bg-rose-100 text-rose-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {req.status === "approved"
+                                ? "Disetujui Admin"
+                                : req.status === "rejected"
+                                ? "Perlu Penyesuaian"
+                                : "Menunggu Persetujuan Admin"}
+                            </span>
+                          </div>
+                          <ul className="text-slate-600 space-y-0.5 pl-4 list-disc">
+                            {req.slots.map((sl, i) => (
+                              <li key={i}>
+                                {formatDate(sl.date)} ({sl.startTime}-{sl.endTime}) - {sl.locationName}
+                              </li>
+                            ))}
+                          </ul>
+                          {req.adminNote && <p className="text-[11px] text-rose-700 font-medium">Catatan Admin: {req.adminNote}</p>}
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Jadwal Latihan Mendatang */}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">

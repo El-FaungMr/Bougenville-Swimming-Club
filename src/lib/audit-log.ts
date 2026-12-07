@@ -15,6 +15,8 @@ import { getAdminFirestore } from "./firebase-admin";
 export const AUDIT_LOG_COLLECTION = "auditLogs";
 
 export type AuditAction =
+  | "schedule_request.approve"
+  | "schedule_request.reject"
   | "registration.update"
   | "registration.delete"
   | "registration.convert"
