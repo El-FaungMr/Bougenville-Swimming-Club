@@ -53,7 +53,7 @@ export const ACADEMY_COLLECTIONS = {
 
 export type AcademyEntity = keyof typeof ACADEMY_COLLECTIONS;
 
-export const STUDENT_PROGRAMS = ["Baby", "Kids", "Youth", "Adult", "Private"] as const;
+export const STUDENT_PROGRAMS = ["Private (1-on-1)", "Reguler 3 Pertemuan", "Reguler 4 Pertemuan", "Private", "Baby", "Kids", "Youth", "Adult"] as const;
 export type StudentProgram = (typeof STUDENT_PROGRAMS)[number];
 
 export const STUDENT_LEVELS = ["Dasar", "Menengah", "Lanjutan"] as const;

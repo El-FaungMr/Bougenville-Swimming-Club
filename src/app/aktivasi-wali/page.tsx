@@ -14,12 +14,12 @@ export default function AktivasiWaliPage() {
   const [addr, setAddr] = useState("");
   const [emergency, setEmergency] = useState("");
   const [students, setStudents] = useState([{
-    fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "" as any, ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Kids", level: "Dasar", remainingSessions: 4 as any, medicalNotes: ""
+    fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "" as any, ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Dasar", remainingSessions: 0 as any, medicalNotes: ""
   }]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const addS = () => setStudents(p => [...p, { fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Kids", level: "Dasar", remainingSessions: 4, medicalNotes: "" }]);
+  const addS = () => setStudents(p => [...p, { fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Dasar", remainingSessions: 0, medicalNotes: "" }]);
   const removeS = (i: number) => students.length > 1 && setStudents(p => p.filter((_, idx) => idx !== i));
   const updateS = (i: number, f: string, v: any) => setStudents(p => {
     const n: any = [...p];
@@ -47,7 +47,7 @@ export default function AktivasiWaliPage() {
         body: JSON.stringify({
           guardianName: gn.trim(), relationship: rel, whatsapp: wa.trim(), email: email.trim(), address: addr.trim(), emergencyContact: emergency.trim(),
           students: students.map(s => ({
-            fullName: s.fullName.trim(), nickname: s.nickname.trim(), gender: s.gender, birthDate: s.birthDate, age: s.age === "" ? 7 : Number(s.age), ageCategory: s.ageCategory || getAgeCategory(s.age === "" ? 7 : Number(s.age)), address: s.sameAddress ? addr.trim() : s.address.trim(), preferredPool: s.preferredPool, program: s.program, level: s.level, remainingSessions: s.remainingSessions === "" ? 0 : Number(s.remainingSessions), medicalNotes: s.medicalNotes.trim()
+            fullName: s.fullName.trim(), nickname: s.nickname.trim(), gender: s.gender, birthDate: s.birthDate, age: s.age === "" ? 7 : Number(s.age), ageCategory: s.ageCategory || getAgeCategory(s.age === "" ? 7 : Number(s.age)), address: s.sameAddress ? addr.trim() : s.address.trim(), preferredPool: s.preferredPool, program: s.program, level: s.level, remainingSessions: 0, medicalNotes: s.medicalNotes.trim()
           }))
         }),
       });
@@ -66,40 +66,117 @@ export default function AktivasiWaliPage() {
       {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded">{error}</div>}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="bg-white p-4 rounded-xl border space-y-3">
-          <h2 className="font-bold text-sm">1. Biodata Wali</h2>
-          <input type="text" required placeholder="Nama Wali" value={gn} onChange={e => setGn(e.target.value)} className="w-full p-2 border rounded text-sm" />
-          <select value={rel} onChange={e => setRel(e.target.value)} className="w-full p-2 border rounded text-sm"><option value="Ibu">Ibu</option><option value="Ayah">Ayah</option><option value="Wali">Wali</option></select>
-          <input type="text" required placeholder="WhatsApp" value={wa} onChange={e => setWa(e.target.value)} className="w-full p-2 border rounded text-sm" />
-          <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} className="w-full p-2 border rounded text-sm" />
-          <textarea required placeholder="Alamat Domisili" rows={2} value={addr} onChange={e => setAddr(e.target.value)} className="w-full p-2 border rounded text-sm" />
-          <input type="text" placeholder="Kontak Darurat" value={emergency} onChange={e => setEmergency(e.target.value)} className="w-full p-2 border rounded text-sm" />
+          <h2 className="font-bold text-sm text-brand-700">1. Data Orang Tua / Wali</h2>
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">Nama Lengkap Wali</label>
+            <input type="text" required placeholder="Nama Lengkap Wali" value={gn} onChange={e => setGn(e.target.value)} className="w-full p-2 border rounded text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">Hubungan dengan Anak</label>
+            <select value={rel} onChange={e => setRel(e.target.value)} className="w-full p-2 border rounded text-sm">
+              <option value="Ibu">Ibu</option>
+              <option value="Ayah">Ayah</option>
+              <option value="Wali">Wali</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">Nomor WhatsApp Wali</label>
+            <input type="text" required placeholder="WhatsApp Wali" value={wa} onChange={e => setWa(e.target.value)} className="w-full p-2 border rounded text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">Email Wali (Opsional)</label>
+            <input type="email" placeholder="Email Wali" value={email} onChange={e => setEmail(e.target.value)} className="w-full p-2 border rounded text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">Alamat Domisili Lengkap</label>
+            <textarea required placeholder="Alamat Domisili" rows={2} value={addr} onChange={e => setAddr(e.target.value)} className="w-full p-2 border rounded text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">Kontak Darurat (Opsional)</label>
+            <input type="text" placeholder="Kontak Darurat" value={emergency} onChange={e => setEmergency(e.target.value)} className="w-full p-2 border rounded text-sm" />
+          </div>
         </div>
         <div className="space-y-3">
-          <div className="flex justify-between items-center"><h2 className="font-bold text-sm">2. Biodata Siswa</h2><button type="button" onClick={addS} className="px-3 py-1 bg-cyan-50 text-cyan-700 rounded text-xs font-bold">+ Tambah Anak</button></div>
+          <div className="flex justify-between items-center"><h2 className="font-bold text-sm text-brand-700">2. Biodata Siswa</h2><button type="button" onClick={addS} className="px-3 py-1 bg-cyan-50 text-cyan-700 rounded text-xs font-bold">+ Tambah Anak</button></div>
           {students.map((s, i) => (
             <div key={i} className="bg-white p-4 rounded-xl border space-y-3 relative">
               {students.length > 1 && <button type="button" onClick={() => removeS(i)} className="absolute top-3 right-3 text-rose-600"><Trash2 className="w-4 h-4" /></button>}
-              <p className="text-xs font-bold">Anak ke-{i + 1}</p>
-              <input type="text" required placeholder="Nama Lengkap Anak" value={s.fullName} onChange={e => updateS(i, "fullName", e.target.value)} className="w-full p-2 border rounded text-sm" />
-              <input type="text" required placeholder="Panggilan" value={s.nickname} onChange={e => updateS(i, "nickname", e.target.value)} className="w-full p-2 border rounded text-sm" />
-              <select value={s.gender} onChange={e => updateS(i, "gender", e.target.value)} className="w-full p-2 border rounded text-sm"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select>
+              <p className="text-xs font-bold text-slate-800">Anak ke-{i + 1}</p>
+
               <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Nama Lengkap Anak</label>
+                <input type="text" required placeholder="Nama Lengkap Anak" value={s.fullName} onChange={e => updateS(i, "fullName", e.target.value)} className="w-full p-2 border rounded text-sm" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Nama Panggilan</label>
+                <input type="text" required placeholder="Nama Panggilan" value={s.nickname} onChange={e => updateS(i, "nickname", e.target.value)} className="w-full p-2 border rounded text-sm" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Jenis Kelamin</label>
+                <select value={s.gender} onChange={e => updateS(i, "gender", e.target.value)} className="w-full p-2 border rounded text-sm">
+                  <option value="Laki-laki">Laki-laki</option>
+                  <option value="Perempuan">Perempuan</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Tanggal Lahir</label>
                 <input type="date" required value={s.birthDate} onChange={e => updateS(i, "birthDate", e.target.value)} className="w-full p-2 border rounded text-sm" />
                 {s.age !== "" && s.ageCategory && (
-                  <div className="p-2 bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs rounded font-medium flex items-center justify-between">
+                  <div className="p-2 bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs rounded font-medium flex items-center justify-between mt-1">
                     <span>Usia: {s.age} tahun</span>
                     <span>•</span>
                     <span>Kategori Kelas Otomatis: <strong className="font-bold">{s.ageCategory}</strong></span>
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-xs"><input type="checkbox" checked={s.sameAddress} onChange={e => updateS(i, "sameAddress", e.target.checked)} /> Alamat sama dengan wali</div>
-              {!s.sameAddress && <textarea placeholder="Alamat siswa" rows={2} value={s.address} onChange={e => updateS(i, "address", e.target.value)} className="w-full p-2 border rounded text-sm" />}
-              <select value={s.preferredPool} onChange={e => updateS(i, "preferredPool", e.target.value)} className="w-full p-2 border rounded text-sm"><option value="Kolam Renang Wonderland Galuh Mas Karawang">Kolam Renang Wonderland Galuh Mas Karawang</option><option value="Olaa Waterland Karawang">Olaa Waterland Karawang</option><option value="Kolam Renang Warung Bambu">Kolam Renang Warung Bambu</option><option value="Sesuai Rekomendasi Pelatih / Lainnya">Sesuai Rekomendasi Pelatih / Lainnya</option></select>
-              <select value={s.program} onChange={e => updateS(i, "program", e.target.value)} className="w-full p-2 border rounded text-sm"><option value="Private (1-on-1)">Private (1-on-1)</option><option value="Reguler 3 Pertemuan">Reguler 3 Pertemuan</option><option value="Reguler 4 Pertemuan">Reguler 4 Pertemuan</option><option value="Baby">Baby</option><option value="Kids">Kids</option><option value="Youth">Youth</option><option value="Adult">Adult</option></select>
-              <select value={s.level} onChange={e => updateS(i, "level", e.target.value)} className="w-full p-2 border rounded text-sm"><option value="Dasar">Dasar</option><option value="Menengah">Menengah</option><option value="Lanjutan">Lanjutan</option></select>
-              <input type="number" placeholder="Sisa Kuota" min={0} value={s.remainingSessions} onChange={e => updateS(i, "remainingSessions", e.target.value === "" ? "" : Number(e.target.value))} className="w-full p-2 border rounded text-sm" />
-              <textarea placeholder="Riwayat Kesehatan / Alergi" rows={2} value={s.medicalNotes} onChange={e => updateS(i, "medicalNotes", e.target.value)} className="w-full p-2 border rounded text-sm" />
+
+              <div className="flex items-center gap-2 text-xs pt-1">
+                <input type="checkbox" checked={s.sameAddress} onChange={e => updateS(i, "sameAddress", e.target.checked)} />
+                <span>Alamat sama dengan wali</span>
+              </div>
+
+              {!s.sameAddress && (
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-700">Alamat Siswa</label>
+                  <textarea placeholder="Alamat siswa" rows={2} value={s.address} onChange={e => updateS(i, "address", e.target.value)} className="w-full p-2 border rounded text-sm" />
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Preferensi Lokasi Kolam Latihan</label>
+                <select value={s.preferredPool} onChange={e => updateS(i, "preferredPool", e.target.value)} className="w-full p-2 border rounded text-sm">
+                  <option value="Kolam Renang Wonderland Galuh Mas Karawang">Kolam Renang Wonderland Galuh Mas Karawang</option>
+                  <option value="Olaa Waterland Karawang">Olaa Waterland Karawang</option>
+                  <option value="Kolam Renang Warung Bambu">Kolam Renang Warung Bambu</option>
+                  <option value="Sesuai Rekomendasi Pelatih / Lainnya">Sesuai Rekomendasi Pelatih / Lainnya</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Paket Program Latihan</label>
+                <select value={s.program} onChange={e => updateS(i, "program", e.target.value)} className="w-full p-2 border rounded text-sm">
+                  <option value="Private (1-on-1)">Private (1-on-1)</option>
+                  <option value="Reguler 3 Pertemuan">Reguler 3 Pertemuan</option>
+                  <option value="Reguler 4 Pertemuan">Reguler 4 Pertemuan</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Level Kemampuan Renang Saat Ini</label>
+                <select value={s.level} onChange={e => updateS(i, "level", e.target.value)} className="w-full p-2 border rounded text-sm">
+                  <option value="Dasar">Dasar</option>
+                  <option value="Menengah">Menengah</option>
+                  <option value="Lanjutan">Lanjutan</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Riwayat Kesehatan / Alergi / Catatan di Air</label>
+                <textarea placeholder="Riwayat Kesehatan / Alergi / Catatan di Air" rows={2} value={s.medicalNotes} onChange={e => updateS(i, "medicalNotes", e.target.value)} className="w-full p-2 border rounded text-sm" />
+              </div>
             </div>
           ))}
         </div>
