@@ -8,13 +8,14 @@ import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 export default function MainLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isRapor = pathname?.startsWith("/rapor");
+  const isWali = pathname?.startsWith("/wali");
 
   return (
     <>
       {!isRapor && <Navbar />}
       <div className="flex-1">{children}</div>
-      {!isRapor && <Footer />}
-      {!isRapor && <FloatingWhatsApp />}
+      {!isRapor && !isWali && <Footer />}
+      {!isRapor && !isWali && <FloatingWhatsApp />}
     </>
   );
 }

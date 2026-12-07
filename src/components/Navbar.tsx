@@ -10,6 +10,45 @@ import { Menu, X, Waves, ArrowRight } from "lucide-react";
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const isWali = pathname?.startsWith("/wali");
+
+  if (isWali) {
+    return (
+      <div className="bg-brand-950 text-slate-300 text-xs py-2 px-4 border-b border-brand-800/60 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+          <div className="flex items-center gap-1.5 text-cyan-300 font-medium">
+            <Waves className="w-3.5 h-3.5 text-cyan-400" /> Bougenville Swimming Club — Portal Orang Tua / Wali
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <a
+              href={`mailto:${CLUB_INFO.email}`}
+              className="hover:text-cyan-300 transition-colors"
+            >
+              Email: {CLUB_INFO.email}
+            </a>
+            <span className="text-slate-500">•</span>
+            <a
+              href={CLUB_INFO.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-cyan-300 transition-colors"
+            >
+              Instagram: {CLUB_INFO.instagramHandle}
+            </a>
+            <span className="text-slate-500">•</span>
+            <a
+              href={CLUB_INFO.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald-400 hover:text-emerald-300 transition-colors font-semibold"
+            >
+              WhatsApp Admin: {CLUB_INFO.whatsappDisplay}
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const navLinks = [
     { label: "Beranda", href: "/" },

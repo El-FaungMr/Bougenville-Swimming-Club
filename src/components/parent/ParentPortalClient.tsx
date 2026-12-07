@@ -471,6 +471,14 @@ export default function ParentPortalClient({ token }: { token: string }) {
           </div>
         )}
       </main>
+
+      {/* Footer Ringkas Khusus Portal */}
+      <footer className="max-w-3xl mx-auto px-4 mt-10 pt-6 border-t border-slate-300 text-center text-xs text-slate-500 space-y-2">
+        <p>© {new Date().getFullYear()} Bougenville Swimming Club. Hak Cipta Dilindungi Undang-Undang.</p>
+        <p className="text-slate-600 font-medium">
+          Email: bougenvillesc@gmail.com • Instagram: @bougenville.sc • WhatsApp Admin: +62 851-3563-0305
+        </p>
+      </footer>
     </div>
   );
 }
