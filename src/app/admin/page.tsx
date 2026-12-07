@@ -60,7 +60,7 @@ const GENDER_OPTIONS = ["unspecified", "male", "female"] as const;
 const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
 
 export default function AdminDashboardPage() {
-  // 1. Sesi login (wajib Firebase Auth â€” tidak ada fallback lokal), alur Fase 0
+  // 1. Sesi login (wajib Firebase Auth "” tidak ada fallback lokal), alur Fase 0
   const { authLoading, adminEmail, getAuthToken, forceSignOut } = useAdminSession();
 
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
@@ -333,7 +333,7 @@ export default function AdminDashboardPage() {
     if (selectedRecord?.id === convertTarget.id) setSelectedRecord(null);
     notify(
       "success",
-      `${student.fullName} resmi menjadi murid â€” Program ${student.program}, Level ${student.level}, kuota awal ${student.remainingSessions} sesi. Wali: ${guardian.fullName}${guardianCreated ? " (baru)" : " (sudah terdaftar)"}.`
+      `${student.fullName} resmi menjadi murid "” Program ${student.program}, Level ${student.level}, kuota awal ${student.remainingSessions} sesi. Wali: ${guardian.fullName}${guardianCreated ? " (baru)" : " (sudah terdaftar)"}.`
     );
     await Promise.all([fetchRegistrations(), academy.reload("students", "guardians")]);
   };
@@ -972,7 +972,7 @@ export default function AdminDashboardPage() {
                   Program & Preferensi
                 </p>
                 <p className="text-slate-800">
-                  Program: <strong>{selectedRecord.programTitle}</strong> â€” {selectedRecord.priceDisplay}
+                  Program: <strong>{selectedRecord.programTitle}</strong> "” {selectedRecord.priceDisplay}
                 </p>
                 <p className="text-slate-800">
                   Preferensi Hari/Jam: <strong>{selectedRecord.preferredSchedule}</strong>
