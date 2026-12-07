@@ -10,6 +10,7 @@ export async function POST(
     const token = typeof body?.token === "string" ? body.token : "";
     const action = body?.action === "accept" || body?.action === "reject" ? body.action : null;
     const reason = typeof body?.reason === "string" ? body.reason : "";
+    const proposedSchedule = body?.proposedSchedule && typeof body.proposedSchedule === "object" ? body.proposedSchedule : undefined;
 
     if (!action) {
       return NextResponse.json(
@@ -18,7 +19,7 @@ export async function POST(
       );
     }
 
-    const updated = await respondToAdminSessionFromPortal(token, params.id, action, reason);
+    const updated = await respondToAdminSessionFromPortal(token, params.id, action, reason, proposedSchedule);
     return NextResponse.json({ success: true, data: updated });
   } catch (err: any) {
     if (err instanceof AcademyError) {

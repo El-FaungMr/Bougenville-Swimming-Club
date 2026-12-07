@@ -297,7 +297,7 @@ export default function SessionsTab({
         locationId: locations.find((l) => l.isActive)?.id || "",
         coachId: coaches.find((c) => c.isActive)?.id || "",
         program: "Kids",
-        status: "scheduled",
+        status: "pending_guardian",
         notes: "",
         studentIds: [],
       });
@@ -517,7 +517,44 @@ export default function SessionsTab({
         </div>
       )}
 
-      {(() => {
+            {(() => {
+        const guardianRescheduledSessions = sessions.filter(
+          (s) =>
+            s.status === "cancelled" &&
+            (s.notes || "").includes("[RESCHEDULE WALI:") &&
+            isSessionWithin48Hours(undefined, undefined, s.updatedAt)
+        );
+        if (guardianRescheduledSessions.length === 0) return null;
+        return (
+          <div className="rounded-2xl border border-rose-300 bg-rose-50/90 p-4 space-y-2.5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-rose-950 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600" /> Balasan &amp; Usulan Reschedule dari Orang Tua/Wali ({guardianRescheduledSessions.length})
+              </h3>
+              <span className="text-[11px] font-medium text-rose-800">Kuota sesi otomatis pulih</span>
+            </div>
+            <div className="space-y-2">
+              {guardianRescheduledSessions.map((gs) => {
+                const waliNote = (gs.notes || "").split("[RESCHEDULE WALI:")[1]?.replace(/\]$/, "") || gs.notes;
+                return (
+                  <div key={gs.id} className="rounded-xl bg-white border border-rose-200 p-3 text-xs space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-900">
+                        {gs.title} — Jadwal Awal: {formatDate(gs.date)} ({gs.startTime}-{gs.endTime} WIB)
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                        Ditolak / Minta Reschedule Wali
+                      </span>
+                    </div>
+                    <p className="text-slate-700 font-medium">{waliNote}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+{(() => {
         const pendingReqs = scheduleRequests.filter(
           (r) =>
             r.slots.some((sl) => (sl.status || r.status) === "pending") &&

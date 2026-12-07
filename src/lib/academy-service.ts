@@ -1281,7 +1281,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
   allSessionsSnap.docs.forEach((d) => sessionsMap.set(d.id, d.data() as TrainingSession));
 
   const allScheduledSessions = Array.from(sessionsMap.values())
-    .filter((s) => s.status === "scheduled")
+    .filter((s) => s.status === "scheduled" || s.status === "pending_guardian")
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const attendanceSnap = studentIds.length > 0
@@ -1640,7 +1640,13 @@ export async function respondToAdminSessionFromPortal(
   portalToken: string,
   sessionId: string,
   action: "accept" | "reject",
-  reason?: string
+  reason?: string,
+  proposedSchedule?: {
+    dayDateLabel?: string;
+    date?: string;
+    startTime?: string;
+    endTime?: string;
+  }
 ): Promise<TrainingSession> {
   const db = requireDb();
   if (!portalToken || !portalToken.trim()) {
@@ -1658,11 +1664,10 @@ export async function respondToAdminSessionFromPortal(
     throw new AcademyError(404, "Jadwal latihan tidak ditemukan.");
   }
   const session = { id: sSnap.id, ...(sSnap.data() as Omit<TrainingSession, "id">) };
-  if (session.status !== "pending_guardian") {
-    throw new AcademyError(409, "Jadwal ini sudah diproses sebelumnya.");
+  if (session.status !== "pending_guardian" && session.status !== "scheduled") {
+    throw new AcademyError(409, "Jadwal ini sudah diproses atau dibatalkan sebelumnya.");
   }
 
-  // Pastikan minimal satu murid pada sesi ini adalah milik wali tersebut
   const stuSnaps = await Promise.all(session.studentIds.map((id) => studentsCol(db).doc(id).get()));
   const belongsToGuardian = stuSnaps.some((st) => st.exists && (st.data() as Student).guardianId === guardian.id);
   if (!belongsToGuardian) {
@@ -1670,10 +1675,16 @@ export async function respondToAdminSessionFromPortal(
   }
 
   const nextStatus: TrainingSession["status"] = action === "accept" ? "scheduled" : "cancelled";
-  const nextNotes =
-    action === "reject" && reason && reason.trim()
-      ? `${session.notes ? session.notes + " | " : ""}Ditolak/Reschedule Wali: ${reason.trim()}`
-      : session.notes;
+  const proposalText =
+    proposedSchedule?.date && proposedSchedule?.startTime
+      ? ` | Usulan Pengganti Wali: ${proposedSchedule.dayDateLabel || proposedSchedule.date} Pukul ${proposedSchedule.startTime}${proposedSchedule.endTime ? `-${proposedSchedule.endTime}` : ""} WIB`
+      : "";
+  const responseTag =
+    action === "accept"
+      ? `[DITERIMA WALI: Bapak/Ibu ${guardian.fullName} menyetujui jadwal ini]`
+      : `[RESCHEDULE WALI: Bapak/Ibu ${guardian.fullName} - ${(reason || "").trim()}${proposalText}]`;
+
+  const nextNotes = session.notes ? `${session.notes} | ${responseTag}` : responseTag;
 
   const updated: TrainingSession = {
     ...session,
