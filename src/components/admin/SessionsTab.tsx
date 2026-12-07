@@ -145,6 +145,21 @@ interface SessionForm {
   studentIds: string[];
 }
 
+function isSessionWithin48Hours(dateStr?: string, endTimeStr?: string, fallbackIso?: string): boolean {
+  const now = Date.now();
+  const limitMs = 48 * 60 * 60 * 1000;
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const t = endTimeStr && /^\d{2}:\d{2}$/.test(endTimeStr) ? endTimeStr : "23:59";
+    const dt = new Date(`${dateStr}T${t}:00+07:00`).getTime();
+    if (!Number.isNaN(dt)) return now - dt <= limitMs;
+  }
+  if (fallbackIso) {
+    const created = new Date(fallbackIso).getTime();
+    if (!Number.isNaN(created)) return now - created <= limitMs;
+  }
+  return true;
+}
+
 export default function SessionsTab({
   sessionsState,
   students,
@@ -193,35 +208,42 @@ export default function SessionsTab({
     loadScheduleRequests();
   }, [loadScheduleRequests]);
 
-  const handleScheduleRequestAction = async (reqItem: ScheduleRequest, action: "approve" | "reject") => {
+  const handleScheduleRequestAction = async (
+    reqItem: ScheduleRequest,
+    action: "approve" | "reject",
+    slotIndex?: number
+  ) => {
     let adminNote = "";
+    const slotLabel = typeof slotIndex === "number" ? `Sesi ${slotIndex + 1} (${formatDate(reqItem.slots[slotIndex].date)})` : `${reqItem.slots.length} sesi`;
     if (action === "reject") {
       const promptNote = window.prompt(
-        `Masukkan alasan penolakan / saran jadwal pengganti untuk ${reqItem.studentName} (opsional):`,
-        "Mohon pilih jam lain karena slot tersebut sudah terisi."
+        `Masukkan alasan penolakan / saran jadwal pengganti untuk ${reqItem.studentName} - ${slotLabel}:`,
+        "Mohon pilih jam/tanggal lain karena slot tersebut sudah terisi."
       );
       if (promptNote === null) return;
       adminNote = promptNote.trim();
     }
-    setReqActionLoading(reqItem.id);
+    const loadKey = typeof slotIndex === "number" ? `${reqItem.id}-${slotIndex}` : reqItem.id;
+    setReqActionLoading(loadKey);
     const res = await request<{ scheduleRequest: ScheduleRequest }>(
       "PATCH",
       `/api/admin/schedule-requests/${reqItem.id}`,
-      { action, adminNote }
+      { action, adminNote, slotIndex }
     );
     setReqActionLoading(null);
     if (!res.ok) {
       return notify("error", res.error || "Gagal memproses pengajuan jadwal.");
     }
+    const updatedReq = res.data?.scheduleRequest || reqItem;
+    setApprovedReqFollowUp(updatedReq);
     if (action === "approve") {
-      setApprovedReqFollowUp(res.data?.scheduleRequest || { ...reqItem, status: "approved" });
       notify(
         "success",
-        `Pengajuan jadwal ${reqItem.studentName} (${reqItem.slots.length} sesi) disetujui & masuk daftar Jadwal & Absensi.`
+        `${slotLabel} milik ${reqItem.studentName} disetujui & masuk daftar Jadwal & Absensi.`
       );
       await Promise.all([reload(), loadScheduleRequests()]);
     } else {
-      notify("success", `Pengajuan jadwal ${reqItem.studentName} ditolak dengan catatan.`);
+      notify("success", `${slotLabel} milik ${reqItem.studentName} ditolak (kuota dikembalikan untuk dijadwalkan ulang).`);
       await loadScheduleRequests();
     }
   };
@@ -230,102 +252,109 @@ export default function SessionsTab({
   const coachById = useMemo(() => new Map(coaches.map((c) => [c.id, c])), [coaches]);
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
 
+  const filtered = useMemo(() => {
+    return sessions.filter((s) => statusFilter === "all" || s.status === statusFilter);
+  }, [sessions, statusFilter]);
+
   const today = todayLocal();
-  const { upcoming, past } = useMemo(() => {
-    const list = sessions.filter((s) => statusFilter === "all" || s.status === statusFilter);
-    const byStart = (a: TrainingSession, b: TrainingSession) =>
-      a.date === b.date ? a.startTime.localeCompare(b.startTime) : a.date.localeCompare(b.date);
-    return {
-      upcoming: list.filter((s) => s.date >= today).sort(byStart),
-      past: list.filter((s) => s.date < today).sort((a, b) => byStart(b, a)),
-    };
-  }, [sessions, statusFilter, today]);
-
-  const describeChanges = (changes: SessionBalanceChange[]) => {
-    const minus = changes.filter((c) => c.to < c.from).length;
-    const plus = changes.filter((c) => c.to > c.from).length;
-    return [minus ? `${minus} kuota dipotong` : "", plus ? `${plus} kuota dikembalikan` : ""].filter(Boolean).join(", ");
-  };
-
-  const openForm = (s: TrainingSession | "new") => {
-    setForm(
-      s === "new"
-        ? {
-            title: "",
-            date: today,
-            startTime: "07:00",
-            endTime: "08:00",
-            locationId: locations.find((l) => l.isActive)?.id || "",
-            coachId: coaches.find((c) => c.isActive)?.id || "",
-            program: "Kids",
-            status: "scheduled",
-            notes: "",
-            studentIds: [],
-          }
-        : {
-            title: s.title,
-            date: s.date,
-            startTime: s.startTime,
-            endTime: s.endTime,
-            locationId: s.locationId,
-            coachId: s.coachId,
-            program: s.program,
-            status: s.status,
-            notes: s.notes || "",
-            studentIds: [...s.studentIds],
-          }
-    );
-    setPickerQuery("");
-    setPickerProgram("all");
-    setFormError(null);
-    setEditing(s);
-  };
-
-  const set = <K extends keyof SessionForm>(k: K, v: SessionForm[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
+  const upcoming = useMemo(
+    () =>
+      filtered
+        .filter((s) => s.date >= today)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)),
+    [filtered, today]
+  );
+  const past = useMemo(
+    () =>
+      filtered
+        .filter((s) => s.date < today)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)),
+    [filtered, today]
+  );
 
   const pickable = useMemo(() => {
-    if (!form) return [];
     const q = pickerQuery.trim().toLowerCase();
-    return students
-      .filter((s) => s.status === "active" || s.status === "paused" || form.studentIds.includes(s.id))
-      .filter((s) => pickerProgram === "all" || s.program === pickerProgram)
-      .filter((s) => !q || s.fullName.toLowerCase().includes(q) || (s.nickname || "").toLowerCase().includes(q));
-  }, [students, form, pickerQuery, pickerProgram]);
+    return students.filter((s) => {
+      if (s.status !== "active" && !form?.studentIds.includes(s.id)) return false;
+      if (pickerProgram !== "all" && s.program !== pickerProgram) return false;
+      if (!q) return true;
+      return s.fullName.toLowerCase().includes(q);
+    });
+  }, [students, pickerQuery, pickerProgram, form?.studentIds]);
+
+  const openForm = (target: TrainingSession | "new") => {
+    setFormError(null);
+    setPickerQuery("");
+    setPickerProgram("all");
+    if (target === "new") {
+      setEditing("new");
+      setForm({
+        title: "",
+        date: todayLocal(),
+        startTime: "08:00",
+        endTime: "09:00",
+        locationId: locations.find((l) => l.isActive)?.id || "",
+        coachId: coaches.find((c) => c.isActive)?.id || "",
+        program: "Kids",
+        status: "scheduled",
+        notes: "",
+        studentIds: [],
+      });
+    } else {
+      setEditing(target);
+      setForm({
+        title: target.title,
+        date: target.date,
+        startTime: target.startTime,
+        endTime: target.endTime,
+        locationId: target.locationId,
+        coachId: target.coachId,
+        program: target.program,
+        status: target.status,
+        notes: target.notes || "",
+        studentIds: [...target.studentIds],
+      });
+    }
+  };
+
+  const set = <K extends keyof SessionForm>(key: K, value: SessionForm[K]) =>
+    setForm((f) => (f ? { ...f, [key]: value } : f));
 
   const toggleStudent = (id: string) =>
-    setForm((f) =>
-      f ? { ...f, studentIds: f.studentIds.includes(id) ? f.studentIds.filter((x) => x !== id) : [...f.studentIds, id] } : f
-    );
+    setForm((f) => {
+      if (!f) return f;
+      const exists = f.studentIds.includes(id);
+      return { ...f, studentIds: exists ? f.studentIds.filter((x) => x !== id) : [...f.studentIds, id] };
+    });
 
   const save = async () => {
-    if (!editing || !form) return;
-    if (!form.title.trim()) return setFormError("Judul sesi wajib diisi.");
-    if (!form.locationId) return setFormError("Pilih lokasi kolam (tambahkan di tab Pelatih & Lokasi bila belum ada).");
-    if (!form.coachId) return setFormError("Pilih pelatih (tambahkan di tab Pelatih & Lokasi bila belum ada).");
-    if (form.endTime <= form.startTime) return setFormError("Jam selesai harus setelah jam mulai.");
-    const body: Record<string, unknown> = {
-      title: form.title.trim(),
-      date: form.date,
-      startTime: form.startTime,
-      endTime: form.endTime,
-      locationId: form.locationId,
-      coachId: form.coachId,
-      program: form.program,
-      notes: form.notes.trim(),
-      studentIds: form.studentIds,
-    };
-    if (editing !== "new") body.status = form.status;
+    if (!form || !editing) return;
     setSaving(true);
-    const res =
-      editing === "new"
-        ? await request<TrainingSession>("POST", "/api/admin/sessions", body)
-        : await request<TrainingSession>("PATCH", `/api/admin/sessions/${editing.id}`, body);
+    setFormError(null);
+    const isNew = editing === "new";
+    const res = await request<TrainingSession>(
+      isNew ? "POST" : "PATCH",
+      isNew ? "/api/admin/sessions" : `/api/admin/sessions/${editing.id}`,
+      form
+    );
     setSaving(false);
     if (!res.ok) return setFormError(res.error || "Gagal menyimpan jadwal.");
-    const changes = (res.body?.balanceChanges as SessionBalanceChange[] | undefined) || []; const wasNew = editing === "new"; setEditing(null); if (wasNew && res.data && res.data.studentIds?.length > 0) { setFollowUpSession(res.data); }
-    notify("success", `Jadwal "${res.data?.title}" tersimpan.${changes.length ? ` ${describeChanges(changes)}.` : ""}`);
-    await Promise.all([reload(), changes.length ? reloadStudents() : Promise.resolve()]);
+    setEditing(null);
+    notify("success", isNew ? "Jadwal latihan dibuat." : "Perubahan jadwal disimpan.");
+    if (isNew && res.data && res.data.studentIds.length > 0) {
+      setFollowUpSession(res.data);
+    }
+    await reload();
   };
+
+  const describeChanges = (changes: SessionBalanceChange[]) =>
+    changes
+      .map((c) => {
+        const name = studentById.get(c.studentId)?.fullName || c.studentId;
+        const delta = c.to - c.from;
+        return `${name} (${delta >= 0 ? "+" : ""}${delta} → ${c.to} sesi)`;
+      })
+      .join(", ");
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -369,15 +398,25 @@ export default function SessionsTab({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className={`${btn.primary} flex-1 bg-teal-600 hover:bg-teal-700`}
-            onClick={() => setAttendanceFor(s)}
-            disabled={s.status === "cancelled" || s.studentIds.length === 0}
-            data-testid="session-attendance-button"
-          >
-            <ClipboardCheck className="w-4 h-4" /> Isi Absensi
-          </button>
+          {s.status === "completed" ? (
+            <div
+              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-600 text-xs font-extrabold cursor-not-allowed select-none"
+              title="Absensi sudah selesai diisi dan terkunci"
+              data-testid="session-attendance-locked"
+            >
+              <CheckCheck className="w-4 h-4 text-emerald-600" /> Absensi Selesai (Terkunci)
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={`${btn.primary} flex-1 bg-teal-600 hover:bg-teal-700`}
+              onClick={() => setAttendanceFor(s)}
+              disabled={s.status === "cancelled" || s.studentIds.length === 0}
+              data-testid="session-attendance-button"
+            >
+              <ClipboardCheck className="w-4 h-4" /> Isi Absensi
+            </button>
+          )}
           {s.status === "scheduled" && s.studentIds.length > 0 && (<button type="button" className={btn.wa} onClick={() => setFollowUpSession(s)} title="Kirim info jadwal ke WhatsApp orang tua/wali" data-testid="session-wa-followup-button"><MessageCircle className="w-4 h-4" /> Kirim WA</button>)}<button type="button" className={btn.icon} onClick={() => openForm(s)} aria-label="Edit jadwal" data-testid="session-edit-button">
             <Edit className="w-4 h-4" />
           </button>
@@ -409,15 +448,15 @@ export default function SessionsTab({
         </div>
       </div>
 
-            {approvedReqFollowUp && (
+      {approvedReqFollowUp && (
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-3 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-extrabold text-emerald-950">
-                Pengajuan Jadwal {approvedReqFollowUp.studentName} Disetujui & Siap Absensi!
+                Status Pengajuan Jadwal {approvedReqFollowUp.studentName} Diperbarui!
               </p>
               <p className="text-xs text-emerald-800 mt-0.5">
-                Jadwal sudah otomatis masuk ke daftar di bawah (tombol "Isi Absensi"). Klik tombol di bawah untuk mengabari orang tua/wali via WhatsApp:
+                Jadwal yang disetujui sudah masuk ke daftar di bawah (siap diisi absensinya). Klik tombol di bawah untuk mengirim pesan WhatsApp follow-up ke orang tua/wali:
               </p>
             </div>
             <button
@@ -431,14 +470,38 @@ export default function SessionsTab({
           {(() => {
             const gd = guardianById.get(approvedReqFollowUp.guardianId);
             const origin = typeof window !== "undefined" ? window.location.origin : "https://bougenville-swimming-club.vercel.app";
-            const portalUrl = gd?.portalToken ? `\n\nCek jadwal lengkap & absensi di Portal Wali:\n${origin}/wali/${gd.portalToken}` : "";
+            const portalUrl = gd?.portalToken ? `\n\nCek detail jadwal & absensi di Portal Wali:\n${origin}/wali/${gd.portalToken}` : "";
+            const approvedList = approvedReqFollowUp.slots
+              .map((sl, idx) => ({ sl, idx, st: sl.status || approvedReqFollowUp.status }))
+              .filter((x) => x.st === "approved");
+            const rejectedList = approvedReqFollowUp.slots
+              .map((sl, idx) => ({ sl, idx, st: sl.status || approvedReqFollowUp.status }))
+              .filter((x) => x.st === "rejected");
+
+            let detailText = "";
+            if (approvedList.length > 0) {
+              detailText +=
+                "\n*Jadwal DISETUJUI:*\n" +
+                approvedList
+                  .map((x) => `- ${formatDate(x.sl.date)} | Pukul ${x.sl.startTime} - ${x.sl.endTime} WIB | Kolam: ${x.sl.locationName}`)
+                  .join("\n");
+            }
+            if (rejectedList.length > 0) {
+              detailText +=
+                "\n\n*Jadwal Perlu Penyesuaian (Ditolak):*\n" +
+                rejectedList
+                  .map(
+                    (x) =>
+                      `- ${formatDate(x.sl.date)} (${x.sl.startTime}-${x.sl.endTime}) — Alasan: ${x.sl.adminNote || approvedReqFollowUp.adminNote || "Silakan ajukan ulang di jam/hari lain"}`
+                  )
+                  .join("\n");
+            }
+
             const msg =
-              `Halo Bapak/Ibu ${approvedReqFollowUp.guardianName}, pengajuan jadwal latihan renang Bougenville Swimming Club untuk ananda ${approvedReqFollowUp.studentName} telah *DISETUJUI* oleh Admin:\n` +
-              approvedReqFollowUp.slots
-                .map((sl, idx) => `${idx + 1}. ${formatDate(sl.date)} | Pukul ${sl.startTime} - ${sl.endTime} WIB | Kolam: ${sl.locationName}`)
-                .join("\n") +
+              `Halo Bapak/Ibu ${approvedReqFollowUp.guardianName}, Admin Bougenville Swimming Club telah memproses pengajuan jadwal latihan untuk ananda ${approvedReqFollowUp.studentName}:\n` +
+              detailText +
               portalUrl +
-              `\n\nMohon hadir tepat waktu sesuai jadwal & lokasi kolam di atas. Sampai jumpa di kolam latihan!`;
+              `\n\nUntuk jadwal yang disetujui, mohon hadir tepat waktu sesuai lokasi kolam. Terima kasih!`;
             return (
               <a
                 href={waLink(approvedReqFollowUp.guardianPhone, msg)}
@@ -446,72 +509,102 @@ export default function SessionsTab({
                 rel="noopener noreferrer"
                 className={btn.wa}
               >
-                <MessageCircle className="w-4 h-4" /> Kirim WhatsApp Persetujuan ke {approvedReqFollowUp.guardianName}
+                <MessageCircle className="w-4 h-4" /> Kirim WhatsApp Konfirmasi ke {approvedReqFollowUp.guardianName}
               </a>
             );
           })()}
         </div>
       )}
 
-      {scheduleRequests.filter((r) => r.status === "pending").length > 0 && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-4 space-y-3 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-amber-950 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600" /> Pengajuan Jadwal Baru dari Orang Tua/Wali ({scheduleRequests.filter((r) => r.status === "pending").length})
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {scheduleRequests
-              .filter((r) => r.status === "pending")
-              .map((reqItem) => {
+      {(() => {
+        const pendingReqs = scheduleRequests.filter(
+          (r) =>
+            r.slots.some((sl) => (sl.status || r.status) === "pending") &&
+            isSessionWithin48Hours(undefined, undefined, r.createdAt)
+        );
+        if (pendingReqs.length === 0) return null;
+        return (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-4 space-y-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-amber-950 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600" /> Pengajuan Jadwal dari Orang Tua/Wali ({pendingReqs.length})
+              </h3>
+              <span className="text-[11px] font-medium text-amber-800">Setujui atau tolak per sesi</span>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {pendingReqs.map((reqItem) => {
                 const st = studentById.get(reqItem.studentId);
-                const busy = reqActionLoading === reqItem.id;
                 return (
                   <div key={reqItem.id} className="bg-white rounded-2xl border border-amber-200 p-4 space-y-3 shadow-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-extrabold text-slate-900">{reqItem.studentName}</p>
                         <p className="text-xs text-slate-500">
-                          Wali: <strong className="text-slate-700">{reqItem.guardianName}</strong> • Sisa kuota saat ini:{" "}
+                          Wali: <strong className="text-slate-700">{reqItem.guardianName}</strong> • Sisa kuota murid:{" "}
                           <strong className="text-brand-700">{st?.remainingSessions ?? "-"} sesi</strong>
                         </p>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
-                        {reqItem.slots.length} Sesi Diajukan
+                        {reqItem.slots.length} Sesi
                       </span>
                     </div>
-                    <ul className="text-xs text-slate-700 space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      {reqItem.slots.map((sl, idx) => (
-                        <li key={idx} className="font-medium">
-                          <strong>Sesi {idx + 1}:</strong> {formatDate(sl.date)} • <strong>{sl.startTime}-{sl.endTime} WIB</strong> • {sl.locationName}
-                        </li>
-                      ))}
+                    <ul className="text-xs text-slate-700 space-y-2">
+                      {reqItem.slots.map((sl, idx) => {
+                        const slotStatus = sl.status || reqItem.status;
+                        const busy = reqActionLoading === `${reqItem.id}-${idx}` || reqActionLoading === reqItem.id;
+                        return (
+                          <li key={idx} className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="font-medium">
+                                <strong>Sesi {idx + 1}:</strong> {formatDate(sl.date)} •{" "}
+                                <strong>{sl.startTime}-{sl.endTime} WIB</strong> • {sl.locationName}
+                              </div>
+                              {slotStatus !== "pending" && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    slotStatus === "approved"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-rose-100 text-rose-800"
+                                  }`}
+                                >
+                                  {slotStatus === "approved" ? "Disetujui" : "Ditolak"}
+                                </span>
+                              )}
+                            </div>
+                            {slotStatus === "pending" && (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleScheduleRequestAction(reqItem, "approve", idx)}
+                                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition flex-1"
+                                >
+                                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCheck className="w-3.5 h-3.5" />} Setujui Sesi {idx + 1}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleScheduleRequestAction(reqItem, "reject", idx)}
+                                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 font-bold text-[11px] transition"
+                                >
+                                  Tolak Sesi {idx + 1}
+                                </button>
+                              </div>
+                            )}
+                            {slotStatus === "rejected" && sl.adminNote && (
+                              <p className="text-[11px] text-rose-700">Alasan: {sl.adminNote}</p>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleScheduleRequestAction(reqItem, "approve")}
-                        className={`${btn.primary} flex-1 bg-emerald-600 hover:bg-emerald-700`}
-                      >
-                        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCheck className="w-4 h-4" />} Setujui Jadwal
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleScheduleRequestAction(reqItem, "reject")}
-                        className={`${btn.secondary} text-rose-700 border-rose-200 hover:bg-rose-50`}
-                      >
-                        Tolak / Minta Ganti
-                      </button>
-                    </div>
                   </div>
                 );
               })}
+            </div>
           </div>
-        </div>
-      )}
-
+        );
+      })()}
       {followUpSession && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 space-y-3 shadow-sm" data-testid="session-whatsapp-followup-banner">
           <div className="flex items-start justify-between gap-3">
@@ -555,7 +648,7 @@ export default function SessionsTab({
           {past.length > 0 && (
             <div className="space-y-2.5">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Sebelumnya</h3>
-              <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3" data-testid="session-list-past">{past.map(renderCard)}</ul>
+              <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3" data-testid="session-list-past">{past.filter((s) => isSessionWithin48Hours(s.date, s.endTime, s.updatedAt)).map(renderCard)}</ul>
             </div>
           )}
         </div>
@@ -788,7 +881,7 @@ function AttendancePanel({
       footer={
         <>
           <button type="button" className={btn.secondary} onClick={onClose} disabled={saving}>Tutup</button>
-          <button type="button" className={`${btn.primary} bg-teal-600 hover:bg-teal-700`} onClick={save} disabled={saving || loading || !!loadError} data-testid="attendance-save-button">
+          <button type="button" className={`${btn.primary} bg-teal-600 hover:bg-teal-700`} onClick={save} disabled={saving || loading || !!loadError || session.status === "completed"} data-testid="attendance-save-button">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Simpan Absensi ({markedCount}/{session.studentIds.length})
           </button>
         </>

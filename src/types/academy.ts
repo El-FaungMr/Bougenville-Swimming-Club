@@ -258,6 +258,8 @@ export interface ScheduleRequestSlot {
   endTime: string; // HH:mm
   locationId: string;
   locationName: string;
+  status?: ScheduleRequestStatus;
+  adminNote?: string;
 }
 
 export interface ScheduleRequest extends Timestamps {

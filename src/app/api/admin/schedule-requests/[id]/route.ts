@@ -32,7 +32,8 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
       return NextResponse.json({ error: "Aksi wajib 'approve' atau 'reject'." }, { status: 400 });
     }
 
-    const { scheduleRequest, createdSessions } = await updateScheduleRequestStatus(params.id, action, adminNote);
+    const slotIndex = typeof body?.slotIndex === "number" ? body.slotIndex : undefined;
+    const { scheduleRequest, createdSessions } = await updateScheduleRequestStatus(params.id, action, adminNote, slotIndex);
 
     await logAdminAudit({
       actorEmail: auth.email || "admin",

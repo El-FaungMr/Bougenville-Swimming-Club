@@ -29,7 +29,7 @@ import {
   type SessionBalanceChange,
   type TrainingSession,
   getAgeCategory,
-} from "@/types/academy"; import type { Location as AcademyLocation, ScheduleRequest, ScheduleRequestSlot } from "@/types/academy";
+} from "@/types/academy"; import type { Location as AcademyLocation, ScheduleRequest, ScheduleRequestSlot, ScheduleRequestStatus } from "@/types/academy";
 
 /**
  * Service layer server-side BSC Academy (Fase 2) — Firebase Admin SDK.
@@ -966,9 +966,8 @@ export async function saveAttendance(sessionId: string, body: unknown, actorEmai
       else if (isIzin) izinCount++;
       else if (isAlpha) alphaCount++;
 
-      const isPreDeductedSession = session.notes === "Jadwal mandiri disetujui admin";
       const shouldDeductNow = isHadir || isAlpha;
-      let deducted = prev ? wasDeducted : isPreDeductedSession;
+      let deducted = wasDeducted;
 
       // Kasus A: !wasDeducted && shouldDeductNow
       if (!wasDeducted && shouldDeductNow) {
@@ -1418,12 +1417,41 @@ export async function createScheduleRequestFromPortal(
     throw new AcademyError(400, "Minimal 1 slot sesi latihan harus diajukan.");
   }
 
-  if (student.remainingSessions <= 0) {
-    throw new AcademyError(400, "Sisa kuota sesi murid habis (0). Harap lakukan perpanjangan paket.");
+  // Hitung slot yang masih pending & jadwal upcoming yang belum selesai agar tidak melebihi kuota
+  const existingReqsSnap = await db
+    .collection(SESSION_COLLECTIONS.scheduleRequests)
+    .where("studentId", "==", student.id)
+    .get();
+  let pendingSlotsCount = 0;
+  existingReqsSnap.docs.forEach((d) => {
+    const r = d.data() as ScheduleRequest;
+    r.slots.forEach((sl) => {
+      const st = sl.status || r.status;
+      if (st === "pending") pendingSlotsCount++;
+    });
+  });
+
+  const upcomingSessSnap = await db
+    .collection(SESSION_COLLECTIONS.trainingSessions)
+    .where("studentIds", "array-contains", student.id)
+    .get();
+  let scheduledUncompletedCount = 0;
+  upcomingSessSnap.docs.forEach((d) => {
+    const sess = d.data() as TrainingSession;
+    if (sess.status === "scheduled") scheduledUncompletedCount++;
+  });
+
+  const availableToBook = Math.max(0, student.remainingSessions - pendingSlotsCount - scheduledUncompletedCount);
+
+  if (availableToBook <= 0) {
+    throw new AcademyError(
+      400,
+      `Seluruh sisa kuota (${student.remainingSessions} sesi) sudah dijadwalkan atau sedang menunggu persetujuan admin.`
+    );
   }
 
-  if (input.slots.length > student.remainingSessions) {
-    throw new AcademyError(400, `Pengajuan maksimal ${student.remainingSessions} sesi sesuai sisa kuota.`);
+  if (input.slots.length > availableToBook) {
+    throw new AcademyError(400, `Pengajuan maksimal ${availableToBook} sesi sesuai sisa kuota yang belum dijadwalkan.`);
   }
 
   const dates = new Set<string>();
@@ -1466,6 +1494,7 @@ export async function createScheduleRequestFromPortal(
       endTime,
       locationId: slot.locationId,
       locationName: locationMap.get(slot.locationId) || "Kolam Renang",
+      status: "pending",
     });
   }
 
@@ -1484,14 +1513,7 @@ export async function createScheduleRequestFromPortal(
     updatedAt: ts,
   };
 
-  const newRemaining = Math.max(0, student.remainingSessions - formattedSlots.length);
-  await db.runTransaction(async (tx) => {
-    tx.set(ref, reqDoc);
-    tx.update(db.collection(ACADEMY_COLLECTIONS.students).doc(student.id), {
-      remainingSessions: newRemaining,
-      updatedAt: ts,
-    });
-  });
+  await ref.set(reqDoc);
   return reqDoc;
 }
 
@@ -1505,7 +1527,8 @@ export async function listScheduleRequests(): Promise<ScheduleRequest[]> {
 export async function updateScheduleRequestStatus(
   id: string,
   action: "approve" | "reject",
-  adminNote?: string
+  adminNote?: string,
+  slotIndex?: number
 ): Promise<{ scheduleRequest: ScheduleRequest; createdSessions?: TrainingSession[] }> {
   const db = requireDb();
   const ref = db.collection(SESSION_COLLECTIONS.scheduleRequests).doc(id);
@@ -1516,63 +1539,86 @@ export async function updateScheduleRequestStatus(
   const reqData = snap.data() as ScheduleRequest;
   const ts = nowIso();
 
-  if (action === "reject") {
-    const updated: ScheduleRequest = {
-      ...reqData,
-      status: "rejected",
-      adminNote: adminNote || "",
-      updatedAt: ts,
-    };
-    await db.runTransaction(async (tx) => {
-      const stuRef = db.collection(ACADEMY_COLLECTIONS.students).doc(reqData.studentId);
-      const stuSnap = await tx.get(stuRef);
-      if (stuSnap.exists) {
-        const curRem = Number((stuSnap.data() as Student).remainingSessions) || 0;
-        tx.update(stuRef, {
-          remainingSessions: curRem + reqData.slots.length,
-          updatedAt: ts,
-        });
-      }
-      tx.update(ref, { status: "rejected", adminNote: adminNote || "", updatedAt: ts });
-    });
-    return { scheduleRequest: updated };
+  const targetIndices =
+    typeof slotIndex === "number" && slotIndex >= 0 && slotIndex < reqData.slots.length
+      ? [slotIndex]
+      : reqData.slots
+          .map((sl, idx) => ((sl.status || reqData.status) === "pending" ? idx : -1))
+          .filter((idx) => idx !== -1);
+
+  if (targetIndices.length === 0) {
+    throw new AcademyError(400, "Slot jadwal tersebut sudah diproses sebelumnya.");
   }
 
   const sDoc = await db.collection(ACADEMY_COLLECTIONS.students).doc(reqData.studentId).get();
   const student = sDoc.exists ? (sDoc.data() as Student) : null;
   const program = student?.program || "Kids";
-
   const coachesSnap = await db.collection(ACADEMY_COLLECTIONS.coaches).where("isActive", "==", true).limit(1).get();
   const defaultCoachId = coachesSnap.empty ? "" : coachesSnap.docs[0].id;
 
+  const updatedSlots: ScheduleRequestSlot[] = reqData.slots.map((sl) => ({
+    ...sl,
+    status: sl.status || reqData.status,
+  }));
+
   const createdSessions: TrainingSession[] = [];
-  for (const slot of reqData.slots) {
-    const sessRef = db.collection(SESSION_COLLECTIONS.trainingSessions).doc();
-    const newSession: TrainingSession = {
-      id: sessRef.id,
-      title: `Latihan ${reqData.studentName}`,
-      date: slot.date,
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-      locationId: slot.locationId,
-      coachId: defaultCoachId,
-      program: program as any,
-      studentIds: [reqData.studentId],
-      status: "scheduled",
-      notes: "Jadwal mandiri disetujui admin",
-      createdAt: ts,
-      updatedAt: ts,
-    };
-    await sessRef.set(newSession);
-    createdSessions.push(newSession);
+
+  for (const idx of targetIndices) {
+    const slot = updatedSlots[idx];
+    if (action === "reject") {
+      updatedSlots[idx] = {
+        ...slot,
+        status: "rejected",
+        adminNote: adminNote || "",
+      };
+    } else {
+      updatedSlots[idx] = {
+        ...slot,
+        status: "approved",
+      };
+      const sessRef = db.collection(SESSION_COLLECTIONS.trainingSessions).doc();
+      const newSession: TrainingSession = {
+        id: sessRef.id,
+        title: `Latihan ${reqData.studentName}`,
+        date: slot.date,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        locationId: slot.locationId,
+        coachId: defaultCoachId,
+        program: program as any,
+        studentIds: [reqData.studentId],
+        status: "scheduled",
+        notes: "Jadwal mandiri disetujui admin",
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      await sessRef.set(newSession);
+      createdSessions.push(newSession);
+    }
   }
+
+  const stillPending = updatedSlots.some((sl) => sl.status === "pending");
+  const anyApproved = updatedSlots.some((sl) => sl.status === "approved");
+  const overallStatus: ScheduleRequestStatus = stillPending
+    ? "pending"
+    : anyApproved
+    ? "approved"
+    : "rejected";
 
   const updated: ScheduleRequest = {
     ...reqData,
-    status: "approved",
+    slots: updatedSlots,
+    status: overallStatus,
+    adminNote: action === "reject" && adminNote ? adminNote : reqData.adminNote || "",
     updatedAt: ts,
   };
-  await ref.update({ status: "approved", updatedAt: ts });
+
+  await ref.update({
+    slots: updatedSlots,
+    status: overallStatus,
+    adminNote: updated.adminNote,
+    updatedAt: ts,
+  });
 
   return { scheduleRequest: updated, createdSessions };
 }

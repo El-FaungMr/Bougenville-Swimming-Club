@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -12,11 +14,39 @@ import {
   RefreshCcw,
   ShieldCheck,
   User,
+  RefreshCw,
+  ClipboardCheck,
+  Award,
+  FileText,
 } from "lucide-react";
 import type { ParentPortalOverview, ScheduleRequest } from "@/types/academy";
 import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 
 const ADMIN_WA = "6285135630305";
+
+const ATTENDANCE_BADGE: Record<string, { label: string; cls: string }> = {
+  present: { label: "Hadir", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  hadir: { label: "Hadir", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  excused: { label: "Izin / Sakit", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  izin: { label: "Izin / Sakit", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  absent: { label: "Alpha", cls: "bg-rose-50 text-rose-700 border-rose-200" },
+  alpha: { label: "Alpha", cls: "bg-rose-50 text-rose-700 border-rose-200" },
+};
+
+function isWithin48Hours(dateStr?: string, timeStr?: string, fallbackIso?: string): boolean {
+  const now = Date.now();
+  const limitMs = 48 * 60 * 60 * 1000;
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const t = timeStr && /^\d{2}:\d{2}$/.test(timeStr) ? timeStr : "23:59";
+    const dt = new Date(`${dateStr}T${t}:00+07:00`).getTime();
+    if (!Number.isNaN(dt)) return now - dt <= limitMs;
+  }
+  if (fallbackIso) {
+    const created = new Date(fallbackIso).getTime();
+    if (!Number.isNaN(created)) return now - created <= limitMs;
+  }
+  return true;
+}
 
 function addOneHour(timeStr: string): string {
   if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return "";
@@ -122,7 +152,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
   }
 
   const openRequestForm = () => {
-    if (!overview || !currentStudent || currentStudent.remainingSessions <= 0) return;
+    if (!overview || !currentStudent) return;
     const defaultLoc =
       overview.locations.find(
         (l) => currentStudent.preferredPool && l.name.toLowerCase().includes(currentStudent.preferredPool.toLowerCase())
@@ -136,7 +166,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
   };
 
   const addRequestSlot = () => {
-    if (!overview || !currentStudent || reqSlots.length >= currentStudent.remainingSessions) return;
+    if (!overview || !currentStudent) return;
     const lastSlot = reqSlots[reqSlots.length - 1];
     const baseDate = lastSlot?.date ? new Date(`${lastSlot.date}T00:00:00`) : new Date();
     baseDate.setDate(baseDate.getDate() + 2);
@@ -262,7 +292,23 @@ export default function ParentPortalClient({ token }: { token: string }) {
           </div>
         )}
 
-        {currentStudent && (
+        {currentStudent && (() => {
+          const allStudentReqs = (overview.scheduleRequests || []).filter((r) => r.studentId === currentStudent.id);
+          const recentStudentReqs = allStudentReqs.filter((r) =>
+            r.slots.some((sl) => isWithin48Hours(sl.date, sl.endTime, r.updatedAt || r.createdAt)) ||
+            isWithin48Hours(undefined, undefined, r.createdAt)
+          );
+          let pendingSlotsCount = 0;
+          allStudentReqs.forEach((r) => {
+            r.slots.forEach((sl) => {
+              if ((sl.status || r.status) === "pending") pendingSlotsCount++;
+            });
+          });
+          const upcomingCount = currentStudent.upcomingSessions.length;
+          const availableToBook = Math.max(0, currentStudent.remainingSessions - pendingSlotsCount - upcomingCount);
+          const trulyExhausted = currentStudent.remainingSessions <= 0 && pendingSlotsCount === 0 && upcomingCount === 0;
+
+          return (
           <div className="space-y-6" data-testid="student-portal-detail">
             {/* Kartu Status Kuota & Level */}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
@@ -285,10 +331,10 @@ export default function ParentPortalClient({ token }: { token: string }) {
                   </div>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center sm:text-right">
-                  <p className="text-[11px] font-medium text-slate-500">Sisa Kuota Latihan</p>
+                  <p className="text-[11px] font-medium text-slate-500">Sisa Kuota Paket</p>
                   <p
                     className={`text-2xl font-black ${
-                      currentStudent.remainingSessions <= 0
+                      trulyExhausted
                         ? "text-rose-600"
                         : currentStudent.remainingSessions === 1
                         ? "text-amber-600"
@@ -299,6 +345,11 @@ export default function ParentPortalClient({ token }: { token: string }) {
                     {currentStudent.remainingSessions}{" "}
                     <span className="text-xs font-normal text-slate-500">sesi</span>
                   </p>
+                  {pendingSlotsCount > 0 && (
+                    <p className="text-[11px] font-bold text-amber-700 mt-0.5">
+                      {pendingSlotsCount} sesi menunggu ACC admin
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -314,8 +365,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
                         Perhatian: Sisa Kuota 1 Sesi
                       </h3>
                       <p className="text-xs text-amber-700 mt-0.5">
-                        Sisa sesi latihan ananda tinggal 1 kali lagi. Segera lakukan perpanjangan paket agar
-                        latihan tidak terputus.
+                        Sisa sesi latihan ananda tinggal 1 kali lagi. Segera lakukan perpanjangan paket agar latihan tidak terputus.
                       </p>
                     </div>
                   </div>
@@ -332,7 +382,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
                 </div>
               )}
 
-              {currentStudent.remainingSessions <= 0 && (
+              {trulyExhausted && (
                 <div
                   className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-rose-900"
                   data-testid="portal-warning-0-session"
@@ -344,8 +394,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
                         Kuota Latihan Habis (0 Sesi)
                       </h3>
                       <p className="text-xs text-rose-700 mt-0.5">
-                        Sisa sesi latihan ananda sudah habis. Harap lakukan pendaftaran paket lanjutan agar
-                        dapat mengikuti sesi latihan berikutnya.
+                        Sisa sesi latihan ananda sudah habis. Harap lakukan pendaftaran paket lanjutan agar dapat mengikuti sesi latihan berikutnya.
                       </p>
                     </div>
                   </div>
@@ -364,7 +413,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
             </div>
 
             {/* Pengajuan Jadwal Mandiri & Status Pengajuan */}
-            {currentStudent.remainingSessions > 0 && (
+            {(currentStudent.remainingSessions > 0 || recentStudentReqs.length > 0) && (
               <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -372,19 +421,52 @@ export default function ParentPortalClient({ token }: { token: string }) {
                       <Calendar className="w-4 h-4 text-brand-600" /> Pengajuan Jadwal Latihan Mandiri
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Tersedia <strong>{currentStudent.remainingSessions} sesi</strong> yang dapat dijadwalkan sekaligus di hari berbeda (durasi otomatis 60 menit/sesi).
+                      {availableToBook > 0 ? (
+                        <>
+                          Tersedia <strong>{availableToBook} dari {currentStudent.remainingSessions} sesi</strong> yang dapat dijadwalkan sekaligus atau satu per satu di hari berbeda (durasi otomatis 60 menit/sesi).
+                        </>
+                      ) : pendingSlotsCount > 0 ? (
+                        <>
+                          <strong>{pendingSlotsCount} dari {currentStudent.remainingSessions} sesi</strong> sudah diajukan dan sedang <strong>menunggu persetujuan Admin</strong>.
+                        </>
+                      ) : (
+                        <>Seluruh kuota sesi ananda sudah terjadwal.</>
+                      )}
                     </p>
                   </div>
-                  {!reqOpen && (
+                  {!reqOpen && availableToBook > 0 && (
                     <button
                       type="button"
                       onClick={openRequestForm}
                       className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs transition shadow-sm"
                     >
-                      <Calendar className="w-3.5 h-3.5" /> Ajukan Jadwal ({currentStudent.remainingSessions} Sesi)
+                      <Calendar className="w-3.5 h-3.5" /> Ajukan Jadwal ({availableToBook} Sesi)
                     </button>
                   )}
                 </div>
+
+                {pendingSlotsCount > 0 && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs text-amber-950 space-y-0.5">
+                      <p className="font-extrabold">
+                        Menunggu Persetujuan Admin ({pendingSlotsCount} Sesi Diajukan)
+                      </p>
+                      <p className="text-amber-800">
+                        Pengajuan jadwal sudah tercatat. Silakan follow-up Admin via WhatsApp agar segera di-ACC.
+                      </p>
+                    </div>
+                    <a
+                      href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
+                        `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} sudah mengisi pengajuan jadwal latihan untuk ananda ${currentStudent.fullName} dan tinggal menunggu persetujuannya. Mohon dicek di Portal Admin ya. Terima kasih.`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-4 h-4" /> Follow Up WA Admin
+                    </a>
+                  </div>
+                )}
 
                 {submittedReq && (
                   <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
@@ -423,15 +505,15 @@ export default function ParentPortalClient({ token }: { token: string }) {
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold text-slate-800">
-                        Slot Jadwal Diajukan ({reqSlots.length} dari maksimal {currentStudent.remainingSessions} sesi)
+                        Slot Jadwal Diajukan ({reqSlots.length} dari maksimal {availableToBook} sesi tersedia)
                       </span>
-                      {reqSlots.length < currentStudent.remainingSessions && (
+                      {reqSlots.length < availableToBook && (
                         <button
                           type="button"
                           onClick={addRequestSlot}
                           className="text-xs font-bold text-brand-700 hover:underline"
                         >
-                          + Tambah Sesi ({reqSlots.length + 1}/{currentStudent.remainingSessions})
+                          + Tambah Sesi ({reqSlots.length + 1}/{availableToBook})
                         </button>
                       )}
                     </div>
@@ -545,47 +627,71 @@ export default function ParentPortalClient({ token }: { token: string }) {
                   </div>
                 )}
 
-                {(overview.scheduleRequests || []).filter((r) => r.studentId === currentStudent.id).length > 0 && (
+                {recentStudentReqs.length > 0 && (
                   <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <p className="text-xs font-extrabold text-slate-700">Status Pengajuan Jadwal Ananda:</p>
-                    {(overview.scheduleRequests || [])
-                      .filter((r) => r.studentId === currentStudent.id)
-                      .slice(0, 3)
-                      .map((req) => (
-                        <div key={req.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-3 text-xs space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-slate-900">{req.slots.length} Sesi Diajukan</span>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                req.status === "approved"
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : req.status === "rejected"
-                                  ? "bg-rose-100 text-rose-800"
-                                  : "bg-amber-100 text-amber-800"
-                              }`}
-                            >
-                              {req.status === "approved"
-                                ? "Disetujui Admin"
+                    <p className="text-xs font-extrabold text-slate-700">Status Pengajuan Jadwal Ananda (Aktif 48 Jam):</p>
+                    {recentStudentReqs.map((req) => (
+                      <div key={req.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-3 text-xs space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900">{req.slots.length} Sesi Diajukan</span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                              req.status === "approved"
+                                ? "bg-emerald-100 text-emerald-800"
                                 : req.status === "rejected"
-                                ? "Perlu Penyesuaian"
-                                : "Menunggu Persetujuan Admin"}
-                            </span>
-                          </div>
-                          <ul className="text-slate-600 space-y-0.5 pl-4 list-disc">
-                            {req.slots.map((sl, i) => (
-                              <li key={i}>
-                                {formatDate(sl.date)} ({sl.startTime}-{sl.endTime}) - {sl.locationName}
-                              </li>
-                            ))}
-                          </ul>
-                          {req.status === "approved" && (
-                            <p className="text-[11px] text-emerald-700 font-semibold">
-                              Admin telah menyetujui jadwal latihan ini. Jangan lupa datang tepat waktu sesuai jadwal &amp; lokasi kolam.
-                            </p>
-                          )}
-                          {req.adminNote && <p className="text-[11px] text-rose-700 font-medium">Catatan Admin: {req.adminNote}</p>}
+                                ? "bg-rose-100 text-rose-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {req.status === "approved"
+                              ? "Disetujui Admin"
+                              : req.status === "rejected"
+                              ? "Perlu Penyesuaian"
+                              : "Menunggu Persetujuan Admin"}
+                          </span>
                         </div>
-                      ))}
+                        <ul className="text-slate-700 space-y-1.5">
+                          {req.slots.map((sl, i) => {
+                            const slotStatus = sl.status || req.status;
+                            const slotNote = sl.adminNote || (slotStatus === "rejected" ? req.adminNote : "");
+                            return (
+                              <li key={i} className="bg-white rounded-xl border border-slate-200/80 p-2.5 space-y-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <span className="font-semibold">
+                                    Sesi {i + 1}: {formatDate(sl.date)} ({sl.startTime}-{sl.endTime} WIB) - {sl.locationName}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      slotStatus === "approved"
+                                        ? "bg-emerald-100 text-emerald-800"
+                                        : slotStatus === "rejected"
+                                        ? "bg-rose-100 text-rose-800"
+                                        : "bg-amber-100 text-amber-800"
+                                    }`}
+                                  >
+                                    {slotStatus === "approved"
+                                      ? "Disetujui"
+                                      : slotStatus === "rejected"
+                                      ? "Ditolak"
+                                      : "Menunggu ACC"}
+                                  </span>
+                                </div>
+                                {slotStatus === "approved" && (
+                                  <p className="text-[11px] text-emerald-700 font-semibold">
+                                    Admin telah menyetujui jadwal latihan ini. Jangan lupa datang tepat waktu sesuai jadwal &amp; lokasi kolam.
+                                  </p>
+                                )}
+                                {slotStatus === "rejected" && (
+                                  <p className="text-[11px] text-rose-700 font-medium">
+                                    Alasan Admin: {slotNote || "Mohon ajukan ulang jadwal di hari/jam lain."} (Kuota sesi tetap tersedia untuk dijadwalkan ulang)
+                                  </p>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -597,80 +703,110 @@ export default function ParentPortalClient({ token }: { token: string }) {
                 <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-brand-600" /> Jadwal Latihan Mendatang
                 </h3>
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
-                  {currentStudent.upcomingSessions.length} sesi
-                </span>
+                <span className="text-xs font-bold text-slate-500">{currentStudent.upcomingSessions.length} sesi</span>
               </div>
 
               {currentStudent.upcomingSessions.length === 0 ? (
-                <div className="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-3">
-                  <Clock className="w-8 h-8 text-slate-400 mx-auto" />
-                  <p className="text-xs font-medium text-slate-600">
-                    Belum ada jadwal latihan mendatang untuk ananda.
+                <div className="text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
+                  <Clock className="w-7 h-7 text-slate-300 mx-auto" />
+                  <p className="text-xs text-slate-500">
+                    {pendingSlotsCount > 0
+                      ? "Jadwal latihan akan otomatis muncul di sini setelah pengajuan disetujui Admin."
+                      : "Belum ada jadwal latihan mendatang untuk ananda."}
                   </p>
-                  <a
-                    href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
-                      `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} ingin mengajukan jadwal latihan baru untuk ananda ${currentStudent.fullName}.`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs transition shadow-sm"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" /> Ajukan Jadwal Latihan Baru WA
-                  </a>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {currentStudent.upcomingSessions.map((session) => {
-                    const confirmMsg = `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} (wali dari ${currentStudent.fullName}) mengonfirmasi HADIR untuk sesi latihan "${session.title}" pada ${formatDate(session.date)} (${session.startTime} - ${session.endTime}) di ${session.locationName}. Terima kasih.`;
-                    const rescheduleMsg = `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} (wali dari ${currentStudent.fullName}) ingin mengajukan RESCHEDULE untuk sesi latihan "${session.title}" pada ${formatDate(session.date)} (${session.startTime} - ${session.endTime}). Mohon info jadwal pengganti yang tersedia. Terima kasih.`;
+                  {currentStudent.upcomingSessions.map((sess) => (
+                    <div
+                      key={sess.id}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      data-testid={`portal-upcoming-${sess.id}`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-extrabold text-slate-900">{sess.title}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            Disetujui Admin
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                          <span className="flex items-center gap-1 font-medium text-brand-700">
+                            <Calendar className="w-3.5 h-3.5" /> {formatDate(sess.date)} ({sess.startTime} - {sess.endTime} WIB)
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-slate-400" /> {sess.locationName}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <User className="w-3.5 h-3.5 text-slate-400" /> Pelatih {sess.coachName}
+                          </span>
+                        </div>
+                      </div>
 
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
+                            `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} mengonfirmasi kehadiran latihan untuk ananda ${currentStudent.fullName} pada ${formatDate(sess.date)} pukul ${sess.startTime}-${sess.endTime} WIB di ${sess.locationName}.`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-[11px] hover:bg-emerald-700 transition"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Konfirmasi Hadir WA
+                        </a>
+                        <a
+                          href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
+                            `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} ingin mengajukan perubahan jadwal (reschedule) untuk ananda ${currentStudent.fullName} dari jadwal ${formatDate(sess.date)} pukul ${sess.startTime}-${sess.endTime} WIB.`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-[11px] hover:bg-amber-700 transition"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> Ajukan Reschedule WA
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Riwayat Absensi & Pemotongan Kuota */}
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <ClipboardCheck className="w-4 h-4 text-teal-600" /> Riwayat Absensi &amp; Kuota
+                </h3>
+                <span className="text-xs font-bold text-slate-500">{currentStudent.recentAttendance.length} catatan</span>
+              </div>
+
+              {currentStudent.recentAttendance.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  Belum ada catatan kehadiran latihan.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {currentStudent.recentAttendance.map((att) => {
+                    const badge = ATTENDANCE_BADGE[att.status] || ATTENDANCE_BADGE.present;
                     return (
                       <div
-                        key={session.id}
-                        className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3"
-                        data-testid={`upcoming-session-${session.id}`}
+                        key={att.sessionId}
+                        className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        data-testid={`portal-attendance-${att.sessionId}`}
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div>
-                            <h4 className="text-sm font-extrabold text-slate-900">{session.title}</h4>
-                            <p className="text-xs text-slate-600 flex items-center gap-1.5 mt-1">
-                              <Calendar className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-                              {formatDate(session.date)} ({session.startTime} - {session.endTime} WIB)
-                            </p>
-                          </div>
-                          <div className="text-xs text-slate-500 space-y-0.5">
-                            <p className="flex items-center gap-1">
-                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />{" "}
-                              {session.locationName}
-                            </p>
-                            <p className="flex items-center gap-1">
-                              <User className="w-3.5 h-3.5 text-slate-400 shrink-0" /> Pelatih:{" "}
-                              {session.coachName}
-                            </p>
-                          </div>
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-bold text-slate-900">{att.title}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {formatDate(att.date)} • {att.startTime}-{att.endTime} • {att.locationName}
+                          </p>
                         </div>
-                        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200/60">
-                          <a
-                            href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(confirmMsg)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm"
-                            data-testid={`confirm-wa-${session.id}`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Konfirmasi Hadir WA
-                          </a>
-                          <a
-                            href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
-                              rescheduleMsg
-                            )}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition shadow-sm"
-                            data-testid={`reschedule-wa-${session.id}`}
-                          >
-                            <RefreshCcw className="w-3.5 h-3.5" /> Ajukan Reschedule WA
-                          </a>
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            {att.sessionDeducted ? "(-1 kuota)" : "(kuota tetap)"}
+                          </span>
                         </div>
                       </div>
                     );
@@ -679,130 +815,58 @@ export default function ParentPortalClient({ token }: { token: string }) {
               )}
             </div>
 
-            {/* Timeline Laporan Perkembangan Anak */}
+            {/* Timeline Laporan Perkembangan */}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-brand-600" /> Timeline Laporan Perkembangan Anak
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-500" /> Timeline Laporan Perkembangan Anak
+                </h3>
+                <span className="text-xs font-bold text-slate-500">{currentStudent.progressReports.length} rapor</span>
+              </div>
+
               {currentStudent.progressReports.length === 0 ? (
-                <p className="text-xs text-slate-500 bg-slate-50 p-4 rounded-2xl text-center">
+                <p className="text-xs text-slate-500 text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                   Belum ada laporan perkembangan yang diunggah pelatih.
                 </p>
               ) : (
-                <div className="space-y-3" data-testid="progress-reports-timeline">
-                  {currentStudent.progressReports.map((report) => (
+                <div className="space-y-3">
+                  {currentStudent.progressReports.map((rep) => (
                     <div
-                      key={report.id}
-                      onClick={() => window.open(`/rapor/${report.id}`, "_blank")}
-                      className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2.5 cursor-pointer hover:border-brand-500 hover:bg-white transition shadow-sm group"
-                      data-testid={`progress-report-card-${report.id}`}
+                      key={rep.id}
+                      className="rounded-2xl border border-slate-200 p-4 space-y-2.5 bg-gradient-to-br from-white to-slate-50"
+                      data-testid={`portal-report-${rep.id}`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-brand-700">
-                          {formatDate(report.sessionDate || report.createdAt.slice(0, 10))}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-800 text-[11px] font-bold border border-brand-200">
-                          {report.levelNote}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                        <div>
+                          <span className="text-[11px] font-bold text-brand-700 uppercase tracking-wide">
+                            {formatDate(rep.sessionDate)}
+                          </span>
+                          <h4 className="text-sm font-extrabold text-slate-900">{rep.focusSkill}</h4>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                            Level: {rep.levelNote}
+                          </span>
+                          <Link
+                            href={`/rapor/${rep.id}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-600 text-white text-[11px] font-bold hover:bg-brand-700 transition"
+                            data-testid={`portal-report-pdf-${rep.id}`}
+                          >
+                            <FileText className="w-3.5 h-3.5" /> Rapor PDF
+                          </Link>
+                        </div>
                       </div>
-                      <p className="text-sm font-extrabold text-slate-900 group-hover:text-brand-700 transition">
-                        🎯 Fokus: {report.focusSkill}
-                      </p>
-                      {report.coachFeedback && (
-                        <p className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-200">
-                          <span className="font-bold text-slate-900">💬 Feedback Pelatih:</span> {report.coachFeedback}
-                        </p>
-                      )}
-                      {report.parentSummary && (
-                        <p className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-200">
-                          <span className="font-bold text-slate-900">📝 Ringkasan Orang Tua:</span> {report.parentSummary}
-                        </p>
-                      )}
-                      <div className="pt-2 flex items-center justify-between text-xs text-brand-600 font-bold">
-                        <span className="text-[11px] text-slate-400">ID: {report.id}</span>
-                        <span className="group-hover:translate-x-1 transition-transform">
-                          Klik untuk membuka rapor resmi →
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Riwayat Absensi & Kuota */}
-            <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-brand-600" /> Riwayat Absensi & Kuota
-              </h3>
-              {currentStudent.recentAttendance.length === 0 ? (
-                <p className="text-xs text-slate-500 bg-slate-50 p-4 rounded-2xl text-center">
-                  Belum ada riwayat absensi tercatat.
-                </p>
-              ) : (
-                <div className="space-y-2.5" data-testid="attendance-history-list">
-                  {currentStudent.recentAttendance.map((att, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-slate-50 rounded-2xl border border-slate-200 p-3 flex items-center justify-between text-xs"
-                    >
-                      <div className="space-y-1">
-                        <p className="font-bold text-slate-900">{att.title}</p>
-                        <p className="text-slate-500">
-                          {formatDate(att.date)} {att.startTime && att.endTime ? `(${att.startTime} - ${att.endTime})` : ""}
-                        </p>
-                        {att.locationName && (
-                          <p className="text-slate-500 flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-slate-400 shrink-0" /> {att.locationName}
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <span
-                          className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                            att.status === "present" || att.status === "hadir"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : att.status === "excused" || att.status === "izin"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-rose-100 text-rose-800"
-                          }`}
-                        >
-                          {att.status === "present" || att.status === "hadir"
-                            ? "Hadir"
-                            : att.status === "excused" || att.status === "izin"
-                            ? "Izin/Sakit"
-                            : "Alpha"}
-                        </span>
-                        <p className="text-[10px] text-slate-500 mt-1">
-                          {att.sessionDeducted ? "Kuota terpotong (-1)" : "Kuota aman"}
-                        </p>
-                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">{rep.parentSummary}</p>
                     </div>
                   ))}
                 </div>
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
       </main>
-
-      {/* Footer Ringkas Khusus Portal */}
-      <footer className="max-w-3xl mx-auto px-4 mt-10 pt-6 border-t border-slate-300 text-center text-xs text-slate-500 space-y-2">
-        <p>© {new Date().getFullYear()} Bougenville Swimming Club. Hak Cipta Dilindungi Undang-Undang.</p>
-        <p className="text-slate-600 font-medium flex flex-wrap justify-center items-center gap-3">
-          <a href="mailto:bougenvillesc@gmail.com" className="hover:underline hover:text-brand-600 transition-colors">
-            📧 Email: bougenvillesc@gmail.com
-          </a>
-          <span className="text-slate-300">•</span>
-          <a href="https://www.instagram.com/bougenville.sc/" target="_blank" rel="noopener noreferrer" className="hover:underline hover:text-brand-600 transition-colors">
-            📸 Instagram: @bougenville.sc
-          </a>
-          <span className="text-slate-300">•</span>
-          <a href="https://wa.me/6285135630305" target="_blank" rel="noopener noreferrer" className="hover:underline hover:text-brand-600 transition-colors">
-            💬 WhatsApp Admin: +62 851-3563-0305
-          </a>
-        </p>
-      </footer>
     </div>
   );
 }
