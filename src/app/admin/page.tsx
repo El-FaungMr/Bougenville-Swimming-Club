@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Logo from "@/components/Logo";
@@ -423,7 +423,7 @@ export default function AdminDashboardPage() {
               const active = activeTab === t.id;
               const count =
                 t.id === "registrations"
-                  ? registrations.filter(canConvert).length
+                  ? registrations.length
                   : t.id === "students"
                   ? academy.state.students.items.length
                   : t.id === "guardians"
@@ -431,7 +431,7 @@ export default function AdminDashboardPage() {
                   : t.id === "staff"
                   ? academy.state.coaches.items.length + academy.state.locations.items.length
                   : t.id === "sessions"
-                  ? sessionsState.sessions.filter((x) => x.status === "scheduled").length
+                  ? sessionsState.sessions.length
                   : t.id === "progress-reports"
                   ? activeReportsCount
                   : 0;
