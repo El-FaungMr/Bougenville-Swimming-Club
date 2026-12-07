@@ -24,33 +24,50 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { guardianName, whatsapp, email, students } = body as {
+    const { guardianName, relationship, whatsapp, email, address, emergencyContact, students } = body as {
       guardianName?: string;
+      relationship?: string;
       whatsapp?: string;
       email?: string;
+      address?: string;
+      emergencyContact?: string;
       students?: Array<{
         fullName?: string;
         nickname?: string;
+        gender?: string;
+        birthDate?: string;
         age?: number;
+        address?: string;
+        preferredPool?: string;
         program?: string;
         level?: string;
         remainingSessions?: number;
+        medicalNotes?: string;
       }>;
     };
 
     const nameClean = (guardianName || "").trim();
+    const relClean = (relationship || "").trim();
     const phoneClean = normalizePhone(whatsapp || "");
     const emailClean = (email || "").trim();
+    const addressClean = (address || "").trim();
+    const emergencyClean = (emergencyContact || "").trim();
 
     if (!nameClean || nameClean.length < 2) {
       return NextResponse.json(
-        { success: false, error: "Nama lengkap orang tua / wali wajib diisi (minimal 2 karakter)." },
+        { success: false, error: "Nama lengkap orang tua / wali wajib diisi." },
         { status: 400 }
       );
     }
     if (phoneClean.length < 10 || phoneClean.length > 15) {
       return NextResponse.json(
-        { success: false, error: "Nomor WhatsApp wali tidak valid (gunakan nomor aktif, misal 0812xxxx)." },
+        { success: false, error: "Nomor WhatsApp wali tidak valid." },
+        { status: 400 }
+      );
+    }
+    if (!addressClean) {
+      return NextResponse.json(
+        { success: false, error: "Alamat domisili lengkap orang tua / wali wajib diisi." },
         { status: 400 }
       );
     }
@@ -96,7 +113,10 @@ export async function POST(request: NextRequest) {
 
       batch.update(gDoc.ref, {
         fullName: nameClean,
+        relationship: relClean || existingGuardian.relationship || "",
         email: emailClean || existingGuardian.email || "",
+        address: addressClean || existingGuardian.address || "",
+        emergencyContact: emergencyClean || existingGuardian.emergencyContact || "",
         portalToken,
         portalEnabled: true,
         updatedAt: ts,
@@ -110,9 +130,11 @@ export async function POST(request: NextRequest) {
         id: guardianId,
         fullName: nameClean,
         phone: phoneClean,
+        relationship: relClean,
         email: emailClean,
-        address: "",
-        notes: "Dibuat via Self-Service Aktivasi Wali Lama (/aktivasi-wali)",
+        address: addressClean,
+        emergencyContact: emergencyClean,
+        notes: "Dibuat via Formulir Pendataan Lengkap (/aktivasi-wali)",
         portalToken,
         portalEnabled: true,
         createdAt: ts,
@@ -126,34 +148,64 @@ export async function POST(request: NextRequest) {
       .where("guardianId", "==", guardianId)
       .get();
 
-    const existingStudentNames = new Set(
-      existingStudentsSnap.docs.map((d) => (d.data() as Student).fullName.toLowerCase().trim())
+    const existingStudentsMap = new Map(
+      existingStudentsSnap.docs.map((d) => [
+        (d.data() as Student).fullName.toLowerCase().trim(),
+        d,
+      ])
     );
 
     for (const s of students) {
       const sName = (s.fullName || "").trim();
-      if (existingStudentNames.has(sName.toLowerCase())) {
-        continue;
-      }
+      const sKey = sName.toLowerCase();
+      const nickname = (s.nickname || "").trim();
+      const gender = (s.gender || "Laki-laki").trim();
+      const birthDate = (s.birthDate || "").trim();
+      const age = Number(s.age) || 7;
+      const sAddress = (s.address || "").trim();
+      const preferredPool = (s.preferredPool || "").trim();
+      const program = (s.program || "Kids").trim();
+      const level = (s.level || "Dasar").trim();
+      const remainingSessions = Number(s.remainingSessions) || 0;
+      const medicalNotes = (s.medicalNotes || "").trim();
 
-      const sRef = db.collection(ACADEMY_COLLECTIONS.students).doc();
-      const studentData: Student = {
-        id: sRef.id,
-        fullName: sName,
-        nickname: (s.nickname || "").trim(),
-        birthDate: "",
-        age: Number(s.age) || 7,
-        gender: "unspecified",
-        guardianId,
-        program: (s.program as any) || "Kids",
-        level: (s.level as any) || "Dasar",
-        status: "active",
-        remainingSessions: Number(s.remainingSessions) || 0,
-        medicalNotes: "",
-        createdAt: ts,
-        updatedAt: ts,
-      };
-      batch.set(sRef, studentData);
+      if (existingStudentsMap.has(sKey)) {
+        const existingDoc = existingStudentsMap.get(sKey)!;
+        batch.update(existingDoc.ref, {
+          nickname,
+          gender,
+          birthDate,
+          age,
+          address: sAddress,
+          preferredPool,
+          program,
+          level,
+          remainingSessions,
+          medicalNotes,
+          updatedAt: ts,
+        });
+      } else {
+        const sRef = db.collection(ACADEMY_COLLECTIONS.students).doc();
+        const studentData: Student = {
+          id: sRef.id,
+          fullName: sName,
+          nickname,
+          birthDate,
+          age,
+          gender,
+          address: sAddress,
+          preferredPool,
+          guardianId,
+          program: program as any,
+          level: level as any,
+          status: "active",
+          remainingSessions,
+          medicalNotes,
+          createdAt: ts,
+          updatedAt: ts,
+        };
+        batch.set(sRef, studentData);
+      }
     }
 
     await batch.commit();

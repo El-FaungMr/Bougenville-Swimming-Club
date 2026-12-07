@@ -59,7 +59,9 @@ export interface Guardian extends Timestamps {
   /** Format WhatsApp terstandar: hanya digit, diawali kode negara 62 (contoh: 6281234567890). */
   phone: string;
   email?: string;
+  relationship?: string;
   address: string;
+  emergencyContact?: string;
   notes: string;
   /** Token akses unik untuk Parent Portal. */
   portalToken?: string;
@@ -76,7 +78,9 @@ export interface Student extends Timestamps {
   /** YYYY-MM-DD; boleh kosong bila hanya usia yang diketahui. */
   birthDate: string;
   age: number;
-  gender: Gender;
+  gender: Gender | string;
+  address?: string;
+  preferredPool?: string;
   guardianId: string;
   program: StudentProgram;
   level: StudentLevel;

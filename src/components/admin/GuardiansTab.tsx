@@ -9,13 +9,15 @@ import { btn, ConfirmDialog, Field, FormError, inputClass, Modal, StateBlock } f
 
 interface GuardianForm {
   fullName: string;
+  relationship: string;
   phone: string;
   email: string;
   address: string;
+  emergencyContact: string;
   notes: string;
 }
 
-const emptyForm = (): GuardianForm => ({ fullName: "", phone: "", email: "", address: "", notes: "" });
+const emptyForm = (): GuardianForm => ({ fullName: "", relationship: "Ibu", phone: "", email: "", address: "", emergencyContact: "", notes: "" });
 
 export default function GuardiansTab({
   guardians,
@@ -100,7 +102,15 @@ export default function GuardiansTab({
     setForm(
       g === "new"
         ? emptyForm()
-        : { fullName: g.fullName, phone: g.phone, email: g.email || "", address: g.address || "", notes: g.notes || "" }
+        : {
+            fullName: g.fullName,
+            relationship: g.relationship || "Ibu",
+            phone: g.phone,
+            email: g.email || "",
+            address: g.address || "",
+            emergencyContact: g.emergencyContact || "",
+            notes: g.notes || "",
+          }
     );
     setFormError(null);
     setEditing(g);
@@ -111,9 +121,11 @@ export default function GuardiansTab({
     if (!form.fullName.trim() || !form.phone.trim()) return setFormError("Nama dan nomor WhatsApp wali wajib diisi.");
     const body = {
       fullName: form.fullName.trim(),
+      relationship: form.relationship.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
       address: form.address.trim(),
+      emergencyContact: form.emergencyContact.trim(),
       notes: form.notes.trim(),
     };
     setSaving(true);
