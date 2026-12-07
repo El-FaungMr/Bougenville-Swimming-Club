@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { useEffect, useState } from "react";
 import {
+  Trash2,
   AlertTriangle,
   Calendar,
   CheckCircle2,
@@ -74,6 +75,25 @@ function formatDate(dateStr: string): string {
 
 export default function ParentPortalClient({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
+  const [dismissedSlots, setDismissedSlots] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(`bsc_dismissed_slots_${token}`);
+      if (saved) setDismissedSlots(JSON.parse(saved));
+    } catch {}
+  }, [token]);
+
+  const dismissSlotHistory = (reqId: string, slotIndex: number) => {
+    const key = `${reqId}:${slotIndex}`;
+    setDismissedSlots((prev) => {
+      const next = prev.includes(key) ? prev : [...prev, key];
+      try {
+        window.localStorage.setItem(`bsc_dismissed_slots_${token}`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +131,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
       const onSync = () => { if (document.visibilityState === "visible") fetchOverview(true); };
       window.addEventListener("focus", onSync);
       document.addEventListener("visibilitychange", onSync);
-      return () => { window.removeEventListener("focus", onSync); document.removeEventListener("visibilitychange", onSync); };
+return () => { window.removeEventListener("focus", onSync); document.removeEventListener("visibilitychange", onSync); };
     } else {
       setError("Token akses portal tidak ditemukan.");
       setLoading(false); setRefreshing(false);
@@ -627,77 +647,103 @@ export default function ParentPortalClient({ token }: { token: string }) {
                   </div>
                 )}
 
-                {recentStudentReqs.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <p className="text-xs font-extrabold text-slate-700">Status Pengajuan Jadwal Ananda (Aktif 48 Jam):</p>
-                    {recentStudentReqs.map((req) => (
-                      <div key={req.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-3 text-xs space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900">{req.slots.length} Sesi Diajukan</span>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              req.status === "approved"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : req.status === "rejected"
-                                ? "bg-rose-100 text-rose-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {req.status === "approved"
-                              ? "Disetujui Admin"
-                              : req.status === "rejected"
-                              ? "Perlu Penyesuaian"
-                              : "Menunggu Persetujuan Admin"}
-                          </span>
-                        </div>
-                        <ul className="text-slate-700 space-y-1.5">
-                          {req.slots.map((sl, i) => {
-                            const slotStatus = sl.status || req.status;
-                            const slotNote = sl.adminNote || (slotStatus === "rejected" ? req.adminNote : "");
-                            return (
-                              <li key={i} className="bg-white rounded-xl border border-slate-200/80 p-2.5 space-y-1">
-                                <div className="flex flex-wrap items-center justify-between gap-1">
-                                  <span className="font-semibold">
-                                    Sesi {i + 1}: {formatDate(sl.date)} ({sl.startTime}-{sl.endTime} WIB) - {sl.locationName}
-                                  </span>
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                      slotStatus === "approved"
-                                        ? "bg-emerald-100 text-emerald-800"
-                                        : slotStatus === "rejected"
-                                        ? "bg-rose-100 text-rose-800"
-                                        : "bg-amber-100 text-amber-800"
-                                    }`}
-                                  >
-                                    {slotStatus === "approved"
-                                      ? "Disetujui"
-                                      : slotStatus === "rejected"
-                                      ? "Ditolak"
-                                      : "Menunggu ACC"}
-                                  </span>
-                                </div>
-                                {slotStatus === "approved" && (
-                                  <p className="text-[11px] text-emerald-700 font-semibold">
-                                    Admin telah menyetujui jadwal latihan ini. Jangan lupa datang tepat waktu sesuai jadwal &amp; lokasi kolam.
-                                  </p>
-                                )}
-                                {slotStatus === "rejected" && (
-                                  <p className="text-[11px] text-rose-700 font-medium">
-                                    Alasan Admin: {slotNote || "Mohon ajukan ulang jadwal di hari/jam lain."} (Kuota sesi tetap tersedia untuk dijadwalkan ulang)
-                                  </p>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+                {(() => {
+                    const visibleReqs = recentStudentReqs
+                      .map((req) => ({
+                        ...req,
+                        visibleSlots: req.slots
+                          .map((sl, i) => ({ sl, i }))
+                          .filter(({ i }) => !dismissedSlots.includes(`${req.id}:${i}`)),
+                      }))
+                      .filter((req) => req.visibleSlots.length > 0);
 
-            {/* Jadwal Latihan Mendatang */}
+                    if (visibleReqs.length === 0) return null;
+
+                    return (
+                      <div className="space-y-2 pt-2 border-t border-slate-100">
+                        <p className="text-xs font-extrabold text-slate-700">Status Pengajuan Jadwal Ananda (Aktif 48 Jam):</p>
+                        {visibleReqs.map((req) => (
+                          <div key={req.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-3 text-xs space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900">{req.slots.length} Sesi Diajukan</span>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  req.status === "approved"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : req.status === "rejected"
+                                    ? "bg-rose-100 text-rose-800"
+                                    : "bg-amber-100 text-amber-800"
+                                }`}
+                              >
+                                {req.status === "approved"
+                                  ? "Disetujui Admin"
+                                  : req.status === "rejected"
+                                  ? "Perlu Penyesuaian"
+                                  : "Menunggu Persetujuan Admin"}
+                              </span>
+                            </div>
+                            <ul className="text-slate-700 space-y-1.5">
+                              {req.visibleSlots.map(({ sl, i }) => {
+                                const slotStatus = sl.status || req.status;
+                                const slotNote = sl.adminNote || (slotStatus === "rejected" ? req.adminNote : "");
+                                const canDismiss = slotStatus === "approved" || slotStatus === "rejected";
+                                return (
+                                  <li key={i} className="bg-white rounded-xl border border-slate-200/80 p-2.5 space-y-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <span className="font-semibold">
+                                        Sesi {i + 1}: {formatDate(sl.date)} ({sl.startTime}-{sl.endTime} WIB) - {sl.locationName}
+                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span
+                                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                            slotStatus === "approved"
+                                              ? "bg-emerald-100 text-emerald-800"
+                                              : slotStatus === "rejected"
+                                              ? "bg-rose-100 text-rose-800"
+                                              : "bg-amber-100 text-amber-800"
+                                          }`}
+                                        >
+                                          {slotStatus === "approved"
+                                            ? "Disetujui"
+                                            : slotStatus === "rejected"
+                                            ? "Ditolak"
+                                            : "Menunggu Persetujuan"}
+                                        </span>
+                                        {canDismiss && (
+                                          <button
+                                            type="button"
+                                            onClick={() => dismissSlotHistory(req.id, i)}
+                                            title="Hapus riwayat sesi ini"
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition"
+                                          >
+                                            <Trash2 className="w-3 h-3" /> Hapus
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {slotStatus === "approved" && (
+                                      <p className="text-[11px] text-emerald-700 font-semibold">
+                                        Admin telah menyetujui jadwal latihan ini. Jangan lupa datang tepat waktu sesuai jadwal &amp; lokasi kolam.
+                                      </p>
+                                    )}
+                                    {slotStatus === "rejected" && (
+                                      <p className="text-[11px] text-rose-700 font-medium">
+                                        Alasan Admin: {slotNote || "Mohon ajukan ulang jadwal di hari/jam lain."} (Kuota sesi tetap tersedia untuk dijadwalkan ulang)
+                                      </p>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Jadwal Latihan Mendatang */}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
