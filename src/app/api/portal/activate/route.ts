@@ -1,10 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
-import crypto from "crypto";
 import { getAdminFirestore } from "@/lib/firebase-admin";
-import { ACADEMY_COLLECTIONS, type Guardian, type Student, calculateAge, getAgeCategory } from "@/types/academy";
 import { normalizePhone } from "@/lib/academy-service";
+import { RegistrationRecord } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+function generateRegistrationId(): string {
+  const bytes = new Uint8Array(3);
+  crypto.getRandomValues(bytes);
+  const randomChars = Array.from(bytes)
+    .map((b) => b.toString(36).padStart(2, "0"))
+    .join("")
+    .substring(0, 3)
+    .toUpperCase();
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `BSC-${year}${month}${day}-${randomChars}`;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -60,7 +74,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    if (phoneClean.length < 10 || phoneClean.length > 15) {
+    if (phoneClean.length < 9 || phoneClean.length > 16) {
       return NextResponse.json(
         { success: false, error: "Nomor WhatsApp wali tidak valid." },
         { status: 400 }
@@ -83,150 +97,79 @@ export async function POST(request: NextRequest) {
       const s = students[idx];
       if (!s || typeof s !== "object" || !s.fullName || s.fullName.trim().length < 2) {
         return NextResponse.json(
-          { success: false, error: `Nama lengkap anak ke-${idx + 1} wajib diisi.` },
+          { success: false, error: "Nama lengkap anak ke-" + (idx + 1) + " wajib diisi." },
           { status: 400 }
         );
       }
     }
 
     const ts = new Date().toISOString();
-
-    const guardianQuery = await db
-      .collection(ACADEMY_COLLECTIONS.guardians)
-      .where("phone", "==", phoneClean)
-      .limit(1)
-      .get();
-
-    let guardianId = "";
-    let portalToken = "";
-
     const batch = db.batch();
-
-    if (!guardianQuery.empty) {
-      const gDoc = guardianQuery.docs[0];
-      const existingGuardian = gDoc.data() as Guardian;
-      guardianId = existingGuardian.id || gDoc.id;
-      portalToken = existingGuardian.portalToken || "";
-
-      if (!portalToken) {
-        portalToken = crypto.randomBytes(16).toString("hex");
-      }
-
-      batch.update(gDoc.ref, {
-        fullName: nameClean,
-        relationship: relClean || existingGuardian.relationship || "",
-        email: emailClean || existingGuardian.email || "",
-        address: addressClean || existingGuardian.address || "",
-        emergencyContact: emergencyClean || existingGuardian.emergencyContact || "",
-        portalToken,
-        portalEnabled: true,
-        updatedAt: ts,
-      });
-    } else {
-      const gRef = db.collection(ACADEMY_COLLECTIONS.guardians).doc();
-      guardianId = gRef.id;
-      portalToken = crypto.randomBytes(16).toString("hex");
-
-      const newGuardian: Guardian = {
-        id: guardianId,
-        fullName: nameClean,
-        phone: phoneClean,
-        relationship: relClean,
-        email: emailClean,
-        address: addressClean,
-        emergencyContact: emergencyClean,
-        notes: "Dibuat via Formulir Pendataan Lengkap (/aktivasi-wali)",
-        portalToken,
-        portalEnabled: true,
-        createdAt: ts,
-        updatedAt: ts,
-      };
-      batch.set(gRef, newGuardian);
-    }
-
-    const existingStudentsSnap = await db
-      .collection(ACADEMY_COLLECTIONS.students)
-      .where("guardianId", "==", guardianId)
-      .get();
-
-    const existingStudentsMap = new Map(
-      existingStudentsSnap.docs.map((d) => [
-        (d.data() as Student).fullName.toLowerCase().trim(),
-        d,
-      ])
-    );
+    const createdRegistrations: Array<{ id: string; studentName: string; createdAt: string }> = [];
 
     for (const s of students) {
+      const regId = generateRegistrationId();
       const sName = (s.fullName || "").trim();
-      const sKey = sName.toLowerCase();
       const nickname = (s.nickname || "").trim();
       const gender = (s.gender || "Laki-laki").trim();
       const birthDate = (s.birthDate || "").trim();
-      let age = Number(s.age);
-      if (isNaN(age) || age < 0) {
-        age = birthDate ? (calculateAge(birthDate) ?? 7) : 7;
-      }
-      const ageCategory = (s.ageCategory || "").trim() || getAgeCategory(age);
+      const age = Number(s.age) || 7;
+      const ageCategory = (s.ageCategory || "").trim();
       const sAddress = (s.address || "").trim();
       const preferredPool = (s.preferredPool || "").trim();
-      const program = (s.program || "Kids").trim();
+      const program = (s.program || "Private (1-on-1)").trim();
       const level = (s.level || "Dasar").trim();
-      const remainingSessions = Number(s.remainingSessions) || 0;
       const medicalNotes = (s.medicalNotes || "").trim();
 
-      if (existingStudentsMap.has(sKey)) {
-        const existingDoc = existingStudentsMap.get(sKey)!;
-        batch.update(existingDoc.ref, {
-          nickname,
-          gender,
-          birthDate,
-          age,
-          ageCategory,
-          address: sAddress,
-          preferredPool,
-          program,
-          level,
-          remainingSessions,
-          medicalNotes,
-          updatedAt: ts,
-        });
-      } else {
-        const sRef = db.collection(ACADEMY_COLLECTIONS.students).doc();
-        const studentData: Student = {
-          id: sRef.id,
-          fullName: sName,
-          nickname,
-          birthDate,
-          age,
-          ageCategory,
-          gender,
-          address: sAddress,
-          preferredPool,
-          guardianId,
-          program: program as any,
-          level: level as any,
-          status: "active",
-          remainingSessions,
-          medicalNotes,
-          createdAt: ts,
-          updatedAt: ts,
-        };
-        batch.set(sRef, studentData);
-      }
+      const regRecord: any = {
+        id: regId,
+        fullName: sName,
+        birthDate: birthDate,
+        age: age,
+        parentName: nameClean,
+        parentWhatsapp: phoneClean,
+        program: program,
+        programTitle: program,
+        priceDisplay: "Pendataan Wali Lama",
+        swimmingLevel: level.toLowerCase().includes("menengah") ? "menengah" : level.toLowerCase().includes("mahir") || level.toLowerCase().includes("lanjutan") ? "mahir" : "pemula",
+        preferredSchedule: preferredPool,
+        notes: medicalNotes,
+        agreePrivacy: true,
+        status: "Baru",
+        adminNotes: "Pendataan Wali / Murid Lama (Aktivasi Wali)",
+        agreedSchedule: "",
+        createdAt: ts,
+        source: "aktivasi-wali-lama",
+        guardianRelationship: relClean,
+        guardianEmail: emailClean,
+        guardianAddress: addressClean,
+        emergencyContact: emergencyClean,
+        nickname: nickname,
+        gender: gender,
+        preferredPool: preferredPool,
+      };
+
+      const regRef = db.collection("registrations").doc(regId);
+      batch.set(regRef, regRecord);
+      createdRegistrations.push({
+        id: regId,
+        studentName: sName,
+        createdAt: ts,
+      });
     }
 
     await batch.commit();
 
     return NextResponse.json({
       success: true,
-      portalToken,
-      guardianId,
-      redirectUrl: `/wali/${portalToken}`,
+      registrations: createdRegistrations,
+      guardianName: nameClean,
+      whatsapp: phoneClean,
     });
   } catch (err: any) {
     console.error("Portal activation error:", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Gagal mengaktifkan portal wali." },
+      { success: false, error: err.message || "Gagal memproses pendataan wali lama." },
       { status: 500 }
     );
   }

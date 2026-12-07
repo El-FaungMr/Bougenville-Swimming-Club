@@ -1,12 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Trash2, CheckCircle2, MessageCircle, Send } from "lucide-react";
 import { calculateAge, getAgeCategory } from "@/types/academy";
 
 export default function AktivasiWaliPage() {
-  const router = useRouter();
   const [gn, setGn] = useState("");
   const [rel, setRel] = useState("Ibu");
   const [wa, setWa] = useState("");
@@ -18,6 +16,11 @@ export default function AktivasiWaliPage() {
   }]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submittedData, setSubmittedData] = useState<{
+    registrations: Array<{ id: string; studentName: string; createdAt: string }>;
+    guardianName: string;
+    whatsapp: string;
+  } | null>(null);
 
   const addS = () => setStudents(p => [...p, { fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Dasar", remainingSessions: 0, medicalNotes: "" }]);
   const removeS = (i: number) => students.length > 1 && setStudents(p => p.filter((_, idx) => idx !== i));
@@ -52,13 +55,96 @@ export default function AktivasiWaliPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Gagal mengaktifkan portal.");
-      router.push(data.redirectUrl);
+      if (!res.ok || !data.success) throw new Error(data.error || "Gagal memproses pendataan.");
+      setSubmittedData({
+        registrations: data.registrations || [],
+        guardianName: gn.trim(),
+        whatsapp: wa.trim(),
+      });
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan.");
+    } finally {
       setLoading(false);
     }
   };
+
+  const formatDateFull = (isoStr: string) => {
+    try {
+      const d = new Date(isoStr);
+      return d.toLocaleDateString("id-ID", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+    } catch {
+      return isoStr;
+    }
+  };
+
+  if (submittedData) {
+    const studentNamesStr = submittedData.registrations.map(r => r.studentName).join(", ");
+    const regListText = submittedData.registrations.map(r => `• ${r.studentName}: *${r.id}*`).join("\n");
+    const waText = encodeURIComponent(
+      `Halo Admin Bougenville Swimming Club, saya ${submittedData.guardianName} (Wali Murid Lama) telah mengirimkan data pendataan ulang untuk anak: ${studentNamesStr}.\n\nID Pendaftaran:\n${submittedData.registrations.map(r => `• ${r.studentName}: *${r.id}*`).join("\n")}\n\nMohon bantuannya untuk diperiksa dan di-ACC agar murid terdaftar dan Portal Wali diaktifkan. Terima kasih!`
+    );
+
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col p-4 max-w-2xl mx-auto space-y-6 justify-center">
+        <div className="bg-white p-6 rounded-3xl border border-emerald-200 shadow-sm space-y-6 text-center">
+          <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-10 h-10" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-xl font-extrabold text-slate-900">Kartu Konfirmasi Pendataan Berhasil</h1>
+            <p className="text-sm text-slate-600">
+              Data Anda telah masuk ke sistem pendaftaran Bougenville Swimming Club. Silakan lakukan konfirmasi kepada Admin agar data segera diperiksa, di-ACC sebagai murid terdaftar, dan link Portal Wali pribadi Anda diaktifkan.
+            </p>
+          </div>
+
+          <div className="bg-slate-50 p-4 rounded-2xl border text-left space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Daftar Pengajuan Anak:</h3>
+            {submittedData.registrations.map((reg, idx) => (
+              <div key={idx} className="bg-white p-3 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                <div>
+                  <p className="text-sm font-bold text-slate-800">{reg.studentName}</p>
+                  <p className="text-xs text-slate-500">Tanggal Pengajuan: {formatDateFull(reg.createdAt)}</p>
+                </div>
+                <div className="bg-cyan-50 border border-cyan-200 px-3 py-1 rounded-lg text-cyan-800 text-xs font-mono font-bold">
+                  {reg.id}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-3 pt-2">
+            <a
+              href={`https://wa.me/6285135630305?text=${waText}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-4 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 text-sm transition-all"
+            >
+              <MessageCircle className="w-5 h-5" />
+              💬 Konfirmasi & Follow-Up ke Admin via WhatsApp
+            </a>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSubmittedData(null);
+                setStudents([{
+                  fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Dasar", remainingSessions: 0, medicalNotes: ""
+                }]);
+              }}
+              className="w-full py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl text-xs transition-all"
+            >
+              + Kirim Data Anak Lainnya
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col p-4 max-w-2xl mx-auto space-y-4">
@@ -180,7 +266,7 @@ export default function AktivasiWaliPage() {
             </div>
           ))}
         </div>
-        <button type="submit" disabled={loading} className="w-full p-3 bg-cyan-600 text-white font-bold rounded text-sm">{loading ? "Memproses..." : "Simpan & Masuk ke Portal"}</button>
+        <button type="submit" disabled={loading} className="w-full p-3 bg-cyan-600 text-white font-bold rounded text-sm">{loading ? "Memproses..." : "Kirim Data Pendataan Wali Lama →"}</button>
       </form>
     </div>
   );

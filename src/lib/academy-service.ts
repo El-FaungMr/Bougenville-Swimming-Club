@@ -576,16 +576,40 @@ export async function convertRegistrationToStudent(
     const ts = nowIso();
     let guardian: Guardian;
     let guardianCreated = false;
+    const regAny = reg as any;
+    const gRelationship = (regAny.guardianRelationship || regAny.relationship || "").trim();
+    const gEmail = (regAny.guardianEmail || regAny.email || "").trim();
+    const gAddress = (regAny.guardianAddress || regAny.address || "").trim();
+    const gEmergency = (regAny.emergencyContact || "").trim();
+
     if (!guardianSnap.empty) {
-      guardian = guardianSnap.docs[0].data() as Guardian;
+      const gDocRef = guardianSnap.docs[0].ref;
+      const existingG = guardianSnap.docs[0].data() as Guardian;
+      guardian = {
+        ...existingG,
+        relationship: gRelationship || existingG.relationship || "",
+        email: gEmail || existingG.email || "",
+        address: gAddress || existingG.address || "",
+        emergencyContact: gEmergency || existingG.emergencyContact || "",
+        updatedAt: ts,
+      };
+      tx.update(gDocRef, {
+        relationship: guardian.relationship,
+        email: guardian.email,
+        address: guardian.address,
+        emergencyContact: guardian.emergencyContact,
+        updatedAt: ts,
+      });
     } else {
       const gRef = db.collection(ACADEMY_COLLECTIONS.guardians).doc();
       guardian = {
         id: gRef.id,
         fullName: (reg.parentName || "").trim(),
         phone,
-        email: "",
-        address: "",
+        relationship: gRelationship,
+        email: gEmail,
+        address: gAddress,
+        emergencyContact: gEmergency,
         portalToken: crypto.randomBytes(16).toString("hex"),
         portalEnabled: true,
         notes: `Dibuat otomatis dari pendaftaran ${registrationId}.`,
@@ -599,14 +623,21 @@ export async function convertRegistrationToStudent(
     const age = Number(reg.age) || 0;
     const ageCategory = getAgeCategory(age);
     const sRef = db.collection(ACADEMY_COLLECTIONS.students).doc();
+    const sNickname = (opts.nickname || regAny.nickname || "").trim();
+    const sGender = (opts.gender || regAny.gender || "unspecified").trim();
+    const sAddress = (regAny.address || gAddress || "").trim();
+    const sPreferredPool = (regAny.preferredPool || reg.preferredSchedule || "").trim();
+
     const student: Student = {
       id: sRef.id,
       fullName: (reg.fullName || "").trim(),
-      nickname: opts.nickname || "",
+      nickname: sNickname,
       birthDate: reg.birthDate || "",
       age,
       ageCategory,
-      gender: (opts.gender as Student["gender"]) || "unspecified",
+      gender: sGender as any,
+      address: sAddress,
+      preferredPool: sPreferredPool,
       guardianId: guardian.id,
       program: programFromRegistration(reg.program, age),
       level: LEVEL_MAP[reg.swimmingLevel] || "Dasar",
