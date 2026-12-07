@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import {
   PROGRESS_SKILLS,
@@ -227,67 +228,62 @@ export default function ProgressReportsTab({
 
   return (
     <div className="space-y-6" data-testid="progress-reports-tab">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <div>
+      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <FileText className="w-6 h-6 text-brand-600" /> Laporan Perkembangan Per Siswa
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Dikelompokkan 1 kartu per siswa agar tidak menumpuk per pertemuan. Dilengkapi penanda sisa sesi habis (`remainingSessions === 0`).
-          </p>
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={fetchAllReports}
-            className={btn.secondary}
+            className={`${btn.secondary} flex items-center gap-1.5`}
             data-testid="refresh-progress-reports"
           >
-            Muat Ulang
+            <RefreshCw className="w-4 h-4" /> Muat Ulang
           </button>
         </div>
-      </div>
 
-      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Cari nama murid atau wali..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className={`${inputClass} pl-9`}
-            data-testid="progress-report-search"
-          />
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-          <button
-            type="button"
-            onClick={() => setFilterExhausted(null)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              filterExhausted === null ? "bg-brand-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            Semua ({students.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterExhausted(true)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              filterExhausted === true ? "bg-rose-600 text-white shadow-sm" : "bg-rose-50 text-rose-700 hover:bg-rose-100"
-            }`}
-          >
-            Siap Dievaluasi / Sisa 0 Sesi ({students.filter((s) => (s.remainingSessions ?? 0) === 0).length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterExhausted(false)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              filterExhausted === false ? "bg-emerald-600 text-white shadow-sm" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-            }`}
-          >
-            Sesi Aktif ({students.filter((s) => (s.remainingSessions ?? 0) > 0).length})
-          </button>
+        <div className="flex flex-col sm:flex-row gap-3 items-center justify-between pt-2 border-t border-slate-100">
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Cari nama murid atau wali..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className={`${inputClass} pl-9`}
+              data-testid="progress-report-search"
+            />
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+            <button
+              type="button"
+              onClick={() => setFilterExhausted(null)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                filterExhausted === null ? "bg-brand-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              Semua ({students.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterExhausted(true)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                filterExhausted === true ? "bg-rose-600 text-white shadow-sm" : "bg-rose-50 text-rose-700 hover:bg-rose-100"
+              }`}
+            >
+              Siap Dievaluasi / Sisa 0 Sesi ({students.filter((s) => (s.remainingSessions ?? 0) === 0).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterExhausted(false)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                filterExhausted === false ? "bg-emerald-600 text-white shadow-sm" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              }`}
+            >
+              Sesi Aktif ({students.filter((s) => (s.remainingSessions ?? 0) > 0).length})
+            </button>
+          </div>
         </div>
       </div>
 
