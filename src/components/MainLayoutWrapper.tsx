@@ -12,7 +12,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
 
   return (
     <>
-      {!isRapor && <Navbar />}
+      {!isRapor && !isWali && <Navbar />}
       <div className="flex-1">{children}</div>
       {!isRapor && !isWali && <Footer />}
       {!isRapor && !isWali && <FloatingWhatsApp />}
