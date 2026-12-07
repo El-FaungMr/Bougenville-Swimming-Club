@@ -703,7 +703,7 @@ function validateSessionDoc(input: Record<string, unknown>): Omit<TrainingSessio
   if (!(SESSION_PROGRAMS as readonly string[]).includes(program)) {
     throw new AcademyError(400, `Program harus salah satu dari: ${SESSION_PROGRAMS.join(", ")}.`);
   }
-  const status = input.status === undefined ? "scheduled" : str(input.status, "Status sesi", 1, 20);
+  const status = input.status === undefined ? "pending_guardian" : str(input.status, "Status sesi", 1, 20);
   if (!(SESSION_STATUSES as readonly string[]).includes(status)) {
     throw new AcademyError(400, `Status sesi harus salah satu dari: ${SESSION_STATUSES.join(", ")}.`);
   }
@@ -1309,8 +1309,20 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
 
   const studentsOverview = await Promise.all(
     studentsData.map(async (student) => {
+      const studentPendingGuardian = allScheduledSessions
+        .filter((s) => s.status === "pending_guardian" && s.studentIds.includes(student.id))
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          date: s.date,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          locationName: locationMap.get(s.locationId) || "Kolam Renang",
+          coachName: coachMap.get(s.coachId) || "Tim Pelatih",
+        }));
+
       const studentUpcoming = allScheduledSessions
-        .filter((s) => s.studentIds.includes(student.id) && s.date >= todayStr)
+        .filter((s) => s.status === "scheduled" && s.studentIds.includes(student.id) && s.date >= todayStr)
         .slice(0, 5)
         .map((s) => ({
           id: s.id,
@@ -1351,6 +1363,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         remainingSessions: student.remainingSessions,
         preferredPool: student.preferredPool,
         upcomingSessions: studentUpcoming,
+          pendingGuardianSessions: studentPendingGuardian,
         recentAttendance: studentAttendance,
         progressReports,
       };
@@ -1621,4 +1634,59 @@ export async function updateScheduleRequestStatus(
   });
 
   return { scheduleRequest: updated, createdSessions };
+}
+
+export async function respondToAdminSessionFromPortal(
+  portalToken: string,
+  sessionId: string,
+  action: "accept" | "reject",
+  reason?: string
+): Promise<TrainingSession> {
+  const db = requireDb();
+  if (!portalToken || !portalToken.trim()) {
+    throw new AcademyError(400, "Token portal wali tidak valid.");
+  }
+  const gSnap = await db.collection("guardians").where("portalToken", "==", portalToken.trim()).limit(1).get();
+  if (gSnap.empty) {
+    throw new AcademyError(404, "Portal wali tidak ditemukan atau tautan sudah tidak aktif.");
+  }
+  const guardian = { id: gSnap.docs[0].id, ...(gSnap.docs[0].data() as Omit<Guardian, "id">) };
+
+  const sRef = sessionsCol(db).doc(sessionId);
+  const sSnap = await sRef.get();
+  if (!sSnap.exists) {
+    throw new AcademyError(404, "Jadwal latihan tidak ditemukan.");
+  }
+  const session = { id: sSnap.id, ...(sSnap.data() as Omit<TrainingSession, "id">) };
+  if (session.status !== "pending_guardian") {
+    throw new AcademyError(409, "Jadwal ini sudah diproses sebelumnya.");
+  }
+
+  // Pastikan minimal satu murid pada sesi ini adalah milik wali tersebut
+  const stuSnaps = await Promise.all(session.studentIds.map((id) => studentsCol(db).doc(id).get()));
+  const belongsToGuardian = stuSnaps.some((st) => st.exists && (st.data() as Student).guardianId === guardian.id);
+  if (!belongsToGuardian) {
+    throw new AcademyError(403, "Anda tidak memiliki akses ke jadwal latihan ini.");
+  }
+
+  const nextStatus: TrainingSession["status"] = action === "accept" ? "scheduled" : "cancelled";
+  const nextNotes =
+    action === "reject" && reason && reason.trim()
+      ? `${session.notes ? session.notes + " | " : ""}Ditolak/Reschedule Wali: ${reason.trim()}`
+      : session.notes;
+
+  const updated: TrainingSession = {
+    ...session,
+    status: nextStatus,
+    notes: nextNotes,
+    updatedAt: nowIso(),
+  };
+
+  await sRef.update({
+    status: nextStatus,
+    notes: nextNotes,
+    updatedAt: updated.updatedAt,
+  });
+
+  return updated;
 }

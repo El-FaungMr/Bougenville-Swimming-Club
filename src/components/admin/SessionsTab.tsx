@@ -38,11 +38,12 @@ import { waLink } from "./academy-client";
 import { Badge, btn, ConfirmDialog, Field, FormError, inputClass, Modal, StateBlock, STUDENT_STATUS_LABEL } from "./ui";
 
 export const SESSION_STATUS_LABEL: Record<string, string> = {
+  pending_guardian: "Menunggu Persetujuan Wali",
   scheduled: "Terjadwal",
   completed: "Selesai",
   cancelled: "Dibatalkan",
 };
-const SESSION_STATUS_TONE: Record<string, string> = { scheduled: "graduated", completed: "on", cancelled: "off" };
+const SESSION_STATUS_TONE: Record<string, string> = { pending_guardian: "pending", scheduled: "graduated", completed: "on", cancelled: "off" };
 
 const ATTENDANCE_OPTIONS: { value: AttendanceStatus; label: string; active: string }[] = [
   { value: "present", label: "Hadir (-1 Sesi)", active: "bg-emerald-600 text-white border-emerald-600" },
@@ -417,7 +418,7 @@ export default function SessionsTab({
               <ClipboardCheck className="w-4 h-4" /> Isi Absensi
             </button>
           )}
-          {s.status === "scheduled" && s.studentIds.length > 0 && (<button type="button" className={btn.wa} onClick={() => setFollowUpSession(s)} title="Kirim info jadwal ke WhatsApp orang tua/wali" data-testid="session-wa-followup-button"><MessageCircle className="w-4 h-4" /> Kirim WA</button>)}<button type="button" className={btn.icon} onClick={() => openForm(s)} aria-label="Edit jadwal" data-testid="session-edit-button">
+          {(s.status === "scheduled" || s.status === "pending_guardian") && s.studentIds.length > 0 && (<button type="button" className={btn.wa} onClick={() => setFollowUpSession(s)} title="Kirim info jadwal ke WhatsApp orang tua/wali" data-testid="session-wa-followup-button"><MessageCircle className="w-4 h-4" /> Kirim WA</button>)}<button type="button" className={btn.icon} onClick={() => openForm(s)} aria-label="Edit jadwal" data-testid="session-edit-button">
             <Edit className="w-4 h-4" />
           </button>
           <button type="button" className={`${btn.icon} hover:text-rose-600 hover:border-rose-200`} onClick={() => setDeleting(s)} aria-label="Hapus jadwal" data-testid="session-delete-button">

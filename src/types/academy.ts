@@ -75,7 +75,7 @@ export const SESSION_COLLECTIONS = {
 export const SESSION_PROGRAMS = [...STUDENT_PROGRAMS, "Mixed"] as const;
 export type SessionProgram = (typeof SESSION_PROGRAMS)[number];
 
-export const SESSION_STATUSES = ["scheduled", "completed", "cancelled"] as const;
+export const SESSION_STATUSES = ["pending_guardian", "scheduled", "completed", "cancelled"] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
 export const ATTENDANCE_STATUSES = ["hadir", "izin", "alpha", "present", "excused", "absent"] as const;
@@ -318,6 +318,7 @@ export interface ParentPortalOverview {
       sessionDeducted: boolean;
     }>;
     progressReports: ProgressReport[];
+    pendingGuardianSessions?: { id: string; title: string; date: string; startTime: string; endTime: string; locationName: string; coachName: string; }[];
   }>;
 }
 

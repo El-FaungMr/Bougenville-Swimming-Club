@@ -76,6 +76,38 @@ function formatDate(dateStr: string): string {
 export default function ParentPortalClient({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [dismissedSlots, setDismissedSlots] = useState<string[]>([]);
+  const [respondingSessionId, setRespondingSessionId] = useState<string | null>(null);
+  const [acceptedAdminSession, setAcceptedAdminSession] = useState<{ title: string; date: string; startTime: string; endTime: string; locationName: string; coachName: string } | null>(null);
+  const [rescheduleModalSess, setRescheduleModalSess] = useState<{ id: string; title: string; date: string; startTime: string; endTime: string; locationName: string; coachName: string; isPendingAdmin?: boolean } | null>(null);
+  const [rescheduleCategory, setRescheduleCategory] = useState<"Sakit" | "Izin Mendesak">("Sakit");
+  const [rescheduleReason, setRescheduleReason] = useState("");
+  const [rescheduleAltDate, setRescheduleAltDate] = useState("");
+  const [rescheduleAltTime, setRescheduleAltTime] = useState("16:00");
+  const [rescheduleWaReady, setRescheduleWaReady] = useState<string | null>(null);
+
+  const handleAdminSessionRespond = async (sess: { id: string; title: string; date: string; startTime: string; endTime: string; locationName: string; coachName: string }, action: "accept" | "reject", reason = "") => {
+    setRespondingSessionId(sess.id);
+    try {
+      const res = await fetch(`/api/portal/sessions/${sess.id}/respond`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, action, reason }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        alert(json.error || "Gagal memproses persetujuan jadwal.");
+        return;
+      }
+      if (action === "accept") {
+        setAcceptedAdminSession(sess);
+      }
+      await fetchOverview(true);
+    } catch {
+      alert("Terjadi gangguan koneksi saat memproses jadwal.");
+    } finally {
+      setRespondingSessionId(null);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -438,7 +470,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-brand-600" /> Pengajuan Jadwal Latihan Mandiri
+                      <Calendar className="w-4 h-4 text-brand-600" /> Pengajuan Jadwal Latihan
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {availableToBook > 0 ? (
@@ -465,7 +497,102 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   )}
                 </div>
 
-                {(() => {
+                                {acceptedAdminSession && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1 text-xs">
+                          <p className="font-extrabold text-emerald-950">
+                            Jadwal Latihan Berhasil Diterima &amp; Masuk ke Jadwal Mendatang!
+                          </p>
+                          <p className="text-emerald-800">
+                            Silakan kirim pesan follow-up ke WhatsApp Admin/Pelatih bahwa Anda telah menyetujui jadwal latihan ini:
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAcceptedAdminSession(null)}
+                        className="text-[11px] font-bold text-emerald-700 hover:underline"
+                      >
+                        Tutup
+                      </button>
+                    </div>
+                    <a
+                      href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
+                        `Halo Admin & Pelatih ${acceptedAdminSession.coachName} (Bougenville Swimming Club), saya Bapak/Ibu ${guardian.fullName} telah *MENERIMA* jadwal latihan renang untuk ananda ${currentStudent.fullName} melalui Portal Wali:\n- Sesi: ${acceptedAdminSession.title}\n- Hari/Tanggal: ${formatDate(acceptedAdminSession.date)}\n- Jam: ${acceptedAdminSession.startTime} - ${acceptedAdminSession.endTime} WIB\n- Lokasi Kolam: ${acceptedAdminSession.locationName}\n\nAnanda siap hadir tepat waktu. Terima kasih.`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm"
+                    >
+                      <MessageCircle className="w-4 h-4" /> Kirim Konfirmasi Penerimaan ke WA Admin/Pelatih
+                    </a>
+                  </div>
+                )}
+
+                {(currentStudent.pendingGuardianSessions?.length ?? 0) > 0 && (
+                  <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                    <p className="text-xs font-extrabold text-amber-900">
+                      Jadwal Latihan Diajukan Admin (Menunggu Persetujuan Anda):
+                    </p>
+                    {currentStudent.pendingGuardianSessions!.map((sess) => (
+                      <div key={sess.id} className="rounded-2xl border border-amber-300 bg-amber-50/70 p-4 space-y-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-slate-900">{sess.title}</span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-950 text-[10px] font-bold">
+                              Menunggu Persetujuan Orang Tua/Wali
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-700">
+                            <span className="flex items-center gap-1 font-semibold text-brand-700">
+                              <Calendar className="w-3.5 h-3.5" /> {formatDate(sess.date)} ({sess.startTime} - {sess.endTime} WIB)
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-slate-500" /> {sess.locationName}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <User className="w-3.5 h-3.5 text-slate-500" /> Pelatih {sess.coachName}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 pt-0.5">
+                            Kuota 1 sesi ananda sementara dicadangkan. Klik <strong>Terima Jadwal</strong> jika sesuai, atau <strong>Tolak / Reschedule</strong> untuk memulihkan kuota dan memilih waktu lain.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={respondingSessionId === sess.id}
+                            onClick={() => handleAdminSessionRespond(sess, "accept")}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs transition shadow-sm"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {respondingSessionId === sess.id ? "Memproses..." : "Terima Jadwal"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={respondingSessionId === sess.id}
+                            onClick={() => {
+                              setRescheduleModalSess({ ...sess, isPendingAdmin: true });
+                              setRescheduleCategory("Izin Mendesak");
+                              setRescheduleReason("");
+                              setRescheduleAltDate(sess.date);
+                              setRescheduleAltTime(sess.startTime);
+                              setRescheduleWaReady(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs transition"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" /> Tolak / Ajukan Reschedule
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+{(() => {
                   const activePendingSlots = recentStudentReqs.flatMap((r) =>
                     r.slots
                       .map((sl, idx) => ({ sl, idx, st: sl.status || r.status }))
@@ -788,16 +915,20 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" /> Konfirmasi Hadir WA
                         </a>
-                        <a
-                          href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
-                            `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} ingin mengajukan perubahan jadwal (reschedule) untuk ananda ${currentStudent.fullName} dari jadwal ${formatDate(sess.date)} pukul ${sess.startTime}-${sess.endTime} WIB.`
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-[11px] hover:bg-amber-700 transition"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" /> Ajukan Reschedule WA
-                        </a>
+                        <button
+                            type="button"
+                            onClick={() => {
+                              setRescheduleModalSess({ ...sess, isPendingAdmin: false });
+                              setRescheduleCategory("Sakit");
+                              setRescheduleReason("");
+                              setRescheduleAltDate(sess.date);
+                              setRescheduleAltTime(sess.startTime);
+                              setRescheduleWaReady(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" /> Ajukan Reschedule (Sakit/Izin)
+                          </button>
                       </div>
                     </div>
                   ))}
@@ -901,6 +1032,146 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
           );
         })()}
       </main>
+
+      {rescheduleModalSess && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4">
+            <div className="space-y-1">
+              <h4 className="text-base font-extrabold text-slate-900">
+                {rescheduleModalSess.isPendingAdmin
+                  ? "Tolak & Ajukan Reschedule Jadwal Admin"
+                  : "Pengajuan Reschedule Jadwal Latihan"}
+              </h4>
+              <p className="text-xs text-slate-600">
+                Sesi: <strong>{rescheduleModalSess.title}</strong> ({formatDate(rescheduleModalSess.date)}, {rescheduleModalSess.startTime}-{rescheduleModalSess.endTime} WIB)
+              </p>
+            </div>
+
+            {!rescheduleWaReady ? (
+              <div className="space-y-3 text-xs">
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Kategori Alasan</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["Sakit", "Izin Mendesak"] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setRescheduleCategory(cat)}
+                        className={`py-2 px-3 rounded-xl border font-bold transition ${
+                          rescheduleCategory === cat
+                            ? "bg-brand-600 text-white border-brand-600"
+                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">
+                    Alasan Konkret (Wajib Diisi) <span className="text-rose-600">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={rescheduleReason}
+                    onChange={(e) => setRescheduleReason(e.target.value)}
+                    placeholder={
+                      rescheduleCategory === "Sakit"
+                        ? "Contoh: Ananda demam tinggi sejak tadi malam dan sedang istirahat di rumah."
+                        : "Contoh: Ada acara keluarga mendadak di luar kota pada jam tersebut."
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700">Usulan Tanggal Baru</label>
+                    <input
+                      type="date"
+                      value={rescheduleAltDate}
+                      onChange={(e) => setRescheduleAltDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700">Usulan Jam Mulai</label>
+                    <input
+                      type="time"
+                      value={rescheduleAltTime}
+                      onChange={(e) => setRescheduleAltTime(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRescheduleModalSess(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={rescheduleReason.trim().length < 5 || respondingSessionId === rescheduleModalSess.id}
+                    onClick={async () => {
+                      const cleanReason = `[${rescheduleCategory}] ${rescheduleReason.trim()}`;
+                      if (rescheduleModalSess.isPendingAdmin) {
+                        await handleAdminSessionRespond(rescheduleModalSess, "reject", cleanReason);
+                      }
+                      const waMsg =
+                        `Halo Admin & Pelatih ${rescheduleModalSess.coachName} (Bougenville Swimming Club), saya Bapak/Ibu ${guardian.fullName} mengajukan *RESCHEDULE* jadwal latihan renang ananda ${currentStudent.fullName}:\n` +
+                        `- Jadwal Semula: ${formatDate(rescheduleModalSess.date)} (${rescheduleModalSess.startTime}-${rescheduleModalSess.endTime} WIB) di ${rescheduleModalSess.locationName}\n` +
+                        `- Kategori: ${rescheduleCategory}\n` +
+                        `- Alasan Konkret: ${rescheduleReason.trim()}\n` +
+                        `- Usulan Jadwal Pengganti: ${rescheduleAltDate ? formatDate(rescheduleAltDate) : "Menyesuaikan"} pukul ${rescheduleAltTime} WIB\n\n` +
+                        `${rescheduleModalSess.isPendingAdmin ? "Jadwal tawaran admin sudah saya tolak di Portal Wali sehingga kuota sesi ananda telah pulih kembali. " : ""}Mohon konfirmasi penjadwalan ulangnya. Terima kasih.`;
+                      setRescheduleWaReady(waMsg);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold shadow-sm"
+                  >
+                    {rescheduleModalSess.isPendingAdmin ? "Pulihkan Kuota & Siapkan Pesan WA" : "Siapkan Pesan Reschedule ke Admin"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
+                  <p className="font-extrabold">
+                    {rescheduleModalSess.isPendingAdmin
+                      ? "Kuota Sesi Ananda Telah Dipulihkan!"
+                      : "Pengajuan Reschedule Siap Dikirim ke Admin!"}
+                  </p>
+                  <p>
+                    Klik tombol di bawah untuk langsung mengirimkan detail alasan konkret ({rescheduleCategory}) ke WhatsApp Admin &amp; Pelatih:
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRescheduleModalSess(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold"
+                  >
+                    Tutup
+                  </button>
+                  <a
+                    href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(rescheduleWaReady)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                  >
+                    <MessageCircle className="w-4 h-4" /> Kirim Pengajuan Reschedule via WA
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
