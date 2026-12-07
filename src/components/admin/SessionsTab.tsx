@@ -95,8 +95,11 @@ export function renewalMessage(guardian: Guardian, student: Student): string {
   return `Halo Bapak/Ibu ${guardian.fullName}, kami dari admin Bougenville Swimming Club. Sisa kuota latihan ananda ${student.fullName} saat ini tinggal ${student.remainingSessions} sesi. Yuk perpanjang paket latihannya agar jadwal renang ananda tetap berlanjut. Terima kasih.`;
 }
 
-export function sessionReminderMessage(guardian: Guardian, student: Student, session: TrainingSession, locationName: string): string {
-  return `Halo Bapak/Ibu ${guardian.fullName}, mengingatkan jadwal latihan renang Bougenville Swimming Club untuk ananda ${student.fullName} pada:\n📅 ${formatDate(session.date)}\n⏰ Pukul ${session.startTime} - ${session.endTime}\n📍 Lokasi: ${locationName}\nMohon hadir tepat waktu. Terima kasih.`;
+export function sessionReminderMessage(guardian: Guardian, student: Student, session: TrainingSession, locationName: string, coachName?: string): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://bougenville-swimming-club.vercel.app";
+  const portalUrl = guardian.portalToken ? `\nLink Portal Wali: ${origin}/wali/${guardian.portalToken}` : "";
+  const coachLine = coachName ? `\nPelatih: ${coachName}` : "";
+  return `Halo Bapak/Ibu ${guardian.fullName}, berikut informasi jadwal latihan renang Bougenville Swimming Club untuk ananda ${student.fullName}:\n- Hari/Tanggal: ${formatDate(session.date)}\n- Jam Latihan: ${session.startTime} - ${session.endTime} WIB\n- Lokasi Kolam: ${locationName}${coachLine}${portalUrl}\n\nMohon hadir tepat waktu. Terima kasih.`;
 }
 export function exhaustedPackageMessage(guardian: Guardian, student: Student): string {
   const portalUrl = guardian.portalToken ? `${typeof window !== "undefined" ? window.location.origin : ""}/wali/${guardian.portalToken}` : "";
@@ -173,6 +176,7 @@ export default function SessionsTab({
   const [deleting, setDeleting] = useState<TrainingSession | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [attendanceFor, setAttendanceFor] = useState<TrainingSession | null>(null);
+  const [followUpSession, setFollowUpSession] = useState<TrainingSession | null>(null);
 
   const studentById = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const coachById = useMemo(() => new Map(coaches.map((c) => [c.id, c])), [coaches]);
@@ -270,8 +274,7 @@ export default function SessionsTab({
         : await request<TrainingSession>("PATCH", `/api/admin/sessions/${editing.id}`, body);
     setSaving(false);
     if (!res.ok) return setFormError(res.error || "Gagal menyimpan jadwal.");
-    const changes = (res.body?.balanceChanges as SessionBalanceChange[] | undefined) || [];
-    setEditing(null);
+    const changes = (res.body?.balanceChanges as SessionBalanceChange[] | undefined) || []; const wasNew = editing === "new"; setEditing(null); if (wasNew && res.data && res.data.studentIds?.length > 0) { setFollowUpSession(res.data); }
     notify("success", `Jadwal "${res.data?.title}" tersimpan.${changes.length ? ` ${describeChanges(changes)}.` : ""}`);
     await Promise.all([reload(), changes.length ? reloadStudents() : Promise.resolve()]);
   };
@@ -317,7 +320,7 @@ export default function SessionsTab({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className={`${btn.primary} flex-1 bg-teal-600 hover:bg-teal-700`}
@@ -327,7 +330,7 @@ export default function SessionsTab({
           >
             <ClipboardCheck className="w-4 h-4" /> Isi Absensi
           </button>
-          <button type="button" className={btn.icon} onClick={() => openForm(s)} aria-label="Edit jadwal" data-testid="session-edit-button">
+          {s.status === "scheduled" && s.studentIds.length > 0 && (<button type="button" className={btn.wa} onClick={() => setFollowUpSession(s)} title="Kirim info jadwal ke WhatsApp orang tua/wali" data-testid="session-wa-followup-button"><MessageCircle className="w-4 h-4" /> Kirim WA</button>)}<button type="button" className={btn.icon} onClick={() => openForm(s)} aria-label="Edit jadwal" data-testid="session-edit-button">
             <Edit className="w-4 h-4" />
           </button>
           <button type="button" className={`${btn.icon} hover:text-rose-600 hover:border-rose-200`} onClick={() => setDeleting(s)} aria-label="Hapus jadwal" data-testid="session-delete-button">
@@ -358,6 +361,31 @@ export default function SessionsTab({
         </div>
       </div>
 
+            {followUpSession && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 space-y-3 shadow-sm" data-testid="session-whatsapp-followup-banner">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-extrabold text-emerald-950">Jadwal "{followUpSession.title}" Berhasil Dibuat - Kirim Follow-up WhatsApp ke Wali</p>
+              <p className="text-xs text-emerald-800 mt-0.5">{formatDate(followUpSession.date)} ({followUpSession.startTime}-{followUpSession.endTime}) - {locationById.get(followUpSession.locationId)?.name || "Kolam"}</p>
+            </div>
+            <button type="button" onClick={() => setFollowUpSession(null)} className="text-xs font-bold text-emerald-800 hover:underline px-2 py-1">Tutup</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {followUpSession.studentIds.map((sid) => {
+              const st = studentById.get(sid);
+              const gd = st ? guardianById.get(st.guardianId) : undefined;
+              if (!st || !gd) return null;
+              const locName = locationById.get(followUpSession.locationId)?.name || "Kolam Renang";
+              const coachName = coachById.get(followUpSession.coachId)?.fullName;
+              return (
+                <a key={sid} href={waLink(gd.phone, sessionReminderMessage(gd, st, followUpSession, locName, coachName))} target="_blank" rel="noopener noreferrer" className={btn.wa} data-testid={`followup-wa-student-${sid}`}>
+                  <MessageCircle className="w-3.5 h-3.5" /> Kirim WA ke Wali {st.fullName} ({gd.fullName})
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <StateBlock
         loading={loading}
         error={error}

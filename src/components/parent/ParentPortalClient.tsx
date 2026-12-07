@@ -32,36 +32,42 @@ function formatDate(dateStr: string): string {
 
 export default function ParentPortalClient({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<ParentPortalOverview | null>(null);
   const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
 
-  const fetchOverview = async () => {
-    setLoading(true);
+  const fetchOverview = async (silent = false) => {
+    if (silent) { setRefreshing(true); } else { setLoading(true); }
     setError(null);
     try {
-      const res = await fetch(`/api/portal/overview?token=${encodeURIComponent(token)}`);
+      const res = await fetch(`/api/portal/overview?token=${encodeURIComponent(token)}&_t=${Date.now()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Gagal memuat Portal Orang Tua.");
       }
-      setOverview(json.data);
+      setOverview(json.data); setLastSyncedAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
       if (json.data?.students?.length > 0) {
         setActiveStudentId(json.data.students[0].id);
       }
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan.");
     } finally {
-      setLoading(false);
+      setLoading(false); setRefreshing(false);
     }
   };
 
   useEffect(() => {
     if (token) {
-      fetchOverview();
+      fetchOverview(false);
+      const onSync = () => { if (document.visibilityState === "visible") fetchOverview(true); };
+      window.addEventListener("focus", onSync);
+      document.addEventListener("visibilitychange", onSync);
+      return () => { window.removeEventListener("focus", onSync); document.removeEventListener("visibilitychange", onSync); };
     } else {
       setError("Token akses portal tidak ditemukan.");
-      setLoading(false);
+      setLoading(false); setRefreshing(false);
     }
   }, [token]);
 
@@ -115,8 +121,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
                 <p className="text-xs text-brand-200">Parent Portal • Portal Resmi Orang Tua / Wali</p>
               </div>
             </div>
-            <a
-              href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
+            <div className="flex flex-wrap items-center justify-end gap-2"><button type="button" onClick={() => fetchOverview(true)} disabled={refreshing} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-60 text-white text-xs font-bold transition border border-white/20 shadow-sm" title={lastSyncedAt ? `Terakhir diperbarui pukul ${lastSyncedAt}` : "Muat ulang data terbaru"}><RefreshCcw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />{refreshing ? "Memuat..." : "Muat Ulang"}</button><a href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
                 `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} (Wali Murid).`
               )}`}
               target="_blank"
@@ -124,8 +129,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm"
               data-testid="portal-admin-wa-button"
             >
-              <Phone className="w-3.5 h-3.5" /> Hubungi Admin
-            </a>
+              <Phone className="w-3.5 h-3.5" /> Hubungi Admin</a></div>
           </div>
 
           <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
