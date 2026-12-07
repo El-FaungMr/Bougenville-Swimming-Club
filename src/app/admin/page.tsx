@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Logo from "@/components/Logo";
 import { RegistrationRecord, RegistrationStatus } from "@/lib/types";
-import type { ConvertRegistrationResult } from "@/types/academy";
+import type { ConvertRegistrationResult, ProgressReport } from "@/types/academy";
 import { useAdminSession } from "@/components/admin/useAdminSession";
 import { useAcademyData, useAdminRequest } from "@/components/admin/academy-client";
 import StudentsTab from "@/components/admin/StudentsTab";
@@ -88,6 +88,7 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("registrations");
   const [toast, setToast] = useState<ToastState>(null);
   const [progressReportTargetStudentId, setProgressReportTargetStudentId] = useState<string | null>(null);
+  const [activeReportsCount, setActiveReportsCount] = useState<number>(0);
   const [convertTarget, setConvertTarget] = useState<RegistrationRecord | null>(null);
   const [convertGender, setConvertGender] = useState<string>("unspecified");
   const [convertNickname, setConvertNickname] = useState("");
@@ -157,6 +158,20 @@ export default function AdminDashboardPage() {
       fetchRegistrations();
     }
   }, [authLoading, adminEmail]);
+
+  useEffect(() => {
+    if (!authLoading && adminEmail) {
+      const fetchInitialReportsCount = async () => {
+        const res = await adminRequest<ProgressReport[]>("GET", "/api/admin/progress-reports");
+        if (res.ok && Array.isArray(res.data)) {
+          const studentIds = new Set(academy.state.students.items.map((s) => s.id));
+          const count = res.data.filter((r) => studentIds.has(r.studentId)).length;
+          setActiveReportsCount(count);
+        }
+      };
+      fetchInitialReportsCount();
+    }
+  }, [authLoading, adminEmail, academy.state.students.items, adminRequest]);
 
   // 3. Logout action
   const handleLogout = async () => {
@@ -413,9 +428,13 @@ export default function AdminDashboardPage() {
                   ? academy.state.students.items.length
                   : t.id === "guardians"
                   ? academy.state.guardians.items.length
+                  : t.id === "staff"
+                  ? academy.state.coaches.items.length + academy.state.locations.items.length
                   : t.id === "sessions"
                   ? sessionsState.sessions.filter((x) => x.status === "scheduled").length
-                  : academy.state.coaches.items.length + academy.state.locations.items.length;
+                  : t.id === "progress-reports"
+                  ? activeReportsCount
+                  : 0;
               return (
                 <button
                   key={t.id}
@@ -503,6 +522,7 @@ export default function AdminDashboardPage() {
             notify={notify}
             targetStudentId={progressReportTargetStudentId}
             clearTargetStudentId={() => setProgressReportTargetStudentId(null)}
+            onReportsCountChange={setActiveReportsCount}
           />
         )}
 

@@ -31,6 +31,31 @@ function todayLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+export function useProgressReports(request: AdminRequest, enabled: boolean) {
+  const [reports, setReports] = useState<ProgressReport[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    const res = await request<ProgressReport[]>("GET", "/api/admin/progress-reports");
+    setLoading(false);
+    if (res.ok && Array.isArray(res.data)) {
+      setReports(res.data);
+      setError(null);
+    } else {
+      setError(res.error || "Gagal memuat laporan perkembangan.");
+    }
+  }, [request]);
+
+  useEffect(() => {
+    if (enabled) reload();
+  }, [enabled, reload]);
+
+  return { reports, loading, error, reload };
+}
+
+
 export default function ProgressReportsTab({
   students,
   guardians,
@@ -41,6 +66,7 @@ export default function ProgressReportsTab({
   notify,
   targetStudentId,
   clearTargetStudentId,
+  onReportsCountChange,
 }: {
   students: Student[];
   guardians: Guardian[];
@@ -51,6 +77,7 @@ export default function ProgressReportsTab({
   notify: (type: "success" | "error", message: string) => void;
   targetStudentId?: string | null;
   clearTargetStudentId?: () => void;
+  onReportsCountChange?: (count: number) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filterExhausted, setFilterExhausted] = useState<boolean | null>(null);
@@ -90,6 +117,18 @@ export default function ProgressReportsTab({
   useEffect(() => {
     fetchAllReports();
   }, [fetchAllReports]);
+
+  useEffect(() => {
+    if (!onReportsCountChange) return;
+    const activeStudentIds = new Set(students.map((s) => s.id));
+    let count = 0;
+    for (const [studentId, reports] of Object.entries(reportsByStudent)) {
+      if (activeStudentIds.has(studentId) && Array.isArray(reports)) {
+        count += reports.length;
+      }
+    }
+    onReportsCountChange(count);
+  }, [reportsByStudent, students, onReportsCountChange]);
 
   useEffect(() => {
     if (targetStudentId && students.length > 0) {
