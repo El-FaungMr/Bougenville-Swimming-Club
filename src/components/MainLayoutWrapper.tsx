@@ -9,13 +9,14 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
   const pathname = usePathname();
   const isRapor = pathname?.startsWith("/rapor");
   const isWali = pathname?.startsWith("/wali");
+  const isAktivasi = pathname?.startsWith("/aktivasi-wali");
 
   return (
     <>
-      {!isRapor && !isWali && <Navbar />}
+      {!isRapor && !isWali && !isAktivasi && <Navbar />}
       <div className="flex-1">{children}</div>
-      {!isRapor && !isWali && <Footer />}
-      {!isRapor && !isWali && <FloatingWhatsApp />}
+      {!isRapor && !isWali && !isAktivasi && <Footer />}
+      {!isRapor && !isWali && !isAktivasi && <FloatingWhatsApp />}
     </>
   );
 }
