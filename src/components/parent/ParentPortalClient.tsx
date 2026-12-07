@@ -366,7 +366,10 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
             });
           });
           const upcomingCount = currentStudent.upcomingSessions.length;
-          const availableToBook = Math.max(0, currentStudent.remainingSessions - pendingSlotsCount - upcomingCount);
+          const pendingGuardianCount = currentStudent.pendingGuardianSessions?.length ?? 0;
+  const suspendedSessionsCount = pendingSlotsCount + pendingGuardianCount;
+  const effectiveRemainingSessions = Math.max(0, currentStudent.remainingSessions - suspendedSessionsCount);
+  const availableToBook = effectiveRemainingSessions;
           const trulyExhausted = currentStudent.remainingSessions <= 0 && pendingSlotsCount === 0 && upcomingCount === 0;
 
           return (
@@ -484,7 +487,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                     <p className="text-xs text-slate-500 mt-0.5">
                       {availableToBook > 0 ? (
                         <>
-                          Tersedia <strong>{availableToBook} dari {currentStudent.remainingSessions} sesi</strong> yang dapat dijadwalkan sekaligus atau satu per satu di hari berbeda (durasi otomatis 60 menit/sesi).
+                          Tersedia <strong>{availableToBook} sesi</strong>{suspendedSessionsCount > 0 ? ` (dari total ${currentStudent.remainingSessions} sesi, ${suspendedSessionsCount} sesi sedang ditangguhkan/diajukan)` : ` dari ${currentStudent.remainingSessions} sesi`} yang dapat dijadwalkan sekaligus atau satu per satu di hari berbeda (durasi otomatis 60 menit/sesi).
                         </>
                       ) : pendingSlotsCount > 0 ? (
                         <>
@@ -649,7 +652,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold text-slate-800">
-                        Slot Jadwal Diajukan ({reqSlots.length} dari maksimal {availableToBook} sesi tersedia)
+                        Slot Jadwal Diajukan ({reqSlots.length} dari maksimal {availableToBook} sesi tersedia • sisa {Math.max(0, availableToBook - reqSlots.length)} sesi)
                       </span>
                       {reqSlots.length < availableToBook && (
                         <button
