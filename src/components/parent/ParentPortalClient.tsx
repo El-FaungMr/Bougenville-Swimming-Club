@@ -367,7 +367,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   </p>
                   {pendingSlotsCount > 0 && (
                     <p className="text-[11px] font-bold text-amber-700 mt-0.5">
-                      {pendingSlotsCount} sesi menunggu ACC admin
+                      {pendingSlotsCount} sesi menunggu persetujuan dari admin
                     </p>
                   )}
                 </div>
@@ -465,61 +465,49 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   )}
                 </div>
 
-                {pendingSlotsCount > 0 && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-xs text-amber-950 space-y-0.5">
-                      <p className="font-extrabold">
-                        Menunggu Persetujuan Admin ({pendingSlotsCount} Sesi Diajukan)
-                      </p>
-                      <p className="text-amber-800">
-                        Pengajuan jadwal sudah tercatat. Silakan follow-up Admin via WhatsApp agar segera di-ACC.
-                      </p>
-                    </div>
-                    <a
-                      href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
-                        `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} sudah mengisi pengajuan jadwal latihan untuk ananda ${currentStudent.fullName} dan tinggal menunggu persetujuannya. Mohon dicek di Portal Admin ya. Terima kasih.`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm whitespace-nowrap"
-                    >
-                      <MessageCircle className="w-4 h-4" /> Follow Up WA Admin
-                    </a>
-                  </div>
-                )}
+                {(() => {
+                  const activePendingSlots = recentStudentReqs.flatMap((r) =>
+                    r.slots
+                      .map((sl, idx) => ({ sl, idx, st: sl.status || r.status }))
+                      .filter((x) => x.st === "pending")
+                  );
+                  if (!submittedReq && activePendingSlots.length === 0) return null;
+                  const displayCount = submittedReq ? submittedReq.slots.length : activePendingSlots.length;
+                  const waSlots = submittedReq ? submittedReq.slots : activePendingSlots.map((x) => x.sl);
+                  const waText =
+                    `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} telah mengajukan jadwal latihan untuk ananda ${currentStudent.fullName} sebanyak ${waSlots.length} sesi:\n` +
+                    waSlots
+                      .map(
+                        (sl, idx) =>
+                          `${idx + 1}. ${formatDate(sl.date)} | Pukul ${sl.startTime} - ${sl.endTime} WIB | Kolam: ${sl.locationName}`
+                      )
+                      .join("\n") +
+                    `\n\nMohon konfirmasi persetujuannya melalui Portal Admin. Terima kasih.`;
 
-                {submittedReq && (
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
-                    <div className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                      <div className="space-y-1 text-xs">
-                        <p className="font-extrabold text-emerald-950">
-                          Pengajuan {submittedReq.slots.length} Sesi Tersimpan (Menunggu Persetujuan Admin)
-                        </p>
-                        <p className="text-emerald-800">
-                          Silakan kirim konfirmasi ke WhatsApp Admin agar jadwal segera disetujui dan masuk ke daftar absensi:
-                        </p>
+                  return (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                      <div className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1 text-xs">
+                          <p className="font-extrabold text-emerald-950">
+                            Pengajuan {displayCount} Sesi Tersimpan (Menunggu Persetujuan Admin)
+                          </p>
+                          <p className="text-emerald-800">
+                            Silakan kirim konfirmasi ke WhatsApp Admin agar jadwal segera disetujui dan masuk ke daftar absensi:
+                          </p>
+                        </div>
                       </div>
+                      <a
+                        href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(waText)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm"
+                      >
+                        <MessageCircle className="w-4 h-4" /> Kirim Konfirmasi Pengajuan ke WA Admin
+                      </a>
                     </div>
-                    <a
-                      href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
-                        `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} telah mengajukan jadwal latihan untuk ananda ${currentStudent.fullName} sebanyak ${submittedReq.slots.length} sesi:\n` +
-                          submittedReq.slots
-                            .map(
-                              (sl, idx) =>
-                                `${idx + 1}. ${formatDate(sl.date)} | Pukul ${sl.startTime} - ${sl.endTime} WIB | Kolam: ${sl.locationName}`
-                            )
-                            .join("\n") +
-                          `\n\nMohon konfirmasi persetujuannya melalui Portal Admin. Terima kasih.`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm"
-                    >
-                      <MessageCircle className="w-4 h-4" /> Kirim Konfirmasi Pengajuan ke WA Admin
-                    </a>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {reqOpen && (
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
