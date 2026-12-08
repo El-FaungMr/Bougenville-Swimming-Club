@@ -179,15 +179,48 @@ export default function ProgressReportsTab({
     [sessions, coachNameById]
   );
 
-  const isStudentSessionsFinished = useCallback(
+  const studentCanCreateReport = useCallback(
     (student: Student) => {
       const remaining = student.remainingSessions ?? 0;
       const hasOpenSessions = sessions.some(
         (s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && (s.status === "scheduled" || s.status === "pending_guardian")
       );
-      return remaining <= 0 && !hasOpenSessions;
+      if (remaining > 0 || hasOpenSessions) return false;
+
+      const studentReports = reportsByStudent[student.id] || [];
+      if (studentReports.length === 0) return true;
+
+      const completedForStudent = getCompletedSessionsForStudent(student.id);
+      const currentCompletedCount = completedForStudent.length;
+      const maxCovered = Math.max(...studentReports.map(r => r.coveredSessionCount || (r.sessionsIncluded ? r.sessionsIncluded.length : 1)));
+
+      return currentCompletedCount > maxCovered;
     },
-    [sessions]
+    [sessions, reportsByStudent, getCompletedSessionsForStudent]
+  );
+
+  const getReportStatusText = useCallback(
+    (student: Student) => {
+      const remaining = student.remainingSessions ?? 0;
+      const hasOpenSessions = sessions.some(
+        (s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && (s.status === "scheduled" || s.status === "pending_guardian")
+      );
+      if (remaining > 0) return `Terkunci: Masih ada sisa ${remaining} sesi aktif`;
+      if (hasOpenSessions) return `Terkunci: Masih ada sesi terjadwal/menunggu wali`;
+
+      const studentReports = reportsByStudent[student.id] || [];
+      if (studentReports.length === 0) return "Semua sesi selesai • Siap buat laporan!";
+
+      const completedForStudent = getCompletedSessionsForStudent(student.id);
+      const currentCompletedCount = completedForStudent.length;
+      const maxCovered = Math.max(...studentReports.map(r => r.coveredSessionCount || (r.sessionsIncluded ? r.sessionsIncluded.length : 1)));
+
+      if (currentCompletedCount <= maxCovered) {
+        return `Terkunci: Laporan sudah dibuat (${maxCovered} sesi). Tambah sesi baru & selesaikan untuk laporan baru.`;
+      }
+      return `Sesi baru selesai (${currentCompletedCount} sesi) • Siap buat laporan baru!`;
+    },
+    [sessions, reportsByStudent, getCompletedSessionsForStudent]
   );
 
   const openCreateModal = (student: Student) => {
@@ -484,7 +517,18 @@ export default function ProgressReportsTab({
                   )}
                 </div>
 
-                <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-2"><span className="text-[11px] text-slate-500">{isStudentSessionsFinished(student) ? "Semua sesi selesai • Siap buat laporan" : "Terkunci hingga semua sesi selesai"}</span><button type="button" disabled={!isStudentSessionsFinished(student)} onClick={() => openCreateModal(student)} className={`${btn.primary} disabled:opacity-50 disabled:cursor-not-allowed`} data-testid={`create-report-btn-${student.id}`}><PlusCircle className="w-4 h-4" /> {isStudentSessionsFinished(student) ? "Laporan Selesai" : "Terkunci"}</button></div>
+                <div className="pt-1 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-slate-600">{getReportStatusText(student)}</span>
+                  <button
+                    type="button"
+                    disabled={!studentCanCreateReport(student)}
+                    onClick={() => openCreateModal(student)}
+                    className={`${btn.primary} disabled:opacity-50 disabled:cursor-not-allowed`}
+                    data-testid={`create-report-btn-${student.id}`}
+                  >
+                    <PlusCircle className="w-4 h-4" /> {studentCanCreateReport(student) ? "Buat Laporan" : "Terkunci"}
+                  </button>
+                </div>
               </div>
             );
           })}

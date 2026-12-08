@@ -1059,6 +1059,50 @@ export async function listProgressReports(filters: ProgressReportFilters): Promi
   return list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 }
 
+async function buildStudentCompletedSessions(db: Firestore, studentId: string) {
+  const studentSnap = await db.collection(ACADEMY_COLLECTIONS.students).doc(studentId).get();
+  const student = studentSnap.exists ? (studentSnap.data() as Student) : null;
+
+  const sessionsSnap = await db.collection(SESSION_COLLECTIONS.trainingSessions)
+    .where("studentIds", "array-contains", studentId)
+    .get();
+  const allSessions = sessionsSnap.docs.map(d => ({ id: d.id, ...d.data() } as TrainingSession));
+  const completedSessions = allSessions
+    .filter(s => s.status === "completed")
+    .sort((a, b) => (a.date === b.date ? a.startTime.localeCompare(b.startTime) : a.date.localeCompare(b.date)));
+
+  const coachIds = Array.from(new Set(completedSessions.map(s => s.coachId).filter(Boolean)));
+  const locationIds = Array.from(new Set(completedSessions.map(s => s.locationId).filter(Boolean)));
+
+  const coachMap = new Map<string, string>();
+  if (coachIds.length > 0) {
+    const coachSnaps = await db.getAll(...coachIds.map(id => db.collection(ACADEMY_COLLECTIONS.coaches).doc(id)));
+    coachSnaps.forEach(cs => {
+      if (cs.exists) coachMap.set(cs.id, (cs.data() as Coach).fullName);
+    });
+  }
+
+  const locationMap = new Map<string, string>();
+  if (locationIds.length > 0) {
+    const locSnaps = await db.getAll(...locationIds.map(id => db.collection(ACADEMY_COLLECTIONS.locations).doc(id)));
+    locSnaps.forEach(ls => {
+      if (ls.exists) locationMap.set(ls.id, (ls.data() as AcademyLocation).name);
+    });
+  }
+
+  const sessionsIncluded = completedSessions.map((s, idx) => ({
+    sessionNumber: idx + 1,
+    sessionId: s.id,
+    date: s.date,
+    startTime: s.startTime,
+    endTime: s.endTime,
+    locationName: locationMap.get(s.locationId) || "Kolam Renang",
+    coachName: coachMap.get(s.coachId) || "Fahd Maulana Malik Akbar",
+  }));
+
+  return { student, allSessions, completedSessions, sessionsIncluded, coveredSessionCount: completedSessions.length };
+}
+
 export async function saveProgressReport(body: unknown): Promise<ProgressReport> {
   const db = requireDb();
   const input = asObject(body);
@@ -1084,6 +1128,34 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
   const snap = await ref.get();
   const ts = nowIso();
 
+  const { student, allSessions, sessionsIncluded, coveredSessionCount } = await buildStudentCompletedSessions(db, studentId);
+
+  if (!snap.exists) {
+    if (student) {
+      const remaining = Number(student.remainingSessions) || 0;
+      if (remaining > 0) {
+        throw new AcademyError(409, `Laporan belum dapat dibuat karena murid masih memiliki sisa kuota (${remaining} sesi).`);
+      }
+    }
+    const hasOpenSessions = allSessions.some(
+      s => s.status === "scheduled" || s.status === "pending_guardian"
+    );
+    if (hasOpenSessions) {
+      throw new AcademyError(409, "Laporan belum dapat dibuat karena masih ada sesi latihan yang terjadwal atau menunggu konfirmasi wali.");
+    }
+
+    const existingReportsSnap = await db.collection(SESSION_COLLECTIONS.progressReports)
+      .where("studentId", "==", studentId)
+      .get();
+    const existingReports = existingReportsSnap.docs.map(d => d.data() as ProgressReport);
+    if (existingReports.length > 0) {
+      const maxCovered = Math.max(...existingReports.map(r => r.coveredSessionCount || (r.sessionsIncluded ? r.sessionsIncluded.length : 1)));
+      if (coveredSessionCount <= maxCovered) {
+        throw new AcademyError(409, `Laporan untuk paket sesi ini sudah dibuat sebelumnya. Belum ada penambahan sesi baru yang selesai dijalankan (Completed: ${coveredSessionCount}, Covered sebelumnya: ${maxCovered}).`);
+      }
+    }
+  }
+
   const data: ProgressReport = {
     id,
     sessionId,
@@ -1095,6 +1167,8 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
     coachFeedback,
     parentSummary,
     ...(reportPdfUrl ? { reportPdfUrl } : {}),
+    sessionsIncluded,
+    coveredSessionCount,
     createdAt: snap.exists ? (snap.data() as ProgressReport).createdAt || ts : ts,
     updatedAt: ts,
   } as ProgressReport;
@@ -1130,6 +1204,7 @@ export async function updateProgressReport(id: string, body: unknown): Promise<P
     }
   }
 
+  const built = await buildStudentCompletedSessions(db, studentId);
   const ts = nowIso();
   const updated: ProgressReport = {
     ...existing,
@@ -1142,6 +1217,8 @@ export async function updateProgressReport(id: string, body: unknown): Promise<P
     coachFeedback,
     parentSummary,
     ...(reportPdfUrl ? { reportPdfUrl } : {}),
+    sessionsIncluded: built.sessionsIncluded,
+    coveredSessionCount: built.coveredSessionCount,
     updatedAt: ts,
   } as ProgressReport;
 
@@ -1175,6 +1252,12 @@ export async function getProgressReportDetail(reportId: string): Promise<{
   if (report.coachId) {
     const cSnap = await db.collection(ACADEMY_COLLECTIONS.coaches).doc(report.coachId).get();
     if (cSnap.exists) coach = { id: cSnap.id, ...cSnap.data() } as Coach;
+  }
+
+  if (report.studentId && (!report.sessionsIncluded || !report.coveredSessionCount)) {
+    const built = await buildStudentCompletedSessions(db, report.studentId);
+    report.sessionsIncluded = built.sessionsIncluded;
+    report.coveredSessionCount = built.coveredSessionCount;
   }
 
   return { report, student, guardian, coach };

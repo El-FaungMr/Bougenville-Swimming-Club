@@ -236,6 +236,16 @@ export const PROGRESS_SKILLS = [
 
 export type ProgressSkill = (typeof PROGRESS_SKILLS)[number];
 
+export interface IncludedSessionItem {
+  sessionNumber: number; // 1..N
+  sessionId: string;
+  date: string; // YYYY-MM-DD
+  startTime: string;
+  endTime: string;
+  locationName: string;
+  coachName: string;
+}
+
 export interface ProgressReport extends Timestamps {
   id: string;
   sessionId: string;
@@ -247,6 +257,8 @@ export interface ProgressReport extends Timestamps {
   coachFeedback: string;
   parentSummary: string;
   reportPdfUrl?: string;
+  sessionsIncluded?: IncludedSessionItem[];
+  coveredSessionCount?: number;
 }
 
 export type ProgressReportInput = Omit<ProgressReport, "id" | "createdAt" | "updatedAt">;

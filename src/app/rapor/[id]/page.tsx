@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 
 function formatIndonesianDate(dateStr: string): string {
   if (!dateStr) return "6 Desember 2026";
@@ -100,10 +101,19 @@ export default function RaporClientPage() {
               </a>
             )}
             <button
+              type="button"
+              onClick={() => downloadProgressReportPdf(student, report, guardian, coach, report.sessionsIncluded || [])}
+              className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5"
+              data-testid="download-pdf-btn"
+            >
+              📥 Download PDF Rapor
+            </button>
+            <button
+              type="button"
               onClick={() => window.print()}
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5"
             >
-              🖨️ Simpan PDF / Cetak
+              🖨️ Cetak / Print
             </button>
           </div>
         </div>
@@ -155,6 +165,39 @@ export default function RaporClientPage() {
               <p className="text-slate-500">Pelatih Pembimbing: <strong className="text-slate-800">{coach?.fullName || "Tim Pelatih BSC"}</strong></p>
             </div>
           </div>
+
+          {/* Rekapitulasi Sesi Latihan Yang Sudah Dilaksanakan */}
+          {report.sessionsIncluded && report.sessionsIncluded.length > 0 && (
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+              <span className="text-xs font-black text-slate-700 uppercase tracking-wider block">
+                Rekapitulasi Sesi Latihan Yang Sudah Dilaksanakan ({report.sessionsIncluded.length} Sesi)
+              </span>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left border-collapse border border-slate-200 bg-white rounded-xl overflow-hidden">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-200">
+                      <th className="p-2.5 text-center w-10">No</th>
+                      <th className="p-2.5">Hari & Tanggal</th>
+                      <th className="p-2.5">Waktu</th>
+                      <th className="p-2.5">Kolam</th>
+                      <th className="p-2.5">Pelatih</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.sessionsIncluded.map((s: any, idx: number) => (
+                      <tr key={s.sessionId || idx} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="p-2.5 text-center font-bold text-slate-600">{idx + 1}</td>
+                        <td className="p-2.5 font-medium text-slate-800">{formatIndonesianDate(s.date)}</td>
+                        <td className="p-2.5 text-slate-600">{s.startTime && s.endTime ? `${s.startTime} - ${s.endTime} WIB` : (s.startTime ? `${s.startTime} WIB` : "-")}</td>
+                        <td className="p-2.5 text-slate-600">{s.locationName || "Kolam Renang"}</td>
+                        <td className="p-2.5 font-semibold text-slate-800">{s.coachName || "Fahd Maulana Malik Akbar"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* Evaluation Details */}
           <div className="space-y-4">
