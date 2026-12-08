@@ -321,7 +321,7 @@ export default function SessionsTab({
         program: "Kids",
         status: "pending_guardian",
         notes: "",
-        studentIds: presetStudentId ? [presetStudentId] : [],
+        studentIds: presetStudentId && (studentById.get(presetStudentId)?.remainingSessions ?? 0) > 0 ? [presetStudentId] : [],
       });
     } else {
       setEditing(target);
