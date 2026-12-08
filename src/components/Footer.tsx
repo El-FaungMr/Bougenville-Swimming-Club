@@ -1,9 +1,13 @@
+"use client";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Logo from "./Logo";
 import { CLUB_INFO, PROGRAMS } from "@/lib/constants";
 import { Mail, Phone, Instagram, Shield, HeartHandshake, MapPin } from "lucide-react";
 
 export default function Footer() {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/admin")) return null;
   const currentYear = new Date().getFullYear();
 
   return (

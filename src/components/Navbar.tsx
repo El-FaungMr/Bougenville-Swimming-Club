@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,8 +7,11 @@ import { CLUB_INFO } from "@/lib/constants";
 import { Menu, X, Waves, ArrowRight } from "lucide-react";
 
 export default function Navbar() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  if (pathname?.startsWith("/admin")) return null;
+  if (pathname?.startsWith("/admin")) return null;
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  if (pathname?.startsWith("/admin")) return null;
   const isWali = pathname?.startsWith("/wali");
   const isRapor = pathname?.startsWith("/rapor");
 

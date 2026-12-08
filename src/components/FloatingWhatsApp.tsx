@@ -1,8 +1,11 @@
 "use client";
+import { usePathname } from "next/navigation";
 
 import { MessageCircle } from "lucide-react";
 
 export default function FloatingWhatsApp() {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/admin")) return null;
   const whatsappUrl =
     "https://wa.me/6285135630305?text=Halo%20Admin%20Bougenville%20Swimming%20Club%2C%20saya%20ingin%20bertanya%20mengenai%20program%20dan%20jadwal%20les%20renang.";
 
