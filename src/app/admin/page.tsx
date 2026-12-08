@@ -1031,7 +1031,7 @@ export default function AdminDashboardPage() {
                 </p>
                 {selectedRecord.notes && (
                   <p className="text-slate-600 italic">
-                    Catatan Tambahan Pendaftar: &ldquo;{selectedRecord.notes}&rdquo;
+                    Catatan untuk Pelatih & Pendampingan: &ldquo;{selectedRecord.notes}&rdquo;
                   </p>
                 )}
               </div>

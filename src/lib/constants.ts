@@ -79,12 +79,12 @@ export const PROGRAMS: ProgramItem[] = [
     id: "private",
     title: "Private (1-on-1)",
     badge: "Eksklusif & Cepat Bisa",
-    priceDisplay: "Rp300.000 – Rp350.000",
+    priceDisplay: "Rp300.000 - Rp500.000",
     priceNote: "harga final dikonfirmasi admin berdasarkan usia & kemampuan",
     isCustomPrice: true,
     minPrice: 300000,
-    maxPrice: 350000,
-    sessions: "Sesuai Appointment",
+    maxPrice: 500000,
+    sessions: "4 Pertemuan",
     duration: "60 menit intensif per sesi",
     ratio: "1 Atlet : 1 Pelatih Khusus",
     ticketPolicy: "Jasa kepelatihan privat (tiket masuk kolam renang menyesuaikan lokasi)",
@@ -252,4 +252,23 @@ export function getPackageDefaultSessions(programId: string): number {
   if (programId === "reguler-3") return 3;
   if (programId === "reguler-4") return 4;
   return 4;
+}
+export interface PrivateSupportSelection { gentleAdaptation: boolean; intensiveSupport: boolean; }
+export interface PrivatePricingBreakdown { basePrice: number; ageGroupLabel: string; ageAdjustment: number; gentleAdaptationAmount: number; intensiveSupportAmount: number; totalPrice: number; formattedTotal: string; selectedSupportLabels: string[]; }
+export function formatRupiah(amount: number): string { return "Rp" + Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+export function calculatePrivatePricing(ageInput: number, support: PrivateSupportSelection = { gentleAdaptation: false, intensiveSupport: false }): PrivatePricingBreakdown {
+  const age = Number.isFinite(ageInput) && ageInput > 0 ? Math.round(ageInput) : 7;
+  const basePrice = 300000;
+  let ageGroupLabel = "Dewasa (18 tahun ke atas)";
+  let ageAdjustment = 0;
+  if (age <= 5) { ageGroupLabel = "Usia Dini / Balita (5 tahun ke bawah)"; ageAdjustment = 50000; }
+  else if (age <= 12) { ageGroupLabel = "Anak (6-12 tahun)"; ageAdjustment = 35000; }
+  else if (age <= 17) { ageGroupLabel = "Remaja (13-17 tahun)"; ageAdjustment = 20000; }
+  const gentleAdaptationAmount = support.gentleAdaptation ? 50000 : 0;
+  const intensiveSupportAmount = support.intensiveSupport ? 100000 : 0;
+  const totalPrice = basePrice + ageAdjustment + gentleAdaptationAmount + intensiveSupportAmount;
+  const selectedSupportLabels: string[] = [];
+  if (support.gentleAdaptation) selectedSupportLabels.push("Adaptasi Kenyamanan & Perhatian Medis Ringan (+Rp50.000)");
+  if (support.intensiveSupport) selectedSupportLabels.push("Pendampingan Individual Intensif / Fokus & Ritme Khusus (+Rp100.000)");
+  return { basePrice, ageGroupLabel, ageAdjustment, gentleAdaptationAmount, intensiveSupportAmount, totalPrice, formattedTotal: formatRupiah(totalPrice), selectedSupportLabels };
 }
