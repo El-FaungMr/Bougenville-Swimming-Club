@@ -133,6 +133,16 @@ export function useSessions(request: AdminRequest, enabled: boolean) {
   return { sessions, loading, error, reload };
 }
 
+function addSixtyMinutes(start: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec((start || "").trim());
+  if (!match) return start || "09:00";
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (Number.isNaN(h) || Number.isNaN(m)) return start;
+  const total = (h * 60 + m + 60) % (24 * 60);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 interface SessionForm {
   title: string;
   date: string;
@@ -192,6 +202,7 @@ export default function SessionsTab({
   const [pickerProgram, setPickerProgram] = useState("all");
   const [deleting, setDeleting] = useState<TrainingSession | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [attendanceFor, setAttendanceFor] = useState<TrainingSession | null>(null);
   const [followUpSession, setFollowUpSession] = useState<TrainingSession | null>(null);
   const [scheduleRequests, setScheduleRequests] = useState<ScheduleRequest[]>([]);
@@ -246,6 +257,16 @@ export default function SessionsTab({
     } else {
       notify("success", `${slotLabel} milik ${reqItem.studentName} ditolak (kuota dikembalikan untuk dijadwalkan ulang).`);
       await loadScheduleRequests();
+    }
+  };
+
+    const handleRefreshAll = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([reload(), loadScheduleRequests(), reloadStudents()]);
+      notify("success", "Data jadwal & pengajuan berhasil dimuat ulang.");
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -412,7 +433,7 @@ export default function SessionsTab({
               type="button"
               className={`${btn.primary} flex-1 bg-teal-600 hover:bg-teal-700`}
               onClick={() => setAttendanceFor(s)}
-              disabled={s.status === "cancelled" || s.studentIds.length === 0}
+              disabled={s.status === "cancelled" || s.status === "pending_guardian" || s.studentIds.length === 0}
               data-testid="session-attendance-button"
             >
               <ClipboardCheck className="w-4 h-4" /> Isi Absensi
@@ -610,7 +631,7 @@ export default function SessionsTab({
                               )}
                             </div>
                             {slotStatus === "pending" && (
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   disabled={busy}
