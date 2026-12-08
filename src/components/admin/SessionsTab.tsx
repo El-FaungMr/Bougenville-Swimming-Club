@@ -367,7 +367,7 @@ export default function SessionsTab({
     if (isNew && res.data && res.data.studentIds.length > 0) {
       setFollowUpSession(res.data);
     }
-    await reload();
+    await Promise.all([reload(), reloadStudents()]);
   };
 
   const describeChanges = (changes: SessionBalanceChange[]) =>
@@ -701,8 +701,7 @@ export default function SessionsTab({
       >
                 <div className="space-y-4" data-testid="sessions-by-student-grid">
           {(() => {
-            const q = sessionStudentQuery.trim().toLowerCase();
-            const matchingSessions = [...upcoming, ...past.filter((s) => isSessionWithin48Hours(s.date, s.endTime, s.updatedAt))];
+                        const q = sessionStudentQuery.trim().toLowerCase();
             const visibleStudents = students.filter((st) => {
               const gd = guardianById.get(st.guardianId);
               const matchQ =
@@ -711,8 +710,14 @@ export default function SessionsTab({
                 (st.nickname || "").toLowerCase().includes(q) ||
                 (gd?.fullName || "").toLowerCase().includes(q);
               if (!matchQ) return false;
+              const stSessions = sessions.filter(
+                (s) =>
+                  Array.isArray(s.studentIds) &&
+                  s.studentIds.includes(st.id) &&
+                  (statusFilter === "all" || s.status === statusFilter)
+              );
               if (statusFilter === "all") return true;
-              return matchingSessions.some((s) => Array.isArray(s.studentIds) && s.studentIds.includes(st.id));
+              return stSessions.length > 0;
             });
 
             if (visibleStudents.length === 0) {
@@ -727,11 +732,16 @@ export default function SessionsTab({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {visibleStudents.map((st) => {
                   const gd = guardianById.get(st.guardianId);
-                  const studentSessions = matchingSessions.filter(
-                    (s) => Array.isArray(s.studentIds) && s.studentIds.includes(st.id)
-                  );
+                  const studentSessions = sessions
+                    .filter(
+                      (s) =>
+                        Array.isArray(s.studentIds) &&
+                        s.studentIds.includes(st.id) &&
+                        (statusFilter === "all" || s.status === statusFilter)
+                    )
+                    .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 
-                  return (
+return (
                     <div
                       key={st.id}
                       className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm flex flex-col justify-between"
