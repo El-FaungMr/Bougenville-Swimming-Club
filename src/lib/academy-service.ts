@@ -502,7 +502,7 @@ const LEVEL_MAP: Record<string, StudentLevel> = {
 const SESSIONS_BY_PACKAGE: Record<string, number> = {
   "reguler-3": 3,
   "reguler-4": 4,
-  private: 0, // diisi admin setelah harga final Private disepakati
+  private: 4, // 
 };
 
 export interface ConvertOptions {
