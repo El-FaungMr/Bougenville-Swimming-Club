@@ -1312,6 +1312,151 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
             }
           }
 
+          type CalHolidayInfo = {
+            kind: "Nasional" | "Internasional";
+            title: string;
+            reason: string;
+            isRedDate: boolean;
+          };
+
+          const fixedHolidays: Record<string, CalHolidayInfo> = {
+            "01-01": {
+              kind: "Nasional",
+              title: "Tahun Baru Masehi / Tahun Baru Internasional",
+              reason: "Hari libur nasional dan peringatan pergantian tahun kalender Masehi secara global.",
+              isRedDate: true,
+            },
+            "02-04": {
+              kind: "Internasional",
+              title: "Hari Kanker Sedunia",
+              reason: "Peringatan kesehatan global untuk edukasi pencegahan dan deteksi dini kanker.",
+              isRedDate: false,
+            },
+            "03-08": {
+              kind: "Internasional",
+              title: "Hari Perempuan Internasional",
+              reason: "Peringatan internasional atas peran, kesetaraan, dan pencapaian perempuan di berbagai bidang.",
+              isRedDate: false,
+            },
+            "04-07": {
+              kind: "Internasional",
+              title: "Hari Kesehatan Sedunia",
+              reason: "Peringatan WHO untuk kesadaran kesehatan masyarakat dan gaya hidup sehat.",
+              isRedDate: false,
+            },
+            "04-22": {
+              kind: "Internasional",
+              title: "Hari Bumi Internasional",
+              reason: "Peringatan global untuk pelestarian lingkungan, iklim, dan keberlanjutan bumi.",
+              isRedDate: false,
+            },
+            "05-01": {
+              kind: "Nasional",
+              title: "Hari Buruh Internasional (May Day)",
+              reason: "Hari libur nasional sekaligus peringatan solidaritas pekerja dan buruh di berbagai negara.",
+              isRedDate: true,
+            },
+            "06-01": {
+              kind: "Nasional",
+              title: "Hari Lahir Pancasila",
+              reason: "Hari libur nasional memperingati rumusan dasar negara Indonesia, Pancasila.",
+              isRedDate: true,
+            },
+            "08-17": {
+              kind: "Nasional",
+              title: "Hari Kemerdekaan Republik Indonesia",
+              reason: "Hari libur nasional memperingati Proklamasi Kemerdekaan Indonesia 17 Agustus 1945.",
+              isRedDate: true,
+            },
+            "11-20": {
+              kind: "Internasional",
+              title: "Hari Anak Sedunia",
+              reason: "Peringatan internasional untuk perlindungan, kesejahteraan, dan hak-hak anak.",
+              isRedDate: false,
+            },
+            "12-25": {
+              kind: "Nasional",
+              title: "Hari Raya Natal",
+              reason: "Hari libur nasional keagamaan memperingati kelahiran Yesus Kristus.",
+              isRedDate: true,
+            },
+          };
+
+          const datedHolidays: Record<string, CalHolidayInfo> = {
+            "2026-01-16": {
+              kind: "Nasional",
+              title: "Isra Mikraj Nabi Muhammad SAW",
+              reason: "Hari libur nasional keagamaan Islam pada kalender 2026.",
+              isRedDate: true,
+            },
+            "2026-02-17": {
+              kind: "Nasional",
+              title: "Tahun Baru Imlek 2577 Kongzili",
+              reason: "Hari libur nasional perayaan Tahun Baru Imlek pada kalender 2026.",
+              isRedDate: true,
+            },
+            "2026-03-19": {
+              kind: "Nasional",
+              title: "Hari Suci Nyepi Tahun Baru Saka 1948",
+              reason: "Hari libur nasional keagamaan Hindu untuk penyucian dan ketenangan batin.",
+              isRedDate: true,
+            },
+            "2026-03-20": {
+              kind: "Nasional",
+              title: "Idulfitri 1447 Hijriah (Hari ke-1)",
+              reason: "Hari libur nasional keagamaan Islam merayakan Idulfitri 1447 H.",
+              isRedDate: true,
+            },
+            "2026-03-21": {
+              kind: "Nasional",
+              title: "Idulfitri 1447 Hijriah (Hari ke-2)",
+              reason: "Hari libur nasional keagamaan Islam lanjutan perayaan Idulfitri 1447 H.",
+              isRedDate: true,
+            },
+            "2026-04-03": {
+              kind: "Nasional",
+              title: "Wafat Yesus Kristus",
+              reason: "Hari libur nasional keagamaan Kristiani pada kalender 2026.",
+              isRedDate: true,
+            },
+            "2026-05-14": {
+              kind: "Nasional",
+              title: "Kenaikan Yesus Kristus",
+              reason: "Hari libur nasional keagamaan Kristiani pada kalender 2026.",
+              isRedDate: true,
+            },
+            "2026-05-27": {
+              kind: "Nasional",
+              title: "Iduladha 1447 Hijriah",
+              reason: "Hari libur nasional keagamaan Islam memperingati Hari Raya Iduladha 1447 H.",
+              isRedDate: true,
+            },
+            "2026-05-31": {
+              kind: "Nasional",
+              title: "Hari Raya Waisak 2570 BE",
+              reason: "Hari libur nasional keagamaan Buddha pada kalender 2026.",
+              isRedDate: true,
+            },
+            "2026-06-16": {
+              kind: "Nasional",
+              title: "Tahun Baru Islam 1448 Hijriah",
+              reason: "Hari libur nasional keagamaan Islam menandai awal tahun 1448 H.",
+              isRedDate: true,
+            },
+            "2026-08-25": {
+              kind: "Nasional",
+              title: "Maulid Nabi Muhammad SAW 1448 H",
+              reason: "Hari libur nasional keagamaan Islam memperingati kelahiran Nabi Muhammad SAW.",
+              isRedDate: true,
+            },
+          };
+
+          const getCalendarDayInfo = (isoDate: string): CalHolidayInfo | null => {
+            if (datedHolidays[isoDate]) return datedHolidays[isoDate];
+            const mmdd = isoDate.slice(5);
+            if (fixedHolidays[mmdd]) return fixedHolidays[mmdd];
+            return null;
+          };
           const byDateMap = new Map<string, CalSessionItem[]>();
           for (const sItem of syncedItems) {
             const arr = byDateMap.get(sItem.date) || [];
