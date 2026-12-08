@@ -388,7 +388,7 @@ export default function AdminDashboardPage() {
   return (
     <main className="min-h-screen bg-slate-100 pb-20">
       {/* Top Admin Bar */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-20 z-40">
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center gap-3">
@@ -458,7 +458,7 @@ export default function AdminDashboardPage() {
         </div>
       </nav>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-1 space-y-8">
         {activeTab === "students" && (
           <StudentsTab
             students={academy.state.students.items}
@@ -1044,7 +1044,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Footer Modal Buttons */}
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-4 border-t border-slate-100">
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-1 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmRecord(selectedRecord)}

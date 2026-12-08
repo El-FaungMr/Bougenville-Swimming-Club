@@ -467,7 +467,7 @@ export default function StudentsTab({
             <textarea rows={3} className={inputClass} value={form.medicalNotes} onChange={(e) => set("medicalNotes", e.target.value)} data-testid="student-form-medical-input" />
           </Field>
           {editing !== "new" && (
-            <div className="space-y-2 pt-4 border-t border-slate-200" data-testid="student-progress-reports-section">
+            <div className="space-y-2 pt-1 border-t border-slate-200" data-testid="student-progress-reports-section">
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-brand-700">Riwayat Laporan Perkembangan Anak</h4>
               {loadingReports ? (
                 <div className="py-4 text-center"><Loader2 className="w-5 h-5 animate-spin text-brand-600 mx-auto" /></div>

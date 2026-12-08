@@ -431,7 +431,7 @@ export default function AdminLoginPage() {
               </div>
             </form>
 
-            <div className="border-t border-slate-100 pt-4 text-center">
+            <div className="border-t border-slate-100 pt-1 text-center">
               <Link
                 href="/"
                 className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 transition"

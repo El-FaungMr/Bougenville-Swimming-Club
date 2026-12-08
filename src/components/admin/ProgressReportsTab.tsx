@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
@@ -449,7 +449,7 @@ export default function ProgressReportsTab({
                   )}
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div className="pt-1 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">Bisa dibuat kapan saja</span>
                   <button
                     type="button"
@@ -563,7 +563,7 @@ export default function ProgressReportsTab({
               />
             </Field>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-3 pt-1 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => {
