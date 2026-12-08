@@ -11,6 +11,7 @@ import GuardiansTab from "@/components/admin/GuardiansTab";
 import CoachesLocationsTab from "@/components/admin/CoachesLocationsTab";
 import SessionsTab, { useSessions } from "@/components/admin/SessionsTab";
 import ProgressReportsTab from "@/components/admin/ProgressReportsTab";
+import ClubCalendarModal, { type ClubCalendarSessionItem } from "@/components/shared/ClubCalendarModal";
 import { btn, Field, FormError, GENDER_LABEL, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
@@ -86,6 +87,7 @@ export default function AdminDashboardPage() {
 
   // Fase 3: tab, notifikasi, dan konversi pendaftar -> murid
   const [activeTab, setActiveTab] = useState<AdminTab>("registrations");
+  const [adminCalendarOpen, setAdminCalendarOpen] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   const [progressReportTargetStudentId, setProgressReportTargetStudentId] = useState<string | null>(null);
   const [activeReportsCount, setActiveReportsCount] = useState<number>(0);
@@ -375,7 +377,39 @@ export default function AdminDashboardPage() {
   }, [registrations, searchQuery, selectedProgram, selectedStatus]);
 
   if (authLoading) {
-    return (
+    const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
+    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
+    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
+    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
+
+    const items: ClubCalendarSessionItem[] = [];
+    for (const sess of sessionsState.sessions) {
+      const statusNorm = String(sess.status || "").toLowerCase();
+      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
+      if (!sess.date) continue;
+
+      const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
+      const studentNames = sIds
+        .map((id) => studentMap.get(id)?.fullName)
+        .filter((n): n is string => Boolean(n));
+      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
+      const loc = locationMap.get(sess.locationId);
+      const coach = coachMap.get(sess.coachId);
+      const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
+      const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
+
+      items.push({
+        date: sess.date,
+        label: `Latihan • ${studentName}`,
+        timeText,
+        placeText: placeParts.join(" • "),
+        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
+      });
+    }
+    return items;
+  }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
+
+  return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100">
         <div className="text-center space-y-3">
           <Loader2 className="w-10 h-10 text-brand-600 animate-spin mx-auto" />
@@ -384,6 +418,38 @@ export default function AdminDashboardPage() {
       </div>
     );
   }
+
+  const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
+    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
+    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
+    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
+
+    const items: ClubCalendarSessionItem[] = [];
+    for (const sess of sessionsState.sessions) {
+      const statusNorm = String(sess.status || "").toLowerCase();
+      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
+      if (!sess.date) continue;
+
+      const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
+      const studentNames = sIds
+        .map((id) => studentMap.get(id)?.fullName)
+        .filter((n): n is string => Boolean(n));
+      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
+      const loc = locationMap.get(sess.locationId);
+      const coach = coachMap.get(sess.coachId);
+      const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
+      const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
+
+      items.push({
+        date: sess.date,
+        label: `Latihan • ${studentName}`,
+        timeText,
+        placeText: placeParts.join(" • "),
+        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
+      });
+    }
+    return items;
+  }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
 
   return (
     <main className="min-h-screen bg-slate-100 pb-20">
@@ -435,7 +501,39 @@ export default function AdminDashboardPage() {
                   : t.id === "progress-reports"
                   ? activeReportsCount
                   : 0;
-              return (
+              const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
+    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
+    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
+    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
+
+    const items: ClubCalendarSessionItem[] = [];
+    for (const sess of sessionsState.sessions) {
+      const statusNorm = String(sess.status || "").toLowerCase();
+      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
+      if (!sess.date) continue;
+
+      const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
+      const studentNames = sIds
+        .map((id) => studentMap.get(id)?.fullName)
+        .filter((n): n is string => Boolean(n));
+      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
+      const loc = locationMap.get(sess.locationId);
+      const coach = coachMap.get(sess.coachId);
+      const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
+      const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
+
+      items.push({
+        date: sess.date,
+        label: `Latihan • ${studentName}`,
+        timeText,
+        placeText: placeParts.join(" • "),
+        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
+      });
+    }
+    return items;
+  }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
+
+  return (
                 <button
                   key={t.id}
                   type="button"
@@ -692,7 +790,39 @@ export default function AdminDashboardPage() {
                   {filteredRegistrations.map((rec) => {
                     const waParentUrl = buildAdminContactParentWhatsAppUrl(rec);
 
-                    return (
+                    const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
+    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
+    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
+    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
+
+    const items: ClubCalendarSessionItem[] = [];
+    for (const sess of sessionsState.sessions) {
+      const statusNorm = String(sess.status || "").toLowerCase();
+      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
+      if (!sess.date) continue;
+
+      const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
+      const studentNames = sIds
+        .map((id) => studentMap.get(id)?.fullName)
+        .filter((n): n is string => Boolean(n));
+      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
+      const loc = locationMap.get(sess.locationId);
+      const coach = coachMap.get(sess.coachId);
+      const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
+      const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
+
+      items.push({
+        date: sess.date,
+        label: `Latihan • ${studentName}`,
+        timeText,
+        placeText: placeParts.join(" • "),
+        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
+      });
+    }
+    return items;
+  }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
+
+  return (
                       <tr key={rec.id} className="hover:bg-slate-50/70 transition">
                         <td className="py-4 px-6">
                           <span className="font-mono font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded text-[11px] border border-brand-200">
@@ -802,7 +932,39 @@ export default function AdminDashboardPage() {
               {filteredRegistrations.map((rec) => {
                 const waParentUrl = buildAdminContactParentWhatsAppUrl(rec);
 
-                return (
+                const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
+    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
+    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
+    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
+
+    const items: ClubCalendarSessionItem[] = [];
+    for (const sess of sessionsState.sessions) {
+      const statusNorm = String(sess.status || "").toLowerCase();
+      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
+      if (!sess.date) continue;
+
+      const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
+      const studentNames = sIds
+        .map((id) => studentMap.get(id)?.fullName)
+        .filter((n): n is string => Boolean(n));
+      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
+      const loc = locationMap.get(sess.locationId);
+      const coach = coachMap.get(sess.coachId);
+      const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
+      const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
+
+      items.push({
+        date: sess.date,
+        label: `Latihan • ${studentName}`,
+        timeText,
+        placeText: placeParts.join(" • "),
+        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
+      });
+    }
+    return items;
+  }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
+
+  return (
                   <div
                     key={rec.id}
                     className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"
@@ -1173,6 +1335,14 @@ export default function AdminDashboardPage() {
           </div>
         </Modal>
       )}
+
+      <ClubCalendarModal
+        open={adminCalendarOpen}
+        onClose={() => setAdminCalendarOpen(false)}
+        titleSubtitle="Semua Murid (Admin)"
+        syncedItems={adminSyncedCalendarItems}
+        testId="admin-calendar-modal"
+      />
 
       <Toast toast={toast} onClose={closeToast} />
     </main>
