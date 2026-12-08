@@ -1726,12 +1726,18 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 bg-slate-50 px-3 py-2 rounded-2xl border border-slate-200/80">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
-                      <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
-                      Tanggal hijau = Jadwal aktif / sinkron admin ({monthGreenDatesCount} hari di bulan ini)
-                    </span>
+                    <div className="flex flex-wrap items-center gap-3 font-semibold">
+                      <span className="inline-flex items-center gap-1.5 text-emerald-800">
+                        <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
+                        Hijau = Jadwal sinkron admin ({monthGreenDatesCount} hari)
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-rose-700">
+                        <span className="w-3 h-3 rounded-full bg-rose-500 inline-block" />
+                        Merah = Libur Nasional / Cuti Bersama
+                      </span>
+                    </div>
                     <span className="text-slate-500">
-                      Menunggu persetujuan tidak ditampilkan di kalender
+                      Menunggu persetujuan tidak masuk kalender
                     </span>
                   </div>
 
@@ -1746,6 +1752,9 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         return <div key={`empty-${idx}`} className="h-10 rounded-xl bg-transparent" />;
                       }
                       const hasGreen = byDateMap.has(c.isoDate);
+                      const dayInfo = getCalendarDayInfo(c.isoDate);
+                      const isRed = !hasGreen && Boolean(dayInfo?.isRedDate);
+                      const isIntlOnly = !hasGreen && Boolean(dayInfo && !dayInfo.isRedDate);
                       const isSelected = selectedCalDate === c.isoDate;
                       const isToday = todayIso === c.isoDate;
                       return (
@@ -1753,11 +1762,20 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                           key={c.isoDate}
                           type="button"
                           onClick={() => setSelectedCalDate(c.isoDate!)}
+                          title={dayInfo ? `${dayInfo.kind}: ${dayInfo.title}` : undefined}
                           className={`h-10 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition border ${
                             hasGreen
                               ? isSelected
                                 ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 shadow-sm"
                                 : "bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600 shadow-2xs"
+                              : isRed
+                              ? isSelected
+                                ? "bg-rose-600 text-white border-rose-700 ring-2 ring-rose-300 shadow-sm"
+                                : "bg-rose-500 hover:bg-rose-600 text-white border-rose-600 shadow-2xs"
+                              : isIntlOnly
+                              ? isSelected
+                                ? "bg-amber-100 text-amber-950 border-amber-500 ring-2 ring-amber-200"
+                                : "bg-amber-50/90 hover:bg-amber-100 text-amber-900 border-amber-300"
                               : isSelected
                               ? "bg-brand-50 text-brand-800 border-brand-400"
                               : isToday
@@ -1766,8 +1784,16 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                           }`}
                         >
                           <span>{c.day}</span>
-                          {hasGreen && (
-                            <span className={`w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? "bg-white" : "bg-emerald-100"}`} />
+                          {(hasGreen || isRed || isIntlOnly) && (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
+                                hasGreen
+                                  ? isSelected ? "bg-white" : "bg-emerald-100"
+                                  : isRed
+                                  ? isSelected ? "bg-white" : "bg-rose-100"
+                                  : "bg-amber-500"
+                              }`}
+                            />
                           )}
                         </button>
                       );
@@ -1783,6 +1809,36 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         {selectedSessions.length} jadwal tersinkron
                       </span>
                     </div>
+                    {(() => {
+                      const activeDayInfo = getCalendarDayInfo(selectedCalDate);
+                      if (!activeDayInfo) return null;
+                      return (
+                        <div
+                          className={`rounded-xl border px-3 py-2 text-xs space-y-0.5 ${
+                            activeDayInfo.isRedDate
+                              ? "bg-rose-50 border-rose-200 text-rose-950"
+                              : "bg-amber-50 border-amber-200 text-amber-950"
+                          }`}
+                          data-testid="calendar-holiday-detail"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold">{activeDayInfo.title}</span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                activeDayInfo.isRedDate
+                                  ? "bg-rose-200/80 text-rose-900"
+                                  : "bg-amber-200/80 text-amber-900"
+                              }`}
+                            >
+                              {activeDayInfo.isRedDate ? `Tanggal Merah • ${activeDayInfo.kind}` : `Peringatan ${activeDayInfo.kind}`}
+                            </span>
+                          </div>
+                          <p className="text-[11px] leading-relaxed opacity-90">
+                            <strong>Penjelasan:</strong> {activeDayInfo.reason}
+                          </p>
+                        </div>
+                      );
+                    })()}
                     {selectedSessions.length === 0 ? (
                       <p className="text-xs text-slate-500">
                         Tidak ada jadwal resmi/tersinkron admin pada tanggal ini (jadwal yang masih menunggu persetujuan belum masuk ke kalender).
