@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PROGRAMS } from "@/lib/constants";
+import { PROGRAMS, getAgeCategoryFromAge } from "@/lib/constants";
 import { RegistrationRecord } from "@/lib/types";
 import { saveRegistration, findRecentDuplicateRegistration } from "@/lib/server-db";
 
@@ -240,6 +240,7 @@ export async function POST(request: NextRequest) {
         fullName: fullName.trim(),
         birthDate: birthDate ? birthDate.trim() : "",
         age: parsedAge,
+        ageCategory: getAgeCategoryFromAge(parsedAge),
         parentName: parentName.trim(),
         parentWhatsapp: cleanPhone,
         program: selectedProgram.id,

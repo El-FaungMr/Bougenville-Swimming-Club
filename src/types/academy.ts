@@ -310,6 +310,7 @@ export interface ParentPortalOverview {
     remainingSessions: number;
   coachId?: string;
     preferredPool?: string;
+    ageCategory?: string;
     upcomingSessions: Array<{
       id: string;
       title: string;

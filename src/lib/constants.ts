@@ -239,3 +239,17 @@ export const REGISTRATION_STATUSES = [
 
 /** Status pendaftaran setelah dikonversi menjadi murid (Fase 2). */
 export const REGISTRATION_ACCEPTED_STATUS = "Diterima" as const;
+
+export type AutoAgeProgram = "Baby" | "Kids" | "Adult";
+
+export function getAgeCategoryFromAge(age: number): AutoAgeProgram {
+  if (!Number.isFinite(age) || age < 5) return "Baby";
+  if (age <= 12) return "Kids";
+  return "Adult";
+}
+
+export function getPackageDefaultSessions(programId: string): number {
+  if (programId === "reguler-3") return 3;
+  if (programId === "reguler-4") return 4;
+  return 4;
+}

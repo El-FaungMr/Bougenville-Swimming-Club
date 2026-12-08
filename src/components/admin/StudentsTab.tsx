@@ -15,6 +15,7 @@ import {
   getAgeCategory,
 } from "@/types/academy";
 import type { AdminRequest } from "./academy-client";
+import { getAgeCategoryFromAge } from "@/lib/constants";
 import { waLink } from "./academy-client";
 import {
   Badge,
@@ -391,7 +392,7 @@ export default function StudentsTab({
               <input type="date" className={inputClass} value={form.birthDate} onChange={(e) => set("birthDate", e.target.value)} data-testid="student-form-birthdate-input" />
             </Field>
             <Field label="Usia (tahun)">
-              <input type="number" min={1} max={100} inputMode="numeric" className={inputClass} value={form.age} onChange={(e) => set("age", e.target.value)} data-testid="student-form-age-input" />
+              <input type="number" min={1} max={100} inputMode="numeric" className={inputClass} value={form.age} onChange={(e) => { const val = e.target.value; const num = Number(val); setForm((prev) => prev ? { ...prev, age: val, ...(val.trim() !== "" && Number.isFinite(num) && num > 0 ? { program: getAgeCategoryFromAge(num) } : {}) } : prev); }} data-testid="student-form-age-input" />
             </Field>
             <Field label="Jenis kelamin">
               <select className={inputClass} value={form.gender} onChange={(e) => set("gender", e.target.value)} data-testid="student-form-gender-select">

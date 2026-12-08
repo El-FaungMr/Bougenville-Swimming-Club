@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { PROGRAMS, SWIMMING_LEVELS, CLUB_INFO } from "@/lib/constants";
+import { PROGRAMS, SWIMMING_LEVELS, CLUB_INFO, getAgeCategoryFromAge } from "@/lib/constants";
 import { RegistrationInput, RegistrationRecord } from "@/lib/types";
 import { buildRegistrationWhatsAppUrl } from "@/lib/whatsapp";
 import {
@@ -73,6 +73,7 @@ export default function RegistrationForm() {
   };
 
   const selectedProgramObj = PROGRAMS.find((p) => p.id === formData.program);
+  const autoAgeCategory = getAgeCategoryFromAge(Number(formData.age) || 7);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -484,7 +485,7 @@ export default function RegistrationForm() {
           {/* Program Selection Cards */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-              Pilih Program Renang <span className="text-rose-500 font-bold ml-0.5">*</span>
+              Pilihan Paket Latihan (Kuota & Pola Pendampingan) <span className="text-rose-500 font-bold ml-0.5">*</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {PROGRAMS.map((prog) => {

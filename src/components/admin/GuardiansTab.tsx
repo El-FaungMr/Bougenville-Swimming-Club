@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Copy, Edit, ExternalLink, Loader2, MapPin, Phone, PlusCircle, Search, Share2, Trash2, Users } from "lucide-react";
 import type { Guardian, Student } from "@/types/academy";
 import type { AdminRequest } from "./academy-client";
+import { getAgeCategoryFromAge } from "@/lib/constants";
 import { waLink } from "./academy-client";
 import { btn, ConfirmDialog, Field, FormError, inputClass, Modal, StateBlock } from "./ui";
 
@@ -206,6 +207,21 @@ export default function GuardiansTab({
                     <h3 className="text-base font-extrabold text-slate-900 truncate" data-testid="guardian-name">{g.fullName}</h3>
                     <p className="text-xs font-mono text-slate-500" data-testid="guardian-phone">{g.phone}</p>
                     {g.email && <p className="text-xs text-slate-500 truncate">{g.email}</p>}
+                    {(() => {
+                      const linked = students.filter((s) => s.guardianId === g.id);
+                      if (linked.length === 0) return null;
+                      const summary = linked
+                        .map((s) => {
+                          const cat = s.ageCategory || (typeof s.age === "number" ? getAgeCategoryFromAge(s.age) : s.program);
+                          return `${s.fullName} (${cat})`;
+                        })
+                        .join(" • ");
+                      return (
+                        <p className="text-[11px] text-slate-600 mt-1 truncate" data-testid="guardian-student-summary">
+                          Program / Kategori: <strong className="text-slate-800">{summary}</strong>
+                        </p>
+                      );
+                    })()}
                   </div>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-50 text-brand-800 text-[11px] font-bold border border-brand-200 flex-shrink-0" data-testid="guardian-student-count">
                     <Users className="w-3.5 h-3.5" /> {n} murid

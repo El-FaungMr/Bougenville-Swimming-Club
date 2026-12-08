@@ -1,4 +1,5 @@
 "use client";
+import { getAgeCategoryFromAge } from "@/lib/constants";
 
 import Link from "next/link";
 
@@ -386,7 +387,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                       {currentStudent.fullName}
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Program: <strong className="text-slate-700">{currentStudent.program}</strong> • Level:{" "}
+                      Kategori / Program: <strong className="text-slate-700">{(currentStudent as { ageCategory?: string; age?: number; program: string }).ageCategory || (typeof (currentStudent as { age?: number }).age === "number" ? getAgeCategoryFromAge((currentStudent as { age?: number }).age!) : currentStudent.program)}</strong> • Paket/Jalur: <strong className="text-slate-700">{currentStudent.program}</strong> • Level:{" "}
                       <strong className="text-slate-700">{currentStudent.level}</strong> • Status:{" "}
                       <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
                         {currentStudent.status}

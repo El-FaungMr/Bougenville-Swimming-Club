@@ -6,6 +6,7 @@ export interface RegistrationInput {
   fullName: string;
   birthDate: string; // YYYY-MM-DD
   age: number;
+  ageCategory?: string;
   parentName: string;
   parentWhatsapp: string;
   program: "reguler-3" | "reguler-4" | "private";
