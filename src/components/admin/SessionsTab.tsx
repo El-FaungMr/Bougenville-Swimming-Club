@@ -193,6 +193,7 @@ export default function SessionsTab({
   onOpenProgressReport?: (studentId: string) => void;
 }) {
   const { sessions, loading, error, reload } = sessionsState;
+  const [sessionStudentQuery, setSessionStudentQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editing, setEditing] = useState<TrainingSession | "new" | null>(null);
   const [form, setForm] = useState<SessionForm | null>(null);
@@ -304,7 +305,7 @@ export default function SessionsTab({
     });
   }, [students, pickerQuery, pickerProgram, form?.studentIds]);
 
-  const openForm = (target: TrainingSession | "new") => {
+  const openForm = (target: "new" | TrainingSession, presetStudentId?: string) => {
     setFormError(null);
     setPickerQuery("");
     setPickerProgram("all");
@@ -320,7 +321,7 @@ export default function SessionsTab({
         program: "Kids",
         status: "pending_guardian",
         notes: "",
-        studentIds: [],
+        studentIds: presetStudentId ? [presetStudentId] : [],
       });
     } else {
       setEditing(target);
@@ -460,6 +461,7 @@ export default function SessionsTab({
           </p>
         </div>
         <div className="flex gap-2">
+          <input type="text" value={sessionStudentQuery} onChange={(e) => setSessionStudentQuery(e.target.value)} placeholder="Cari siswa / wali..." className={`${inputClass} w-48 sm:w-56`} data-testid="session-student-search" />
           <select className={`${inputClass} w-auto`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} data-testid="session-status-filter">
             <option value="all">Semua Status</option>
             {SESSION_STATUSES.map((s) => <option key={s} value={s}>{SESSION_STATUS_LABEL[s]}</option>)}
@@ -697,19 +699,93 @@ export default function SessionsTab({
         emptyText={sessions.length ? "Ubah filter status." : "Buat jadwal pertama: pilih tanggal, jam, kolam, pelatih, dan peserta."}
         onRetry={reload}
       >
-        <div className="space-y-6">
-          {upcoming.length > 0 && (
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-brand-700">Hari ini & mendatang</h3>
-              <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3" data-testid="session-list-upcoming">{upcoming.map(renderCard)}</ul>
-            </div>
-          )}
-          {past.length > 0 && (
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Sebelumnya</h3>
-              <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3" data-testid="session-list-past">{past.filter((s) => isSessionWithin48Hours(s.date, s.endTime, s.updatedAt)).map(renderCard)}</ul>
-            </div>
-          )}
+                <div className="space-y-4" data-testid="sessions-by-student-grid">
+          {(() => {
+            const q = sessionStudentQuery.trim().toLowerCase();
+            const matchingSessions = [...upcoming, ...past.filter((s) => isSessionWithin48Hours(s.date, s.endTime, s.updatedAt))];
+            const visibleStudents = students.filter((st) => {
+              const gd = guardianById.get(st.guardianId);
+              const matchQ =
+                !q ||
+                st.fullName.toLowerCase().includes(q) ||
+                (st.nickname || "").toLowerCase().includes(q) ||
+                (gd?.fullName || "").toLowerCase().includes(q);
+              if (!matchQ) return false;
+              if (statusFilter === "all") return true;
+              return matchingSessions.some((s) => Array.isArray(s.studentIds) && s.studentIds.includes(st.id));
+            });
+
+            if (visibleStudents.length === 0) {
+              return (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+                  Tidak ada kartu siswa yang cocok dengan filter atau pencarian saat ini.
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {visibleStudents.map((st) => {
+                  const gd = guardianById.get(st.guardianId);
+                  const studentSessions = matchingSessions.filter(
+                    (s) => Array.isArray(s.studentIds) && s.studentIds.includes(st.id)
+                  );
+
+                  return (
+                    <div
+                      key={st.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm flex flex-col justify-between"
+                      data-testid={`session-student-card-${st.id}`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                          <div className="min-w-0">
+                            <h3 className="text-base font-extrabold text-slate-900 truncate">{st.fullName}</h3>
+                            <p className="text-xs text-slate-500 mt-0.5 truncate">
+                              Wali: <strong className="text-slate-700">{gd?.fullName || "-"}</strong> • {st.program} ({st.level})
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 ${
+                              (st.remainingSessions ?? 0) <= 0
+                                ? "bg-rose-100 text-rose-700 border border-rose-200"
+                                : "bg-emerald-100 text-emerald-700 border border-emerald-200"
+                            }`}
+                          >
+                            Sisa {st.remainingSessions ?? 0} Sesi
+                          </span>
+                        </div>
+
+                        {studentSessions.length > 0 ? (
+                          <ul className="space-y-2.5 max-h-96 overflow-y-auto pr-0.5">
+                            {studentSessions.map(renderCard)}
+                          </ul>
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-500 text-center">
+                            Belum ada jadwal latihan pada filter ini untuk {st.fullName}.
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-400">
+                          {studentSessions.length} sesi tampil
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openForm("new", st.id)}
+                          className={`${btn.secondary} py-1.5 px-3 text-xs`}
+                          data-testid={`add-session-for-student-${st.id}`}
+                        >
+                          <PlusCircle className="w-3.5 h-3.5" /> + Jadwal
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       </StateBlock>
 
