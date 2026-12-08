@@ -974,7 +974,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         <div className="space-y-0.5">
                           <p className="text-xs font-bold text-slate-900">{att.title}</p>
                           <p className="text-[11px] text-slate-500">
-                            {formatDate(att.date)} • {att.startTime}-{att.endTime} • {att.locationName}
+                            {formatDate(att.date)} • {att.startTime}-{att.endTime} • {att.locationName}{(att as { coachName?: string }).coachName ? ` • Pelatih ${(att as { coachName?: string }).coachName}` : ""}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
