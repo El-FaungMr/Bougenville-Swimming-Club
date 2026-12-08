@@ -429,6 +429,18 @@ export default function AdminDashboardPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAdminCalendarOpen(true)}
+                aria-label="Buka Kalender Jadwal Admin"
+                title="Kalender Jadwal & Tanggal Merah"
+                data-testid="admin-calendar-hamburger-button"
+                className="p-2 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300 transition flex flex-col items-center justify-center gap-1 shrink-0"
+              >
+                <span className="block w-4 h-0.5 rounded-full bg-slate-400" />
+                <span className="block w-4 h-0.5 rounded-full bg-slate-400" />
+                <span className="block w-4 h-0.5 rounded-full bg-slate-400" />
+              </button>
               <Logo variant="light" size="sm" />
               <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-brand-800 text-cyan-300 text-xs font-bold">
                 Admin Panel
