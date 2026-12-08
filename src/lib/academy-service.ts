@@ -1345,6 +1345,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
             startTime: sess?.startTime || "",
             endTime: sess?.endTime || "",
             locationName: sess ? (locationMap.get(sess.locationId) || "Kolam Renang") : "Kolam Renang",
+            coachName: sess ? (coachMap.get(sess.coachId) || "Pelatih") : "Pelatih",
             status: a.status,
             sessionDeducted: a.sessionDeducted,
           };
