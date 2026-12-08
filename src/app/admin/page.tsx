@@ -458,7 +458,7 @@ export default function AdminDashboardPage() {
         </div>
       </nav>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-1 space-y-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-1 space-y-5">
         {activeTab === "students" && (
           <StudentsTab
             students={academy.state.students.items}
