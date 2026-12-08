@@ -7,6 +7,7 @@ import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 
 export default function MainLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin");
   const isRapor = pathname?.startsWith("/rapor");
   const isWali = pathname?.startsWith("/wali");
   const isAktivasi = pathname?.startsWith("/aktivasi-wali");
