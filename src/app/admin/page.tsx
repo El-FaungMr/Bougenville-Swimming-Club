@@ -472,37 +472,6 @@ export default function AdminDashboardPage() {
                   : t.id === "progress-reports"
                   ? activeReportsCount
                   : 0;
-              const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
-    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
-    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
-    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
-
-    const items: ClubCalendarSessionItem[] = [];
-    for (const sess of sessionsState.sessions) {
-      const statusNorm = String(sess.status || "").toLowerCase();
-      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
-      if (!sess.date) continue;
-
-      const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
-      const studentNames = sIds
-        .map((id) => studentMap.get(id)?.fullName)
-        .filter((n): n is string => Boolean(n));
-      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
-      const loc = locationMap.get(sess.locationId);
-      const coach = coachMap.get(sess.coachId);
-      const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
-      const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
-
-      items.push({
-        date: sess.date,
-        label: `Latihan • ${studentName}`,
-        timeText,
-        placeText: placeParts.join(" • "),
-        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
-      });
-    }
-    return items;
-  }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
 
   return (
                 <button
