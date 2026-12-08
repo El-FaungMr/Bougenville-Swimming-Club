@@ -415,7 +415,7 @@ export default function AdminDashboardPage() {
       </header>
 
       {/* Navigasi Tab (Fase 3) */}
-      <nav className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-36 z-30" aria-label="Menu dashboard">
+      <nav className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-16 z-40" aria-label="Menu dashboard">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2" role="tablist">
             {TABS.map((t) => {
