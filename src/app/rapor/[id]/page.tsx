@@ -192,7 +192,7 @@ export default function RaporClientPage() {
               <p className="text-xs font-bold text-slate-800">Head Coach BSC Karawang</p>
               
               {/* Ruang kosong bersih setinggi h-16 tanpa gambar tanda tangan digital */}
-              <div className="h-16 w-full flex items-center justify-center"></div>
+              <div className="h-16 w-full flex items-center justify-center"><img src="/TTDfahd.jpg" alt="Tanda Tangan Head Coach" className="h-16 w-auto object-contain mix-blend-multiply" /></div>
 
               <div className="border-b-2 border-slate-900 pb-1">
                 <p className="font-extrabold text-sm text-slate-900">Fahd Maulana Malik Akbar</p>

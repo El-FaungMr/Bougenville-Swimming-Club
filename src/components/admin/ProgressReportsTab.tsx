@@ -155,6 +155,41 @@ export default function ProgressReportsTab({
     });
   }, [students, guardianById, query, filterExhausted]);
 
+  const coachNameById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of coaches) m.set(c.id, c.fullName);
+    return m;
+  }, [coaches]);
+
+  const getCompletedSessionsForStudent = useCallback(
+    (studentId: string) => {
+      return sessions
+        .filter((s) => Array.isArray(s.studentIds) && s.studentIds.includes(studentId) && s.status === "completed")
+        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime))
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          date: s.date,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          locationName: (s as any).locationName || "Kolam Renang",
+          coachName: coachNameById.get(s.coachId) || "Fahd Maulana Malik Akbar",
+        }));
+    },
+    [sessions, coachNameById]
+  );
+
+  const isStudentSessionsFinished = useCallback(
+    (student: Student) => {
+      const remaining = student.remainingSessions ?? 0;
+      const hasOpenSessions = sessions.some(
+        (s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && (s.status === "scheduled" || s.status === "pending_guardian")
+      );
+      return remaining <= 0 && !hasOpenSessions;
+    },
+    [sessions]
+  );
+
   const openCreateModal = (student: Student) => {
     setActiveStudentForModal(student);
     setEditingReport(null);
@@ -399,7 +434,7 @@ export default function ProgressReportsTab({
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => window.open(rep.reportPdfUrl || `/rapor/${rep.id}`, "_blank")}
+                                onClick={() => downloadProgressReportPdf(student, rep, guardian, coaches.find((c) => c.id === rep.coachId), getCompletedSessionsForStudent(student.id))}
                                 className="px-2 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
                                 data-testid={`download-pdf-${rep.id}`}
                               >
@@ -449,17 +484,7 @@ export default function ProgressReportsTab({
                   )}
                 </div>
 
-                <div className="pt-1 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400">Bisa dibuat kapan saja</span>
-                  <button
-                    type="button"
-                    onClick={() => openCreateModal(student)}
-                    className={btn.primary}
-                    data-testid={`create-report-btn-${student.id}`}
-                  >
-                    <PlusCircle className="w-4 h-4" /> Laporan Baru
-                  </button>
-                </div>
+                <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-2"><span className="text-[11px] text-slate-500">{isStudentSessionsFinished(student) ? "Semua sesi selesai • Siap buat laporan" : "Terkunci hingga semua sesi selesai"}</span><button type="button" disabled={!isStudentSessionsFinished(student)} onClick={() => openCreateModal(student)} className={`${btn.primary} disabled:opacity-50 disabled:cursor-not-allowed`} data-testid={`create-report-btn-${student.id}`}><PlusCircle className="w-4 h-4" /> {isStudentSessionsFinished(student) ? "Laporan Selesai" : "Terkunci"}</button></div>
               </div>
             );
           })}
