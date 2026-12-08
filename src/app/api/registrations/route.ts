@@ -135,6 +135,9 @@ export async function POST(request: NextRequest) {
       program,
       swimmingLevel,
       preferredSchedule,
+      gender,
+      gentleAdaptation,
+      intensiveSupport,
       notes,
       agreePrivacy,
     } = body;
@@ -147,6 +150,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (gender !== "male" && gender !== "female") {
+      return NextResponse.json(
+        { error: "Silakan pilih jenis kelamin atlet." },
+        { status: 400 }
+      );
+    }
     const parsedAge = parseInt(age, 10);
     if (isNaN(parsedAge) || parsedAge < 3 || parsedAge > 80) {
       return NextResponse.json(
@@ -241,6 +250,7 @@ export async function POST(request: NextRequest) {
         birthDate: birthDate ? birthDate.trim() : "",
         age: parsedAge,
         ageCategory: getAgeCategoryFromAge(parsedAge),
+        gender: gender as "male" | "female",
         parentName: parentName.trim(),
         parentWhatsapp: cleanPhone,
         program: selectedProgram.id,
@@ -248,6 +258,8 @@ export async function POST(request: NextRequest) {
         priceDisplay: selectedProgram.priceDisplay,
         swimmingLevel: swimmingLevel as "pemula" | "menengah" | "mahir",
         preferredSchedule: preferredSchedule.trim(),
+        gentleAdaptation: gentleAdaptation === true,
+        intensiveSupport: intensiveSupport === true,
         notes: notes && typeof notes === "string" ? notes.trim() : "",
         agreePrivacy: true,
         status: "Baru",

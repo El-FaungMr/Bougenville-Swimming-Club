@@ -12,7 +12,7 @@ import CoachesLocationsTab from "@/components/admin/CoachesLocationsTab";
 import SessionsTab, { useSessions } from "@/components/admin/SessionsTab";
 import ProgressReportsTab from "@/components/admin/ProgressReportsTab";
 import ClubCalendarModal, { type ClubCalendarSessionItem } from "@/components/shared/ClubCalendarModal";
-import { btn, Field, FormError, GENDER_LABEL, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
+import { btn, Field, FormError, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
 import {
@@ -55,7 +55,6 @@ const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[]
   { id: "progress-reports", label: "Laporan Perkembangan", short: "Laporan", icon: FileText },
 ];
 
-const GENDER_OPTIONS = ["unspecified", "male", "female"] as const;
 
 /** Pendaftar yang belum dikonversi menjadi murid. */
 const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
@@ -92,7 +91,6 @@ export default function AdminDashboardPage() {
   const [progressReportTargetStudentId, setProgressReportTargetStudentId] = useState<string | null>(null);
   const [activeReportsCount, setActiveReportsCount] = useState<number>(0);
   const [convertTarget, setConvertTarget] = useState<RegistrationRecord | null>(null);
-  const [convertGender, setConvertGender] = useState<string>("unspecified");
   const [convertNickname, setConvertNickname] = useState("");
   const [convertLoading, setConvertLoading] = useState(false);
   const [convertError, setConvertError] = useState<string | null>(null);
@@ -310,7 +308,6 @@ export default function AdminDashboardPage() {
   // 7. Konversi pendaftar menjadi murid aktif (Fase 2 API: POST /api/admin/registrations/[id]/convert)
   const openConvert = (record: RegistrationRecord) => {
     setConvertTarget(record);
-    setConvertGender("unspecified");
     setConvertNickname("");
     setConvertError(null);
   };
@@ -322,7 +319,7 @@ export default function AdminDashboardPage() {
     const res = await adminRequest<ConvertRegistrationResult>(
       "POST",
       `/api/admin/registrations/${encodeURIComponent(convertTarget.id)}/convert`,
-      { gender: convertGender, ...(convertNickname.trim() ? { nickname: convertNickname.trim() } : {}) }
+      { ...(convertNickname.trim() ? { nickname: convertNickname.trim() } : {}) }
     );
     setConvertLoading(false);
     if (!res.ok || !res.data) {
@@ -996,6 +993,9 @@ export default function AdminDashboardPage() {
                 <p className="text-slate-600">
                   Level Kemampuan: <strong>{selectedRecord.swimmingLevel}</strong>
                 </p>
+                <p className="text-slate-600">
+                  Jenis Kelamin: <strong>{selectedRecord.gender === "male" ? "Laki-laki" : selectedRecord.gender === "female" ? "Perempuan" : "Belum diisi"}</strong>
+                </p>
               </div>
 
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-2">
@@ -1023,6 +1023,23 @@ export default function AdminDashboardPage() {
                 <p className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
                   Program & Preferensi
                 </p>
+                <div className="pt-2">
+                  <p className="font-bold text-slate-700 mb-1">
+                    Kebutuhan Pendampingan & Kenyamanan Belajar
+                  </p>
+                  {selectedRecord.gentleAdaptation || selectedRecord.intensiveSupport ? (
+                    <ul className="list-disc pl-5 text-slate-600 space-y-1">
+                      {selectedRecord.gentleAdaptation && (
+                        <li>Adaptasi Kenyamanan & Perhatian Medis Ringan</li>
+                      )}
+                      {selectedRecord.intensiveSupport && (
+                        <li>Pendampingan Individual Intensif (Fokus & Ritme Khusus)</li>
+                      )}
+                    </ul>
+                  ) : (
+                    <p className="text-slate-500">Tidak ada kebutuhan pendampingan tambahan.</p>
+                  )}
+                </div>
                 <p className="text-slate-800">
                   Program: <strong>{selectedRecord.programTitle}</strong> "” {selectedRecord.priceDisplay}
                 </p>
@@ -1212,13 +1229,6 @@ export default function AdminDashboardPage() {
             Private â†’ 0), lalu mengubah status pendaftaran menjadi <strong>Diterima</strong>.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Jenis kelamin">
-              <select className={inputClass} value={convertGender} onChange={(e) => setConvertGender(e.target.value)} data-testid="convert-gender-select">
-                {GENDER_OPTIONS.map((g) => (
-                  <option key={g} value={g}>{GENDER_LABEL[g]}</option>
-                ))}
-              </select>
-            </Field>
             <Field label="Nama panggilan (opsional)">
               <input className={inputClass} value={convertNickname} onChange={(e) => setConvertNickname(e.target.value)} data-testid="convert-nickname-input" />
             </Field>

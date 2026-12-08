@@ -1,4 +1,4 @@
-import crypto from "crypto";
+﻿import crypto from "crypto";
 import type { DocumentReference, Firestore, Query, Transaction } from "firebase-admin/firestore";
 import { getAdminFirestore } from "./firebase-admin";
 import { REGISTRATION_ACCEPTED_STATUS } from "./constants";
@@ -32,7 +32,7 @@ import {
 } from "@/types/academy"; import type { Location as AcademyLocation, ScheduleRequest, ScheduleRequestSlot, ScheduleRequestStatus } from "@/types/academy";
 
 /**
- * Service layer server-side BSC Academy (Fase 2) — Firebase Admin SDK.
+ * Service layer server-side BSC Academy (Fase 2) â€” Firebase Admin SDK.
  * Hanya dipanggil dari API route admin yang sudah lolos `verifyAdminRequest`.
  */
 
@@ -506,7 +506,6 @@ const SESSIONS_BY_PACKAGE: Record<string, number> = {
 };
 
 export interface ConvertOptions {
-  gender?: string;
   nickname?: string;
 }
 
@@ -516,15 +515,9 @@ function parseConvertOptions(body: unknown): ConvertOptions {
     throw new AcademyError(400, "Body permintaan harus berupa objek JSON.");
   }
   const b = body as Record<string, unknown>;
-  const unknownKeys = Object.keys(b).filter((k) => k !== "gender" && k !== "nickname");
+  const unknownKeys = Object.keys(b).filter((k) => k !== "nickname");
   if (unknownKeys.length) throw new AcademyError(400, `Field tidak dikenal: ${unknownKeys.join(", ")}.`);
   const opts: ConvertOptions = {};
-  if (b.gender !== undefined) {
-    if (typeof b.gender !== "string" || !(GENDERS as readonly string[]).includes(b.gender)) {
-      throw new AcademyError(400, `Jenis kelamin harus salah satu dari: ${GENDERS.join(", ")}.`);
-    }
-    opts.gender = b.gender;
-  }
   if (b.nickname !== undefined) {
     if (typeof b.nickname !== "string" || b.nickname.trim().length > 50) {
       throw new AcademyError(400, "Nama panggilan maksimal 50 karakter.");
@@ -624,7 +617,7 @@ export async function convertRegistrationToStudent(
     const ageCategory = getAgeCategory(age);
     const sRef = db.collection(ACADEMY_COLLECTIONS.students).doc();
     const sNickname = (opts.nickname || regAny.nickname || "").trim();
-    const sGender = (opts.gender || regAny.gender || "unspecified").trim();
+    const sGender = reg.gender === "male" || reg.gender === "female" ? reg.gender : "unspecified";
     const sAddress = (regAny.address || gAddress || "").trim();
     const sPreferredPool = (regAny.preferredPool || reg.preferredSchedule || "").trim();
 
@@ -635,7 +628,7 @@ export async function convertRegistrationToStudent(
       birthDate: reg.birthDate || "",
       age,
       ageCategory,
-      gender: sGender as any,
+      gender: sGender,
       address: sAddress,
       preferredPool: sPreferredPool,
       guardianId: guardian.id,
@@ -673,7 +666,7 @@ const sessionsCol = (db: Firestore) => db.collection(SESSION_COLLECTIONS.trainin
 const attendanceCol = (db: Firestore) => db.collection(SESSION_COLLECTIONS.attendance);
 const studentsCol = (db: Firestore) => db.collection(ACADEMY_COLLECTIONS.students);
 
-/** ID absensi deterministik: satu dokumen per (sesi, murid) → idempoten. */
+/** ID absensi deterministik: satu dokumen per (sesi, murid) â†’ idempoten. */
 export const attendanceId = (sessionId: string, studentId: string) => `${sessionId}_${studentId}`;
 
 const SESSION_FIELDS = ["title", "date", "startTime", "endTime", "locationId", "coachId", "program", "studentIds", "status", "notes"];
@@ -898,10 +891,10 @@ export async function listAttendance(sessionId: string): Promise<{ session: Trai
 
 /**
  * Simpan absensi seluruh/sebagian peserta satu sesi dalam satu transaksi (idempoten):
- * - berubah menjadi `present` & belum dipotong → kuota −1 (min 0), `sessionDeducted = true`
+ * - berubah menjadi `present` & belum dipotong â†’ kuota âˆ’1 (min 0), `sessionDeducted = true`
  *   (bila kuota sudah 0 tidak dipotong; dilaporkan di `quotaExhausted`)
- * - dikoreksi dari hadir ke `excused`/`absent` & sudah dipotong → kuota +1, `sessionDeducted = false`
- * - status sama dengan sebelumnya → kuota tidak berubah (simpan ulang aman)
+ * - dikoreksi dari hadir ke `excused`/`absent` & sudah dipotong â†’ kuota +1, `sessionDeducted = false`
+ * - status sama dengan sebelumnya â†’ kuota tidak berubah (simpan ulang aman)
  * Jadwal `scheduled` otomatis menjadi `completed`.
  */
 export async function saveAttendance(sessionId: string, body: unknown, actorEmail: string): Promise<SaveAttendanceResult> {

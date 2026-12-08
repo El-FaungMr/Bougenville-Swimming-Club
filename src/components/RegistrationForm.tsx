@@ -31,6 +31,7 @@ export default function RegistrationForm() {
     fullName: "",
     birthDate: "",
     age: 7,
+    gender: undefined,
     parentName: "",
     parentWhatsapp: "",
     program: (["reguler-3", "reguler-4", "private"].includes(initialProgram)
@@ -113,6 +114,10 @@ export default function RegistrationForm() {
       setErrorMessage("Usia atlet harus antara 3 hingga 80 tahun.");
       return;
     }
+    if (formData.gender !== "male" && formData.gender !== "female") {
+      setErrorMessage("Silakan pilih jenis kelamin atlet.");
+      return;
+    }
     if (!formData.parentName.trim()) {
       setErrorMessage("Silakan masukkan nama orang tua atau wali.");
       return;
@@ -140,6 +145,7 @@ export default function RegistrationForm() {
         fullName: formData.fullName.trim(),
         birthDate: formData.birthDate ? formData.birthDate.trim() : "",
         age: Number(formData.age),
+        gender: formData.gender,
         parentName: formData.parentName.trim(),
         parentWhatsapp: cleanPhone,
         program: selectedProgramObj.id,
@@ -147,6 +153,8 @@ export default function RegistrationForm() {
         priceDisplay: activePriceDisplay,
         swimmingLevel: formData.swimmingLevel,
         preferredSchedule: formData.preferredSchedule.trim(),
+        gentleAdaptation,
+        intensiveSupport,
         notes: combinedNotes,
         agreePrivacy: true,
         status: "Baru",
@@ -164,6 +172,8 @@ export default function RegistrationForm() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...formData,
+            gentleAdaptation,
+            intensiveSupport,
             notes: combinedNotes,
             website_hp: honeypot,
           }),
@@ -273,6 +283,7 @@ export default function RegistrationForm() {
                   fullName: "",
                   birthDate: "",
                   age: 7,
+                  gender: undefined,
                   parentName: "",
                   parentWhatsapp: "",
                   program: "reguler-4",
@@ -423,6 +434,26 @@ export default function RegistrationForm() {
                   )
                 </p>
               )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="gender"
+                className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+              >
+                Jenis Kelamin <span className="text-rose-500">*</span>
+              </label>
+              <select
+                id="gender"
+                required
+                value={formData.gender || ""}
+                onChange={(e) => setFormData({ ...formData, gender: e.target.value as "male" | "female" })}
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm bg-white"
+              >
+                <option value="">Pilih jenis kelamin</option>
+                <option value="male">Laki-laki</option>
+                <option value="female">Perempuan</option>
+              </select>
             </div>
           </div>
         </div>

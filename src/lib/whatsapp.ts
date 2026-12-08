@@ -5,15 +5,19 @@ export function buildRegistrationWhatsAppUrl(record: {
   id: string;
   fullName: string;
   age: number;
+  gender?: string;
   parentName: string;
   programTitle: string;
   priceDisplay: string;
   swimmingLevel: string;
   preferredSchedule: string;
+  gentleAdaptation?: boolean;
+  intensiveSupport?: boolean;
   notes?: string;
 }): string {
   const levelObj = SWIMMING_LEVELS.find((l) => l.id === record.swimmingLevel);
   const levelText = levelObj ? levelObj.label : record.swimmingLevel;
+  const genderText = record.gender === "male" ? "Laki-laki" : record.gender === "female" ? "Perempuan" : "-";
 
   const lines = [
     `*PENDAFTARAN ATLET BARU - ${CLUB_INFO.name.toUpperCase()}*`,
@@ -22,6 +26,7 @@ export function buildRegistrationWhatsAppUrl(record: {
     `*No. Registrasi:* ${record.id}`,
     `*Nama Atlet:* ${record.fullName}`,
     `*Usia:* ${record.age} Tahun`,
+    `*Jenis Kelamin:* ${genderText}`,
     `*Nama Orang Tua / Wali:* ${record.parentName}`,
     `*Pilihan Program:* ${record.programTitle}`,
     `*Estimasi Biaya:* ${record.priceDisplay}`,
@@ -29,8 +34,15 @@ export function buildRegistrationWhatsAppUrl(record: {
     `*Preferensi Jadwal:* ${record.preferredSchedule}`,
   ];
 
+  const supportList: string[] = [];
+  if (record.gentleAdaptation) supportList.push("Adaptasi Kenyamanan & Perhatian Medis Ringan");
+  if (record.intensiveSupport) supportList.push("Pendampingan Individual Intensif");
+  if (supportList.length > 0) {
+    lines.push(`*Kebutuhan Pendampingan:* ${supportList.join(" + ")}`);
+  }
+
   if (record.notes && record.notes.trim()) {
-    lines.push(`*Pendampingan & Catatan Pelatih:* ${record.notes.trim()}`);
+    lines.push(`*Catatan Pelatih:* ${record.notes.trim()}`);
   }
 
   lines.push("");

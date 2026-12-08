@@ -7,11 +7,14 @@ export interface RegistrationInput {
   birthDate: string; // YYYY-MM-DD
   age: number;
   ageCategory?: string;
+  gender?: "male" | "female";
   parentName: string;
   parentWhatsapp: string;
   program: "reguler-3" | "reguler-4" | "private";
   swimmingLevel: "pemula" | "menengah" | "mahir";
   preferredSchedule: string;
+  gentleAdaptation?: boolean;
+  intensiveSupport?: boolean;
   notes?: string;
   agreePrivacy: boolean;
 }
