@@ -971,11 +971,16 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         data-testid={`portal-attendance-${att.sessionId}`}
                       >
-                        <div className="space-y-0.5">
-                          <p className="text-xs font-bold text-slate-900">{att.title}</p>
+                                                <div className="space-y-1">
+                          <p className="text-xs font-bold text-slate-900">🏊‍♂️ {att.title}</p>
                           <p className="text-[11px] text-slate-500">
-                            {formatDate(att.date)} • {att.startTime}-{att.endTime} • {att.locationName}{(att as { coachName?: string }).coachName ? ` • Pelatih ${(att as { coachName?: string }).coachName}` : ""}
+                            📅 {formatDate(att.date)} • ⏰ {att.startTime}-{att.endTime} • 📍 {att.locationName}
                           </p>
+                          {(att as { coachName?: string }).coachName && (
+                            <p className="text-[11px] font-medium text-slate-600">
+                              🏅 Pelatih {(att as { coachName?: string }).coachName}
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${badge.cls}`}>
