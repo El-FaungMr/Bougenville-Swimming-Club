@@ -346,7 +346,9 @@ export default function SessionsTab({
   const toggleStudent = (id: string) =>
     setForm((f) => {
       if (!f) return f;
+      const st = studentById.get(id);
       const exists = f.studentIds.includes(id);
+      if (!exists && editing === "new" && (st?.remainingSessions ?? 0) <= 0) return f;
       return { ...f, studentIds: exists ? f.studentIds.filter((x) => x !== id) : [...f.studentIds, id] };
     });
 
@@ -781,14 +783,20 @@ return (
                         <span className="text-[11px] text-slate-400">
                           {studentSessions.length} sesi tampil
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => openForm("new", st.id)}
-                          className={`${btn.secondary} py-1.5 px-3 text-xs`}
-                          data-testid={`add-session-for-student-${st.id}`}
-                        >
-                          <PlusCircle className="w-3.5 h-3.5" /> + Jadwal
-                        </button>
+                          {(() => {
+                            const hasQuota = (st.remainingSessions ?? 0) > 0;
+                            return (
+                              <button
+                                type="button"
+                                disabled={!hasQuota}
+                                onClick={() => openForm("new", st.id)}
+                                className={`${btn.secondary} py-1.5 px-3 text-xs ${!hasQuota ? "opacity-50 cursor-not-allowed" : ""}`}
+                                data-testid={`add-session-for-student-${st.id}`}
+                              >
+                                <PlusCircle className="w-3.5 h-3.5" /> {hasQuota ? "+ Jadwal" : "Kuota Habis"}
+                              </button>
+                            );
+                          })()}
                       </div>
                     </div>
                   );
@@ -865,7 +873,7 @@ return (
               <button
                 type="button"
                 className="text-xs font-bold text-brand-700 hover:underline min-h-[32px]"
-                onClick={() => set("studentIds", Array.from(new Set([...form.studentIds, ...pickable.map((s) => s.id)])))}
+                onClick={() => set("studentIds", Array.from(new Set([...form.studentIds, ...pickable.filter((s) => editing !== "new" || (s.remainingSessions ?? 0) > 0).map((s) => s.id)])))}
                 data-testid="session-form-select-all-button"
               >
                 Pilih semua yang tampil
@@ -887,12 +895,18 @@ return (
                 const checked = form.studentIds.includes(s.id);
                 return (
                   <li key={s.id}>
-                    <label className={`flex items-center gap-3 px-3 min-h-[48px] cursor-pointer ${checked ? "bg-brand-50" : "hover:bg-slate-50"}`}>
-                      <input type="checkbox" className="w-5 h-5 accent-brand-600" checked={checked} onChange={() => toggleStudent(s.id)} data-testid={`session-form-student-checkbox-${s.id}`} />
-                      <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 truncate">{s.fullName}</span>
-                      <span className="text-[11px] text-slate-500">{s.program}</span>
-                      <span className={`text-[11px] font-bold ${s.remainingSessions <= 1 ? "text-amber-700" : "text-slate-500"}`}>{s.remainingSessions} sesi</span>
-                    </label>
+                    {(() => {
+                      const outOfQuota = editing === "new" && (s.remainingSessions ?? 0) <= 0;
+                      const isChecked = !outOfQuota && checked;
+                      return (
+                        <label className={`flex items-center gap-3 px-3 min-h-[48px] ${outOfQuota ? "opacity-50 cursor-not-allowed bg-slate-50/80" : "cursor-pointer"} ${isChecked ? "bg-brand-50" : !outOfQuota ? "hover:bg-slate-50" : ""}`}>
+                          <input type="checkbox" disabled={outOfQuota} className="w-5 h-5 accent-brand-600" checked={isChecked} onChange={() => toggleStudent(s.id)} data-testid={`session-form-student-checkbox-${s.id}`} />
+                          <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 truncate">{s.fullName}</span>
+                          <span className="text-[11px] text-slate-500">{s.program}</span>
+                          <span className={`text-[11px] font-bold ${s.remainingSessions <= 0 ? "text-rose-600" : s.remainingSessions <= 1 ? "text-amber-700" : "text-slate-500"}`}>{s.remainingSessions <= 0 ? "0 sesi (habis)" : `${s.remainingSessions} sesi`}</span>
+                        </label>
+                      );
+                    })()}
                   </li>
                 );
               })}
