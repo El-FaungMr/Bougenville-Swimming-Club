@@ -736,7 +736,7 @@ export default function SessionsTab({
               <input type="date" className={inputClass} value={form.date} onChange={(e) => set("date", e.target.value)} data-testid="session-form-date-input" />
             </Field>
             <Field label="Mulai" required>
-              <input type="time" className={inputClass} value={form.startTime} onChange={(e) => set("startTime", e.target.value)} data-testid="session-form-start-input" />
+              <input type="time" className={inputClass} value={form.startTime} onChange={(e) => { const nextStart = e.target.value; setForm((prev) => prev ? { ...prev, startTime: nextStart, endTime: addSixtyMinutes(nextStart) } : prev); }} data-testid="session-form-start-input" />
             </Field>
             <Field label="Selesai" required>
               <input type="time" className={inputClass} value={form.endTime} onChange={(e) => set("endTime", e.target.value)} data-testid="session-form-end-input" />
