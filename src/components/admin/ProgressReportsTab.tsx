@@ -162,21 +162,47 @@ export default function ProgressReportsTab({
   }, [coaches]);
 
   const getCompletedSessionsForStudent = useCallback(
-    (studentId: string) => {
-      return sessions
+    (studentId: string, currentReport?: ProgressReport | null) => {
+      const allCompleted = sessions
         .filter((s) => Array.isArray(s.studentIds) && s.studentIds.includes(studentId) && s.status === "completed")
-        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime))
-        .map((s) => ({
-          id: s.id,
-          title: s.title,
-          date: s.date,
-          startTime: s.startTime,
-          endTime: s.endTime,
-          locationName: (s as any).locationName || "Kolam Renang",
-          coachName: coachNameById.get(s.coachId) || "Fahd Maulana Malik Akbar",
-        }));
+        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+      const studentReports = [...(reportsByStudent[studentId] || [])].sort((a, b) =>
+        (a.createdAt || a.sessionDate || "").localeCompare(b.createdAt || b.sessionDate || "")
+      );
+
+      let filtered = allCompleted;
+
+      if (currentReport) {
+        const idx = studentReports.findIndex((r) => r.id === currentReport.id);
+        const prevReport = idx > 0 ? studentReports[idx - 1] : null;
+        const prevCutoffDate = prevReport?.sessionDate || (prevReport?.createdAt ? prevReport.createdAt.slice(0, 10) : "");
+        const currCutoffDate = currentReport.sessionDate || (currentReport.createdAt ? currentReport.createdAt.slice(0, 10) : "");
+
+        filtered = allCompleted.filter((s) => {
+          const afterPrev = !prevCutoffDate || s.date > prevCutoffDate;
+          const beforeOrAtCurr = !currCutoffDate || s.date <= currCutoffDate;
+          return afterPrev && beforeOrAtCurr;
+        });
+      } else if (studentReports.length > 0) {
+        const lastReport = studentReports[studentReports.length - 1];
+        const lastCutoffDate = lastReport.sessionDate || (lastReport.createdAt ? lastReport.createdAt.slice(0, 10) : "");
+        if (lastCutoffDate) {
+          filtered = allCompleted.filter((s) => s.date > lastCutoffDate);
+        }
+      }
+
+      return filtered.map((s) => ({
+        id: s.id,
+        title: s.title,
+        date: s.date,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        locationName: (s as any).locationName || "Kolam Renang",
+        coachName: coachNameById.get(s.coachId) || "Fahd Maulana Malik Akbar",
+      }));
     },
-    [sessions, coachNameById]
+    [sessions, coachNameById, reportsByStudent]
   );
 
   const studentCanCreateReport = useCallback(
@@ -190,7 +216,7 @@ export default function ProgressReportsTab({
       const studentReports = reportsByStudent[student.id] || [];
       if (studentReports.length === 0) return true;
 
-      const completedForStudent = getCompletedSessionsForStudent(student.id);
+      const completedForStudent = sessions.filter((s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && s.status === "completed");
       const currentCompletedCount = completedForStudent.length;
       const maxCovered = Math.max(...studentReports.map(r => r.coveredSessionCount || (r.sessionsIncluded ? r.sessionsIncluded.length : 1)));
 
@@ -211,7 +237,7 @@ export default function ProgressReportsTab({
       const studentReports = reportsByStudent[student.id] || [];
       if (studentReports.length === 0) return "Semua sesi selesai • Siap buat laporan!";
 
-      const completedForStudent = getCompletedSessionsForStudent(student.id);
+      const completedForStudent = sessions.filter((s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && s.status === "completed");
       const currentCompletedCount = completedForStudent.length;
       const maxCovered = Math.max(...studentReports.map(r => r.coveredSessionCount || (r.sessionsIncluded ? r.sessionsIncluded.length : 1)));
 
@@ -467,7 +493,7 @@ export default function ProgressReportsTab({
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => downloadProgressReportPdf(student, rep, guardian, coaches.find((c) => c.id === rep.coachId), getCompletedSessionsForStudent(student.id))}
+                                onClick={() => downloadProgressReportPdf(student, rep, guardian, coaches.find((c) => c.id === rep.coachId), getCompletedSessionsForStudent(student.id, rep))}
                                 className="px-2 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
                                 data-testid={`download-pdf-${rep.id}`}
                               >
