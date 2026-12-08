@@ -376,14 +376,15 @@ export default function AdminDashboardPage() {
     });
   }, [registrations, searchQuery, selectedProgram, selectedStatus]);
 
-  if (authLoading) {
     const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
-    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
-    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
-    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
+    const studentMap = new Map((academy.state.students.items || []).map((s) => [s.id, s]));
+    const locationMap = new Map((academy.state.locations.items || []).map((l) => [l.id, l]));
+    const coachMap = new Map((academy.state.coaches.items || []).map((c) => [c.id, c]));
 
     const items: ClubCalendarSessionItem[] = [];
-    for (const sess of sessionsState.sessions) {
+    const list = Array.isArray(sessionsState.sessions) ? sessionsState.sessions : [];
+    for (const sess of list) {
+      if (!sess) continue;
       const statusNorm = String(sess.status || "").toLowerCase();
       if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
       if (!sess.date) continue;
@@ -399,7 +400,7 @@ export default function AdminDashboardPage() {
       const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
 
       items.push({
-        date: sess.date,
+        date: String(sess.date),
         label: `Latihan • ${studentName}`,
         timeText,
         placeText: placeParts.join(" • "),
@@ -409,7 +410,8 @@ export default function AdminDashboardPage() {
     return items;
   }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
 
-  return (
+  if (authLoading) {
+    return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100">
         <div className="text-center space-y-3">
           <Loader2 className="w-10 h-10 text-brand-600 animate-spin mx-auto" />
@@ -419,37 +421,6 @@ export default function AdminDashboardPage() {
     );
   }
 
-  const adminSyncedCalendarItems = useMemo<ClubCalendarSessionItem[]>(() => {
-    const studentMap = new Map(academy.state.students.items.map((s) => [s.id, s]));
-    const locationMap = new Map(academy.state.locations.items.map((l) => [l.id, l]));
-    const coachMap = new Map(academy.state.coaches.items.map((c) => [c.id, c]));
-
-    const items: ClubCalendarSessionItem[] = [];
-    for (const sess of sessionsState.sessions) {
-      const statusNorm = String(sess.status || "").toLowerCase();
-      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
-      if (!sess.date) continue;
-
-      const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
-      const studentNames = sIds
-        .map((id) => studentMap.get(id)?.fullName)
-        .filter((n): n is string => Boolean(n));
-      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
-      const loc = locationMap.get(sess.locationId);
-      const coach = coachMap.get(sess.coachId);
-      const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
-      const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
-
-      items.push({
-        date: sess.date,
-        label: `Latihan • ${studentName}`,
-        timeText,
-        placeText: placeParts.join(" • "),
-        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
-      });
-    }
-    return items;
-  }, [sessionsState.sessions, academy.state.students.items, academy.state.locations.items, academy.state.coaches.items]);
 
   return (
     <main className="min-h-screen bg-slate-100 pb-20">
