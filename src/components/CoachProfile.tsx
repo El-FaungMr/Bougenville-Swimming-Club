@@ -36,7 +36,7 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
             Kenali Pelatih & Metodologi Kami
           </h2>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Belajar renang bukan sekadar menggerakkan tangan dan kaki. Di Bougenville SC, setiap sesi dipandu dengan pendekatan pedagogis ilmiah, ramah psikologis anak, dan berfokus pada keselamatan air.
+            Belajar renang bukan sekadar menggerakkan tangan dan kaki. Di Bougenville SC, setiap sesi dibimbing langsung oleh pelatih renang bersertifikat dengan pendekatan pedagogis keilmuan olahraga, ramah psikologis anak, serta berfokus pada keselamatan air.
           </p>
         </div>
 
@@ -86,7 +86,7 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                       </div>
                       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[11px] text-emerald-300 font-semibold">
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Pelatih Resmi Terverifikasi</span>
+                        <span>Pelatih Renang Bersertifikat</span>
                       </div>
                     </div>
                   )}
