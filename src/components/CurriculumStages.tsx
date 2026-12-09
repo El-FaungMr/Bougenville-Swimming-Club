@@ -30,7 +30,7 @@ export default function CurriculumStages({
 }: CurriculumStagesProps) {
   const levels = [
     {
-      levelLabel: "Label 2 — Beginner",
+      levelLabel: "Beginner",
       title: "Water Confidence & Safety",
       focus: "Adaptasi & Keselamatan Air",
       formatNote: "Dapat ditempuh pada Regular atau Private sesuai kebutuhan pendampingan",
@@ -49,7 +49,7 @@ export default function CurriculumStages({
       ],
     },
     {
-      levelLabel: "Label 2 — Intermediate",
+      levelLabel: "Intermediate",
       title: "Gliding, Propulsion & Basic Stroke Coordination",
       focus: "Luncuran & Koordinasi Gerak Dasar",
       formatNote: "Dapat ditempuh pada Regular atau Private sesuai ritme latihan",
@@ -68,7 +68,7 @@ export default function CurriculumStages({
       ],
     },
     {
-      levelLabel: "Label 2 — Advanced / Achievement",
+      levelLabel: "Advanced / Achievement",
       title: "Stroke Mastery, Endurance & Performance",
       focus: "Penguasaan Gaya, Daya Tahan & Performa",
       formatNote: "Dapat ditempuh pada Regular atau Private sesuai target pembinaan",
@@ -173,7 +173,7 @@ export default function CurriculumStages({
       <div className="rounded-3xl bg-ocean-50/60 p-6 sm:p-8 border border-slate-200/80 space-y-4">
         <div className="flex items-center gap-2 text-xs font-extrabold text-navy uppercase tracking-wider">
           <Users className="w-4 h-4 text-ocean" />
-          <span>Label 3 — Panduan Pendekatan Kelompok Usia (Bukan Penentu Jenjang)</span>
+          <span>Panduan Pendekatan Kelompok Usia (Bukan Penentu Jenjang)</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {AGE_APPROACH_GUIDES.map((g) => (
