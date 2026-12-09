@@ -131,7 +131,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Keunggulan 1 */}
             <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
               <div className="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center mb-5">
@@ -170,12 +170,11 @@ export default function HomePage() {
               <div className="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-5">
                 <Waves className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Pilihan Reguler & Private</h3>
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Pilihan Reguler &amp; Private</h3>
               <p className="text-slate-600 text-sm leading-relaxed">
                 Tersedia kelas grup terarah maupun kelas private 1-on-1 intensif untuk percepatan kemampuan renang.
               </p>
             </div>
-          </div>
 
             {/* Keunggulan 5 */}
             <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
@@ -187,7 +186,6 @@ export default function HomePage() {
                 Praktis dalam satu sistem: orang tua bisa daftar online, memantau jadwal latihan, sisa pertemuan, absensi, hingga rapor perkembangan anak langsung lewat Portal Wali yang terhubung rapi dengan Admin.
               </p>
             </div>
-        </div>
 
             {/* Keunggulan 6 */}
             <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
@@ -199,6 +197,8 @@ export default function HomePage() {
                 Jenjang latihan disusun sesuai usia dan kesiapan gerak peserta—dari adaptasi air, luncuran, hingga penguasaan empat gaya renang utama di bawah bimbingan pelatih berlatar belakang keilmuan olahraga.
               </p>
             </div>
+          </div>
+        </div>
       </section>
 
       {/* SECTION PROFIL HEAD COACH & METODOLOGI */}
