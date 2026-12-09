@@ -499,11 +499,7 @@ const LEVEL_MAP: Record<string, StudentLevel> = {
   mahir: "Lanjutan",
 };
 
-const SESSIONS_BY_PACKAGE: Record<string, number> = {
-  "reguler-3": 3,
-  "reguler-4": 4,
-  private: 4, // 
-};
+const SESSIONS_BY_PACKAGE: Record<string, number> = { "reguler-3": 3, "reguler-4": 4, private: 4 };
 
 export interface ConvertOptions {
   nickname?: string;
