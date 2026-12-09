@@ -94,7 +94,9 @@ export default function RegistrationForm() {
   };
 
   const selectedProgramObj = PROGRAMS.find((p) => p.id === formData.program) || PROGRAMS[1];
-  const isPrivateProgram = formData.program === "private";
+  const isPrivateProgram = formData.program === "private" || formData.serviceType === "private";
+  const autoAgeGroup = getAgeGroupLabel(Number(formData.age) || null, formData.birthDate);
+  const initialAssessmentStatus = "Menunggu Asesmen Pelatih";
   const privatePricing = calculatePrivatePricing(Number(formData.age) || 7, {
     gentleAdaptation,
     intensiveSupport,
@@ -688,29 +690,78 @@ export default function RegistrationForm() {
 
           <div>
             <label
-              htmlFor="swimmingLevel"
+              htmlFor="skillLevelChoice"
               className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
             >
-              Tingkat Kemampuan Berenang <span className="text-rose-500">*</span>
+              Jalur Kelas <span className="text-rose-500">*</span>
             </label>
             <select
-              id="swimmingLevel"
-              required
-              value={formData.swimmingLevel}
-              onChange={(e) =>
+              id="skillLevelChoice"
+              value={formData.skillLevelChoice || "unsure"}
+              onChange={(e) => {
+                const val = e.target.value as
+                  | "Beginner"
+                  | "Intermediate"
+                  | "Advanced / Achievement Program"
+                  | "unsure";
+                const mappedLegacy =
+                  val === "Intermediate"
+                    ? "menengah"
+                    : val === "Advanced / Achievement Program"
+                      ? "mahir"
+                      : "pemula";
                 setFormData({
                   ...formData,
-                  swimmingLevel: e.target.value as "pemula" | "menengah" | "mahir",
-                })
-              }
+                  skillLevelChoice: val,
+                  swimmingLevel: mappedLegacy,
+                });
+              }}
               className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white"
             >
-              {SWIMMING_LEVELS.map((lvl) => (
-                <option key={lvl.id} value={lvl.id}>
-                  {lvl.label}
-                </option>
-              ))}
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced / Achievement Program">Advanced / Achievement Program</option>
+              <option value="unsure">Belum tahu (perlu asesmen / rekomendasi pelatih)</option>
             </select>
+            <p className="text-[11px] text-slate-600 mt-1">
+              Status awal: <strong>{initialAssessmentStatus}</strong>. Pilihan jalur kelas bukan hasil asesmen resmi—level resmi ditetapkan setelah asesmen pelatih.
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="previousSwimmingExperience"
+              className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+            >
+              Pengalaman Renang Sebelumnya (Opsional)
+            </label>
+            <input
+              type="text"
+              id="previousSwimmingExperience"
+              placeholder="Contoh: Pernah ikut les dasar / belum pernah masuk kolam dalam"
+              value={formData.previousSwimmingExperience || ""}
+              onChange={(e) =>
+                setFormData({ ...formData, previousSwimmingExperience: e.target.value })
+              }
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="parentNotes"
+              className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+            >
+              Catatan Orang Tua (Opsional)
+            </label>
+            <textarea
+              id="parentNotes"
+              rows={2}
+              placeholder="Catatan tambahan dari orang tua/wali mengenai kenyamanan atau kebiasaan peserta"
+              value={formData.parentNotes || ""}
+              onChange={(e) => setFormData({ ...formData, parentNotes: e.target.value })}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm"
+            />
           </div>
 
           <div>

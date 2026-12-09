@@ -17,6 +17,10 @@ export interface RegistrationInput {
   intensiveSupport?: boolean;
   notes?: string;
   agreePrivacy: boolean;
+  serviceType?: "regular" | "private";
+  skillLevelChoice?: "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure";
+  previousSwimmingExperience?: string;
+  parentNotes?: string;
 }
 
 export interface RegistrationRecord extends RegistrationInput {
