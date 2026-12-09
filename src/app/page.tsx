@@ -1,6 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
 import { PROGRAMS, CLUB_INFO } from "@/lib/constants";
+import Logo from "@/components/Logo";
 import CoachProfile from "@/components/CoachProfile";
 import CurriculumStages from "@/components/CurriculumStages";
 import TestimonialsSection from "@/components/TestimonialsSection";
@@ -14,101 +14,235 @@ import {
   Sparkles,
   PhoneCall,
   CheckCircle2,
-  Clock,
   MapPin,
+  Instagram,
+  Camera,
+  LayoutGrid,
+  Award,
+  Layers,
 } from "lucide-react";
 
+const ACADEMY_TRACKS = [
+  {
+    id: "private-class",
+    tag: "1-on-1 Intensif",
+    title: "Private Swimming Class",
+    audience: "Anak, remaja, maupun dewasa dengan kebutuhan pendampingan khusus atau akselerasi teknik",
+    focus: "Bimbingan personal 1 pelatih : 1 peserta, penyesuaian ritme belajar, dan fokus keselamatan atau teknik",
+    serviceInfo: "4 pertemuan (di luar tiket masuk kolam), jadwal via appointment admin",
+    ctaHref: "/daftar?program=private",
+    accentBorder: "border-magenta/30",
+    badgeClass: "bg-magenta/10 text-magenta border-magenta/20",
+  },
+  {
+    id: "regular-class",
+    tag: "Kelompok Terarah",
+    title: "Regular Swimming Class",
+    audience: "Peserta yang ingin berlatih rutin dalam kelompok kecil terarah dengan ritme terstruktur",
+    focus: "Adaptasi air, pernapasan, koordinasi dasar, dan penguasaan gaya bertahap",
+    serviceInfo: "Tersedia pilihan Reguler 3 Pertemuan & Reguler 4 Pertemuan (jadwal via appointment admin)",
+    ctaHref: "/daftar?program=reguler-4",
+    accentBorder: "border-ocean/30",
+    badgeClass: "bg-ocean-100 text-navy border-ocean/20",
+  },
+  {
+    id: "beginner-program",
+    tag: "Tahap Awal",
+    title: "Beginner Program",
+    audience: "Pemula baru masuk air, usia dini/anak sekolah awal, atau peserta yang masih cemas terhadap air",
+    focus: "Water confidence & water safety, kontrol napas/gelembung, dan mengapung bertahan (survival floating)",
+    serviceInfo: "Diselenggarakan melalui paket Reguler atau Private 1-on-1 sesuai kenyamanan peserta",
+    ctaHref: "/daftar?program=reguler-4",
+    accentBorder: "border-slate-200",
+    badgeClass: "bg-ocean-50 text-ocean-700 border-ocean/20",
+  },
+  {
+    id: "intermediate-program",
+    tag: "Tahap Lanjutan",
+    title: "Intermediate Program",
+    audience: "Peserta yang sudah nyaman di air dan menguasai dasar luncuran, tendangan, serta napas awal",
+    focus: "Posisi luncuran hidrodinamis, koordinasi gerak, dan kelancaran gaya renang dasar",
+    serviceInfo: "Dapat ditempuh pada Reguler 4 Pertemuan atau Private 1-on-1 untuk percepatan",
+    ctaHref: "/daftar?program=reguler-4",
+    accentBorder: "border-slate-200",
+    badgeClass: "bg-brand-100 text-navy border-brand-200",
+  },
+  {
+    id: "advanced-achievement",
+    tag: "Tahap Pembinaan",
+    title: "Advanced / Achievement Program",
+    audience: "Perenang dengan teknik dasar mapan yang menargetkan penguasaan 4 gaya renang dan daya tahan",
+    focus: "Penyempurnaan gaya dada, bebas, punggung, dan kupu-kupu serta peningkatan stamina dan efisiensi gerak",
+    serviceInfo: "Pendampingan terukur melalui Private 1-on-1 atau Reguler 4 Pertemuan",
+    ctaHref: "/daftar?program=private",
+    accentBorder: "border-navy/25",
+    badgeClass: "bg-navy/10 text-navy border-navy/20",
+  },
+];
+
+const GALLERY_SLOTS = [
+  {
+    title: "Sesi Adaptasi & Keselamatan Air",
+    category: "Water Safety & Beginner",
+    status: "Dokumentasi Asli Menunggu Unggahan Galeri",
+    description:
+      "Ruang dokumentasi untuk foto aktivitas pengenalan air, kontrol napas, dan latihan mengapung bertahan bersama pelatih.",
+  },
+  {
+    title: "Pendampingan Teknik & Koordinasi Gerak",
+    category: "Coaching & Technique",
+    status: "Dokumentasi Asli Menunggu Unggahan Galeri",
+    description:
+      "Ruang dokumentasi untuk foto bimbingan langsung pelatih pada luncuran, kayuhan, dan pengembangan gaya renang peserta.",
+  },
+  {
+    title: "Suasana Latihan Akademi di Karawang",
+    category: "Karawang Pool Sessions",
+    status: "Dokumentasi Asli Menunggu Unggahan Galeri",
+    description:
+      "Ruang dokumentasi untuk foto suasana latihan terarah peserta di area layanan Karawang sesuai jadwal appointment.",
+  },
+];
+
+const PARENT_SYSTEM_PILLARS = [
+  {
+    title: "Informasi Peserta & Program",
+    description:
+      "Data pendaftaran, pilihan program, serta penyesuaian kebutuhan pendampingan tersimpan rapi sejak awal dalam satu sistem.",
+  },
+  {
+    title: "Informasi Jadwal & Pertemuan",
+    description:
+      "Koordinasi jadwal latihan dan pemantauan kuota pertemuan berjalan terstruktur melalui pengelolaan resmi akademi.",
+  },
+  {
+    title: "Pemantauan Perkembangan & Evaluasi",
+    description:
+      "Tahapan penguasaan keterampilan air dan gaya renang dicatat secara bertahap agar orang tua mengikuti progres anak secara jelas.",
+  },
+  {
+    title: "Pengelolaan Administrasi Tertib",
+    description:
+      "Alur registrasi, konfirmasi, dan komunikasi dengan admin klub berlangsung terarah tanpa mengandalkan catatan terpisah.",
+  },
+];
+
 export default function HomePage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SportsActivityLocation",
+    name: CLUB_INFO.name,
+    alternateName: "BSC Karawang",
+    description:
+      "Swimming academy, les renang, dan kursus renang di Karawang dengan pembinaan bertahap, fokus water safety, dan pelatih renang bersertifikat.",
+    areaServed: CLUB_INFO.serviceArea,
+    telephone: CLUB_INFO.whatsappDisplay,
+    sameAs: [CLUB_INFO.instagramUrl],
+  };
+
   return (
-    <main className="overflow-hidden">
-      {/* HERO SECTION */}
-      <section className="relative pt-12 pb-20 md:pt-20 md:pb-32 bg-gradient-to-b from-brand-50 via-white to-slate-50 border-b border-slate-100">
-        {/* Glow ambient background effects */}
-        <div className="absolute -top-32 -right-32 w-96 h-96 bg-brand-200/40 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/2 -left-32 w-96 h-96 bg-cyan-200/30 rounded-full blur-3xl pointer-events-none" />
+    <main className="overflow-x-clip bg-white text-slate-800">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+
+      {/* 1. HERO SECTION */}
+      <section
+        id="beranda-bsc"
+        className="relative pt-14 pb-20 md:pt-20 md:pb-28 bg-gradient-to-br from-ocean-50 via-white to-brand-100/50 border-b border-slate-200/70"
+      >
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-r from-navy/5 via-ocean/10 to-magenta/5 pointer-events-none"
+        />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-            {/* Teks Hero */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-7 text-center lg:text-left space-y-6">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-100 border border-brand-200 text-brand-900 text-xs sm:text-sm font-semibold shadow-sm">
-                <span className="w-2.5 h-2.5 rounded-full bg-brand-500 animate-pulse" />
-                <span>Pendaftaran Atlet Baru Terbuka • Area Karawang</span>
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-navy/5 border border-navy/15 text-navy text-xs sm:text-sm font-bold tracking-wide">
+                <span className="w-2 h-2 rounded-full bg-magenta" />
+                <span>Swimming Academy &amp; Kursus Renang • Karawang</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
-                Bangun Percaya Diri & Teknik di Setiap{" "}
-                <span className="bg-gradient-to-r from-brand-600 via-cyan-600 to-brand-800 bg-clip-text text-transparent">
-                  Kayuhan Renang
+              <h1 className="text-4xl sm:text-5xl lg:text-[3.35rem] font-extrabold text-navy tracking-tight leading-[1.12]">
+                Building Confident Swimmers,{" "}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-ocean to-magenta">
+                  One Stroke at a Time.
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-                Selamat datang di <strong>Bougenville Swimming Club</strong>. Kami
-                membimbing anak-anak, remaja, hingga dewasa dengan kurikulum bertahap,
-                pendekatan yang sabar dan menyenangkan, serta mengutamakan keselamatan air (<em>water safety</em>).
+              <p className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0">
+                Bougenville Swimming Club hadir untuk membantu setiap anak mengenal air, membangun kepercayaan diri, menguasai teknik renang, dan berkembang menjadi perenang yang lebih baik.
               </p>
 
-              {/* Tombol Aksi */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-1">
                 <Link
                   href="/daftar"
-                  className="w-full sm:w-auto text-center px-8 py-4 rounded-xl bg-gradient-to-r from-brand-600 to-cyan-600 hover:from-brand-700 hover:to-cyan-700 text-white font-bold text-base shadow-lg shadow-brand-500/25 hover:shadow-brand-500/40 hover:-translate-y-0.5 transition duration-200 flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-gradient-to-r from-navy to-ocean hover:opacity-95 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-navy/15 transition-all"
                 >
-                  <Waves className="w-5 h-5" />
                   <span>Daftar Sekarang</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
+
                 <Link
-                  href="/program"
-                  className="w-full sm:w-auto text-center px-8 py-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-base border border-slate-200 hover:border-slate-300 shadow-sm transition duration-200 flex items-center justify-center gap-2"
+                  href="/#tentang-bsc"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl bg-white hover:bg-ocean-50 text-navy border border-slate-300 font-bold text-sm sm:text-base transition-colors"
                 >
-                  <span>Lihat Program & Biaya</span>
+                  <span>Kenali BSC</span>
                 </Link>
               </div>
 
-              {/* Point Highlights */}
-              <div className="pt-8 border-t border-slate-200/80 grid grid-cols-3 gap-4 text-center lg:text-left">
-                <div>
-                  <p className="text-xl sm:text-2xl font-extrabold text-brand-700">Terarah</p>
-                  <p className="text-xs sm:text-sm font-medium text-slate-500">Pedagogi PJKR</p>
+              <div className="pt-4 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-xs text-slate-700">
+                <div className="flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+                  <ShieldCheck className="w-4 h-4 text-ocean flex-shrink-0" />
+                  <span className="font-semibold">Fokus Water Safety &amp; Adaptasi</span>
                 </div>
-                <div>
-                  <p className="text-xl sm:text-2xl font-extrabold text-brand-700">Aman</p>
-                  <p className="text-xs sm:text-sm font-medium text-slate-500">Water Safety 1st</p>
+                <div className="flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+                  <Award className="w-4 h-4 text-navy flex-shrink-0" />
+                  <span className="font-semibold">Pelatih Renang Bersertifikat</span>
                 </div>
-                <div>
-                  <p className="text-xl sm:text-2xl font-extrabold text-brand-700">Fleksibel</p>
-                  <p className="text-xs sm:text-sm font-medium text-slate-500">Jadwal Appointment</p>
+                <div className="flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+                  <MapPin className="w-4 h-4 text-magenta flex-shrink-0" />
+                  <span className="font-semibold">Layanan {CLUB_INFO.serviceArea}</span>
                 </div>
               </div>
             </div>
 
-            {/* Visual Card Hero */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-md lg:max-w-none">
-                <div className="relative rounded-3xl overflow-hidden shadow-2xl bg-slate-900 border border-slate-100">
-                  <div className="relative w-full h-[400px]">
-                    <Image
-                      src="https://images.unsplash.com/photo-1530549387789-4c1017266635?auto=format&fit=crop&w=800&q=80"
-                      alt="Anak berlatih renang di Bougenville Swimming Club"
-                      fill
-                      priority
-                      sizes="(max-width: 768px) 100vw, 500px"
-                      className="object-cover object-center"
-                    />
+            <div className="lg:col-span-5">
+              <div className="rounded-3xl bg-gradient-to-br from-navy via-navy-950 to-ocean-700 p-7 sm:p-9 text-white shadow-xl border border-white/15 space-y-6">
+                <div className="flex items-center justify-between gap-4 pb-5 border-b border-white/15">
+                  <Logo variant="light" size="md" href={undefined} />
+                  <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-sky-200">
+                    Standar Akademi
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-sky-200">
+                    Pembinaan Terstruktur di Karawang
+                  </p>
+                  <p className="text-sm text-slate-200 leading-relaxed">
+                    Setiap peserta dibimbing bertahap sesuai usia dan kesiapan fisik—mulai dari rasa aman di air, keseimbangan luncuran, hingga penguasaan empat gaya renang utama.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
+                  <div className="rounded-2xl bg-white/10 p-3.5 border border-white/10">
+                    <p className="text-sky-200 font-semibold">Format Kelas</p>
+                    <p className="text-white font-extrabold text-sm mt-0.5">Reguler &amp; Private 1-on-1</p>
                   </div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-                  <div className="absolute bottom-6 left-6 right-6 text-white">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold mb-2">
-                      <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-                      <span>Lingkungan Latihan Positif</span>
-                    </div>
-                    <h3 className="text-xl font-bold leading-snug">Metode Belajar Terukur & Sabar</h3>
-                    <p className="text-xs text-slate-200 mt-1">
-                      Membantu setiap atlet mengatasi keraguan, menguasai teknik bernapas, dan meluncur percaya diri.
-                    </p>
+                  <div className="rounded-2xl bg-white/10 p-3.5 border border-white/10">
+                    <p className="text-sky-200 font-semibold">Jadwal Latihan</p>
+                    <p className="text-white font-extrabold text-sm mt-0.5">Via Appointment Admin</p>
                   </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between text-xs text-sky-100">
+                  <span>Instagram: {CLUB_INFO.instagramHandle}</span>
+                  <Link href="/#program-bsc" className="font-bold underline hover:text-white">
+                    Lihat Program &rarr;
+                  </Link>
                 </div>
               </div>
             </div>
@@ -116,278 +250,403 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* KEUNGGULAN SECTION */}
-      <section className="py-20 bg-white">
+      {/* 2. ABOUT US — TENTANG BSC */}
+      <section id="tentang-bsc" className="py-20 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-bold text-brand-600 uppercase tracking-widest bg-brand-50 px-3 py-1 rounded-full border border-brand-200">
-              Nilai & Keunggulan
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-5 space-y-4">
+              <span className="inline-block text-xs font-extrabold text-ocean uppercase tracking-widest bg-ocean-50 px-3.5 py-1.5 rounded-full border border-ocean/20">
+                Tentang Bougenville Swimming Club
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-navy tracking-tight leading-tight">
+                Layanan Kursus &amp; Pelatihan Renang di Karawang dengan Standar Akademi
+              </h2>
+              <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
+                Bougenville Swimming Club (BSC) melayani kursus dan pelatihan renang di Karawang dan sekitarnya untuk membantu peserta membangun kepercayaan diri di air, menguasai keselamatan dasar, serta meningkatkan keterampilan berenang secara konsisten.
+              </p>
+            </div>
+
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+                <h3 className="text-base font-extrabold text-navy">Filosofi &amp; Kepercayaan Diri</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Kami membangun rasa nyaman dan percaya diri secara bertahap agar peserta—terutama anak-anak—dapat belajar tanpa tekanan berlebih.
+                </p>
+              </div>
+              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+                <h3 className="text-base font-extrabold text-navy">Keselamatan &amp; Water Safety</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Pengenalan air, kontrol napas, dan kemampuan mengapung bertahan ditempatkan sebagai fondasi utama sebelum melangkah ke teknik lanjutan.
+                </p>
+              </div>
+              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+                <h3 className="text-base font-extrabold text-navy">Pendekatan Pembelajaran Bertahap</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Materi disesuaikan dengan usia, kesiapan gerak, dan tingkat kemampuan peserta sehingga setiap sesi memiliki arah yang jelas.
+                </p>
+              </div>
+              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+                <h3 className="text-base font-extrabold text-navy">Komitmen Perkembangan Peserta</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Setiap pertemuan diarahkan pada kemajuan nyata yang terukur serta komunikasi yang terbuka bersama orang tua atau wali.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. WHY CHOOSE BSC */}
+      <section id="keunggulan-bsc" className="py-20 bg-ocean-50/50 border-b border-slate-200/70">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-3xl mx-auto mb-14">
+            <span className="text-xs font-extrabold text-navy uppercase tracking-widest bg-white px-3.5 py-1.5 rounded-full border border-slate-200">
+              Keunggulan BSC
             </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 mt-3">
-              Mengapa Berlatih Bersama Bougenville?
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-navy mt-3 tracking-tight">
+              Mengapa Orang Tua Memilih Bougenville Swimming Club?
             </h2>
-            <p className="text-slate-600 mt-3 text-sm sm:text-base">
-              Kami percaya proses belajar renang yang efektif lahir dari rasa aman, bimbingan yang konsisten, dan komunikasi yang terbuka dengan orang tua.
+            <p className="text-slate-600 mt-3 text-sm sm:text-base leading-relaxed">
+              Proses belajar renang yang terarah lahir dari keselamatan air, pendampingan yang sesuai kemampuan peserta, serta sistem pelayanan yang tertata.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* Keunggulan 1 */}
-            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
-              <div className="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center mb-5">
+            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+              <div className="w-12 h-12 rounded-xl bg-ocean-100 text-navy flex items-center justify-center mb-5">
                 <ShieldCheck className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Water Safety First</h3>
+              <h3 className="text-lg font-bold text-navy mb-2">Pengenalan Air &amp; Water Safety</h3>
               <p className="text-slate-600 text-sm leading-relaxed">
-                Menanamkan insting keselamatan air, teknik mengapung bertahan, dan pernapasan yang tepat sejak pertemuan awal.
+                Menanamkan keselamatan air, teknik mengapung bertahan, dan kontrol pernapasan sejak awal latihan.
               </p>
             </div>
 
-            {/* Keunggulan 2 */}
-            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
-              <div className="w-12 h-12 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center mb-5">
+            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+              <div className="w-12 h-12 rounded-xl bg-ocean-100 text-ocean flex items-center justify-center mb-5">
                 <Users className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Pendekatan Ramah Anak</h3>
+              <h3 className="text-lg font-bold text-navy mb-2">Sesuai Kemampuan Peserta</h3>
               <p className="text-slate-600 text-sm leading-relaxed">
-                Melatih dengan kesabaran tinggi, tanpa paksaan, sehingga anak merasa nyaman dan menantikan setiap sesi latihan.
+                Pendekatan sabar dan adaptif yang menyesuaikan kesiapan fisik serta kenyamanan belajar tiap peserta.
               </p>
             </div>
 
-            {/* Keunggulan 3 */}
-            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-5">
+            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+              <div className="w-12 h-12 rounded-xl bg-ocean-100 text-navy flex items-center justify-center mb-5">
                 <CalendarCheck className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Jadwal Fleksibel</h3>
+              <h3 className="text-lg font-bold text-navy mb-2">Jadwal &amp; Layanan Terorganisasi</h3>
               <p className="text-slate-600 text-sm leading-relaxed">
-                Jadwal latihan disepakati via appointment langsung bersama admin klub, memudahkan penyesuaian dengan agenda sekolah.
+                Penjadwalan disepakati via appointment bersama admin klub agar selaras dengan waktu luang dan agenda keluarga.
               </p>
             </div>
 
-            {/* Keunggulan 4 */}
-            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
-              <div className="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-5">
+            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+              <div className="w-12 h-12 rounded-xl bg-ocean-100 text-ocean flex items-center justify-center mb-5">
                 <Waves className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Pilihan Reguler &amp; Private</h3>
+              <h3 className="text-lg font-bold text-navy mb-2">Pengembangan Teknik Renang</h3>
               <p className="text-slate-600 text-sm leading-relaxed">
-                Tersedia kelas grup terarah maupun kelas private 1-on-1 intensif untuk percepatan kemampuan renang.
+                Tersedia opsi Reguler maupun Private 1-on-1 untuk membangun luncuran, koordinasi gerak, hingga teknik gaya renang.
               </p>
             </div>
 
-            {/* Keunggulan 5 */}
-            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mb-5">
+            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+              <div className="w-12 h-12 rounded-xl bg-magenta/10 text-magenta flex items-center justify-center mb-5">
                 <Sparkles className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Semua Serba Terpantau di Website</h3>
+              <h3 className="text-lg font-bold text-navy mb-2">Komunikasi Perkembangan Peserta</h3>
               <p className="text-slate-600 text-sm leading-relaxed">
-                Praktis dalam satu sistem: orang tua bisa daftar online, memantau jadwal latihan, sisa pertemuan, absensi, hingga rapor perkembangan anak langsung lewat Portal Wali yang terhubung rapi dengan Admin.
+                Orang tua dapat mengikuti perkembangan latihan, jadwal, pertemuan, dan evaluasi anak melalui sistem pelayanan BSC.
               </p>
             </div>
 
-            {/* Keunggulan 6 */}
-            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
-              <div className="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center mb-5">
-                <Waves className="w-6 h-6" />
+            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+              <div className="w-12 h-12 rounded-xl bg-ocean-100 text-navy flex items-center justify-center mb-5">
+                <Layers className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Kurikulum Bertahap &amp; Pembinaan Terukur</h3>
+              <h3 className="text-lg font-bold text-navy mb-2">Pembelajaran Bertahap &amp; Terukur</h3>
               <p className="text-slate-600 text-sm leading-relaxed">
-                Jenjang latihan disusun sesuai usia dan kesiapan gerak peserta—dari adaptasi air, luncuran, hingga penguasaan empat gaya renang utama di bawah bimbingan pelatih berlatar belakang keilmuan olahraga.
+                Jenjang latihan tersusun dari adaptasi air hingga penguasaan empat gaya renang utama bersama pelatih bersertifikat.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION PROFIL HEAD COACH & METODOLOGI */}
-      <CoachProfile />
-
-      {/* SECTION TAHAPAN KURIKULUM & LEVEL BELAJAR */}
-      <CurriculumStages />
-
-      {/* RINGKASAN PROGRAM & HARGA */}
-      <section className="py-20 bg-slate-50 border-y border-slate-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
-            <span className="text-xs font-bold text-brand-600 uppercase tracking-widest bg-brand-100/60 px-3 py-1 rounded-full">
-              Pilihan Program
+      {/* 4. PROGRAM RENANG & KURIKULUM */}
+      <section id="program-bsc" className="py-20 bg-white border-b border-slate-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+          <div className="text-center max-w-3xl mx-auto space-y-3">
+            <span className="text-xs font-extrabold text-ocean uppercase tracking-widest bg-ocean-50 px-3.5 py-1.5 rounded-full border border-ocean/20">
+              Program Renang
             </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              Program Latihan & Biaya Resmi
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-navy tracking-tight">
+              Jalur Kelas &amp; Jenjang Program Latihan
             </h2>
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-              Biaya resmi transparan tanpa biaya tersembunyi. Seluruh jadwal sesi disepakati via appointment bersama admin klub untuk area Karawang dan sekitarnya.
+              Pilih format kelas dan jenjang pembelajaran yang sesuai dengan kebutuhan serta tahap kemampuan peserta.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {PROGRAMS.map((program) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {ACADEMY_TRACKS.map((track) => (
               <div
-                key={program.id}
-                className={`bg-white rounded-3xl p-8 border flex flex-col justify-between transition-all duration-300 hover:shadow-xl ${
-                  program.badge
-                    ? "border-brand-400 shadow-md ring-2 ring-brand-500/10 relative"
-                    : "border-slate-200 shadow-sm"
-                }`}
+                key={track.id}
+                className={`rounded-3xl bg-white p-7 border ${track.accentBorder} flex flex-col justify-between hover:shadow-md transition-all`}
               >
-                {program.badge && (
-                  <span className="absolute -top-3 right-6 bg-brand-600 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                    {program.badge}
+                <div className="space-y-4">
+                  <span className={`inline-block text-[11px] font-extrabold px-3 py-1 rounded-full border ${track.badgeClass}`}>
+                    {track.tag}
                   </span>
-                )}
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900">{program.title}</h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">{program.description}</p>
-
-                  {/* Harga */}
-                  <div className="mt-6 mb-5 pb-5 border-b border-slate-100">
-                    <span className="text-3xl font-extrabold text-slate-900">
-                      {program.priceDisplay}
-                    </span>
-                    <p className="text-xs text-slate-500 mt-1 font-medium">{program.priceNote}</p>
+                  <h3 className="text-xl font-extrabold text-navy">{track.title}</h3>
+                  <div className="space-y-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <p>
+                      <strong className="text-slate-900">Sasaran Peserta:</strong> {track.audience}
+                    </p>
+                    <p>
+                      <strong className="text-slate-900">Fokus Pembelajaran:</strong> {track.focus}
+                    </p>
+                    <p className="text-xs text-slate-500 pt-1 border-t border-slate-100">
+                      <strong className="text-slate-700">Informasi Layanan:</strong> {track.serviceInfo}
+                    </p>
                   </div>
-
-                  {/* Detail Durasi & Rasio */}
-                  <div className="space-y-2 mb-5 pb-5 border-b border-slate-100 text-xs text-slate-600">
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-brand-600 flex-shrink-0" />
-                      <span>Durasi: <strong>{program.duration}</strong></span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-brand-600 flex-shrink-0" />
-                      <span>Rasio: <strong>{program.ratio}</strong></span>
-                    </div>
-                  </div>
-
-                  {/* Keterangan Transparan HTM Kolam */}
-                  <div className="mb-6 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-500 leading-relaxed">
-                    <p>💡 <strong>Info Tiket:</strong> {program.ticketPolicy}</p>
-                  </div>
-
-                  {/* Fitur Layanan */}
-                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-600 mb-8">
-                    {program.features.map((feature, i) => (
-                      <li key={i} className="flex items-start gap-2.5">
-                        <CheckCircle2 className="w-4 h-4 text-brand-600 flex-shrink-0 mt-0.5" />
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
 
-                <Link
-                  href={`/daftar?program=${program.id}`}
-                  className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm text-center transition flex items-center justify-center gap-2 ${
-                    program.badge
-                      ? "bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20"
-                      : "bg-slate-100 hover:bg-brand-600 hover:text-white text-slate-700"
-                  }`}
-                >
-                  <span>Daftar {program.title}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
+                <div className="pt-6 mt-6 border-t border-slate-100">
+                  <Link
+                    href={track.ctaHref}
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-ocean-50 hover:bg-navy text-navy hover:text-white font-bold text-xs sm:text-sm transition-colors"
+                  >
+                    <span>Daftar Program</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-10 text-center">
-            <p className="text-xs text-slate-500 max-w-xl mx-auto">
-              <span className="font-semibold text-slate-600">Catatan:</span> Khusus program <strong>Private (1-on-1)</strong>, biaya Rp300.000–Rp350.000 merupakan kisaran estimasi dan harga final akan dikonfirmasi admin setelah asesmen usia serta kesiapan anak.
-            </p>
+          {/* Paket Resmi & Biaya dari Konstanta Sistem */}
+          <div className="pt-4 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                <h3 className="text-2xl font-extrabold text-navy">Paket Resmi &amp; Informasi Biaya</h3>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Selaras dengan paket resmi di sistem pendaftaran BSC (tiket masuk kolam menyesuaikan lokasi).
+                </p>
+              </div>
+              <Link href="/program" className="text-xs sm:text-sm font-bold text-ocean hover:text-navy">
+                Lihat rincian lengkap paket &rarr;
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {PROGRAMS.map((program) => (
+                <div
+                  key={program.id}
+                  className="rounded-3xl bg-ocean-50/60 p-7 border border-slate-200/80 flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-lg font-extrabold text-navy">{program.title}</h4>
+                      {program.badge && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-magenta/10 text-magenta">
+                          {program.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-2xl font-black text-navy">{program.priceDisplay}</p>
+                    {program.priceNote && (
+                      <p className="text-xs text-slate-500 capitalize">{program.priceNote}</p>
+                    )}
+                    <p className="text-xs text-slate-600 leading-relaxed">{program.description}</p>
+                    <ul className="space-y-1.5 pt-2 border-t border-slate-200/70 text-xs text-slate-700">
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-ocean flex-shrink-0" />
+                        <span>{program.sessions} • {program.duration}</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-ocean flex-shrink-0" />
+                        <span>{program.ratio}</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="pt-5 mt-5 border-t border-slate-200/70">
+                    <Link
+                      href={`/daftar?program=${program.id}`}
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-navy hover:bg-ocean text-white font-bold text-xs sm:text-sm transition-colors"
+                    >
+                      <span>Daftar {program.title}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
+
+          <CurriculumStages isCard />
         </div>
       </section>
 
-      {/* CARA MENDAFTAR SECTION */}
-      <section className="py-20 bg-white">
+      {/* 5. COACHING TEAM */}
+      <div id="pelatih-bsc">
+        <CoachProfile showCta={false} />
+      </div>
+
+      {/* 6. PARENT EXPERIENCE DAN DIGITAL SYSTEM */}
+      <section id="sistem-digital-bsc" className="py-20 bg-ocean-50/60 border-b border-slate-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-2">
-            <span className="text-xs font-bold text-cyan-700 uppercase tracking-widest bg-cyan-50 px-3 py-1 rounded-full border border-cyan-200">
-              Alur Mudah
+          <div className="max-w-3xl mx-auto text-center mb-12 space-y-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-navy uppercase tracking-widest bg-white px-3.5 py-1.5 rounded-full border border-slate-200">
+              <LayoutGrid className="w-3.5 h-3.5 text-ocean" />
+              <span>Sistem Pengelolaan Akademi</span>
             </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              3 Langkah Mudah Memulai Latihan
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-navy tracking-tight">
+              Pengalaman Digital &amp; Pelayanan Terorganisasi bagi Orang Tua
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Proses pendaftaran cepat dan langsung terhubung dengan admin resmi kami.
+            <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
+              Bougenville Swimming Club mengelola data pendaftaran, jadwal latihan, pemantauan perkembangan peserta, dan administrasi secara tertata untuk mendukung pelayanan akademi yang profesional.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center relative">
-            <div className="bg-slate-50 p-8 rounded-2xl border border-slate-100">
-              <div className="w-12 h-12 mx-auto rounded-full bg-brand-600 text-white font-extrabold flex items-center justify-center mb-4 text-lg">
-                1
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {PARENT_SYSTEM_PILLARS.map((item) => (
+              <div
+                key={item.title}
+                className="bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2"
+              >
+                <h3 className="text-base font-extrabold text-navy">{item.title}</h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.description}</p>
               </div>
-              <h4 className="font-bold text-slate-900 mb-2">Isi Formulir Online</h4>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Lengkapi nama atlet, umur, pilihan program, kemampuan renang, dan kontak orang tua/wali melalui formulir di website.
-              </p>
-            </div>
-
-            <div className="bg-slate-50 p-8 rounded-2xl border border-slate-100">
-              <div className="w-12 h-12 mx-auto rounded-full bg-cyan-600 text-white font-extrabold flex items-center justify-center mb-4 text-lg">
-                2
-              </div>
-              <h4 className="font-bold text-slate-900 mb-2">Konfirmasi via WhatsApp</h4>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Setelah data tersimpan di sistem, Anda diarahkan otomatis ke WhatsApp admin untuk menyepakati hari & jam latihan (appointment).
-              </p>
-            </div>
-
-            <div className="bg-slate-50 p-8 rounded-2xl border border-slate-100">
-              <div className="w-12 h-12 mx-auto rounded-full bg-emerald-600 text-white font-extrabold flex items-center justify-center mb-4 text-lg">
-                3
-              </div>
-              <h4 className="font-bold text-slate-900 mb-2">Latihan di Kolam Karawang</h4>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Datang ke kolam renang mitra (Wonderland Galuh Mas atau kolam terdekat di area Karawang) sesuai kesepakatan appointment.
-              </p>
-            </div>
-          </div>
-
-          {/* Banner Lokasi Layanan */}
-          <div className="mt-10 p-5 rounded-2xl bg-cyan-50/70 border border-cyan-100 max-w-2xl mx-auto flex items-center gap-3.5 text-xs text-cyan-950 text-left shadow-sm">
-            <MapPin className="w-5 h-5 text-cyan-600 flex-shrink-0" />
-            <p className="leading-relaxed">
-              <strong>Area Layanan Resmi:</strong> Melayani wilayah <strong>Karawang & sekitarnya</strong> dengan titik kolam renang mitra representatif seperti <strong>Wonderland Galuh Mas</strong> serta kolam renang terdekat lainnya sesuai kesepakatan.
-            </p>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* SECTION TESTIMONI ORANG TUA */}
-      <TestimonialsSection />
-
-      {/* SECTION FAQ INTERAKTIF (ACCORDION) */}
-      <FaqAccordion />
-
-      {/* CTA BANNER */}
-      <section className="py-16 bg-gradient-to-r from-brand-900 via-brand-800 to-slate-900 text-white relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-6">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Siap Memulai Perjalanan Renang Bersama Bougenville?
-          </h2>
-          <p className="text-slate-300 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-            Daftarkan diri atau putra-putri Anda sekarang. Kami siap membantu Anda belajar renang dari dasar hingga mahir dengan pendampingan terbaik di Karawang.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-            <Link
-              href="/daftar"
-              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-white hover:bg-slate-100 text-brand-900 font-extrabold text-sm shadow-lg transition"
-            >
-              Isi Formulir Pendaftaran
-            </Link>
+      {/* 7. GALERI DAN DOKUMENTASI */}
+      <section id="galeri-bsc" className="py-20 bg-white border-b border-slate-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div className="space-y-2 max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ocean uppercase tracking-widest bg-ocean-50 px-3.5 py-1.5 rounded-full border border-ocean/20">
+                <Camera className="w-3.5 h-3.5 text-ocean" />
+                <span>Galeri &amp; Dokumentasi</span>
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-navy tracking-tight">
+                Dokumentasi Kegiatan &amp; Suasana Latihan
+              </h2>
+              <p className="text-slate-600 text-sm sm:text-base">
+                Saat ini foto dokumentasi kegiatan latihan renang belum tersedia di repositori publik. Slot dokumentasi di bawah disiapkan untuk foto asli kegiatan latihan, pendampingan pelatih, dan suasana belajar di Karawang.
+              </p>
+            </div>
             <a
-              href={CLUB_INFO.whatsappUrl}
+              href={CLUB_INFO.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2"
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-navy hover:text-ocean"
             >
-              <PhoneCall className="w-4 h-4" />
-              <span>Tanya Admin via WhatsApp</span>
+              <Instagram className="w-4 h-4 text-magenta" />
+              <span>Pantau {CLUB_INFO.instagramHandle}</span>
             </a>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {GALLERY_SLOTS.map((slot) => (
+              <div
+                key={slot.title}
+                className="rounded-3xl bg-ocean-50/50 border border-dashed border-slate-300 p-7 flex flex-col justify-between space-y-5"
+              >
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-navy flex items-center justify-center">
+                    <Camera className="w-5 h-5" />
+                  </div>
+                  <span className="inline-block text-[11px] font-bold text-ocean uppercase tracking-wider">
+                    {slot.category}
+                  </span>
+                  <h3 className="text-lg font-extrabold text-navy">{slot.title}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{slot.description}</p>
+                </div>
+                <p className="text-[11px] font-semibold text-slate-500 pt-3 border-t border-slate-200/80">
+                  {slot.status}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 8. TESTIMONIAL */}
+      <div id="testimoni-bsc">
+        <TestimonialsSection />
+      </div>
+
+      {/* FAQ */}
+      <FaqAccordion />
+
+      {/* 9. REGISTRATION CTA & 10. KONTAK */}
+      <section
+        id="daftar-cta-bsc"
+        className="py-20 bg-gradient-to-br from-navy via-navy-950 to-ocean-700 text-white"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <span className="inline-block px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-sky-200 text-xs font-bold uppercase tracking-wider">
+                Pendaftaran Peserta Baru
+              </span>
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+                Start Your Swimming Journey with BSC.
+              </h2>
+              <p className="text-slate-200 text-base sm:text-lg max-w-2xl">
+                Take the first step toward becoming a confident swimmer.
+              </p>
+              <div className="pt-3 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                <Link
+                  href="/daftar"
+                  className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-white hover:bg-ocean-50 text-navy font-extrabold text-sm sm:text-base shadow-lg transition-colors"
+                >
+                  <span>Daftar Sekarang</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <a
+                  href={CLUB_INFO.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm transition-colors"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                  <span>Konsultasi via WhatsApp</span>
+                </a>
+              </div>
+            </div>
+
+            <div id="kontak-bsc" className="lg:col-span-5 rounded-3xl bg-white/10 backdrop-blur-sm border border-white/15 p-7 space-y-4">
+              <h3 className="text-xl font-extrabold text-white">Kontak &amp; Area Layanan</h3>
+              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                Hubungi admin untuk informasi penjadwalan appointment, pemilihan program, maupun pertanyaan seputar latihan di {CLUB_INFO.serviceArea}.
+              </p>
+              <div className="space-y-3 text-xs sm:text-sm text-slate-100 pt-1">
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-sky-300 flex-shrink-0 mt-0.5" />
+                  <span>{CLUB_INFO.trainingLocations}</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <PhoneCall className="w-4 h-4 text-sky-300 flex-shrink-0" />
+                  <a href={CLUB_INFO.whatsappUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
+                    WhatsApp: {CLUB_INFO.whatsappDisplay}
+                  </a>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Instagram className="w-4 h-4 text-magenta flex-shrink-0" />
+                  <a href={CLUB_INFO.instagramUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
+                    Instagram: {CLUB_INFO.instagramHandle}
+                  </a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>

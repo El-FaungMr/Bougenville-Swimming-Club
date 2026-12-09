@@ -9,29 +9,25 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://bougenville-swimming-club.vercel.app";
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://bougenvilleswimmingclub.com"
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Bougenville Swimming Club | Les & Kursus Renang Karawang",
+    default: "Bougenville Swimming Club | Swimming Academy & Kursus Renang Karawang",
     template: "%s | Bougenville Swimming Club",
   },
   description:
-    "Les renang profesional dan ramah anak di Karawang bersama Bougenville Swimming Club. Program mulai usia 3 tahun, kurikulum bertahap, fokus water safety, dan kelas privat 1-on-1 bersama pelatih berpengalaman.",
+    "Bougenville Swimming Club (BSC) adalah swimming academy, les renang, dan kursus renang di Karawang dengan pembinaan bertahap, fokus water safety, pelatih bersertifikat, serta program reguler dan private swimming Karawang.",
   keywords: [
-    "les renang karawang",
-    "kursus renang anak karawang",
-    "pelatih renang privat karawang",
-    "les renang privat karawang",
-    "les renang anak karawang",
-    "kursus renang karawang",
-    "belajar renang karawang",
-    "les renang balita karawang",
-    "privat renang wonderland galuh mas",
-    "guru renang karawang",
+    "Les Renang Karawang",
+    "Kursus Renang Karawang",
+    "Private Swimming Karawang",
+    "Sekolah Renang Karawang",
     "Bougenville Swimming Club",
-    "bougenville sc karawang",
+    "Swimming Academy Karawang",
+    "les renang anak karawang",
+    "belajar renang karawang",
     "water safety karawang",
   ],
   authors: [{ name: "Bougenville Swimming Club" }],
@@ -43,10 +39,10 @@ export const metadata: Metadata = {
     apple: "/logo.jpeg",
   },
   openGraph: {
-    title: "Bougenville Swimming Club | Les & Kursus Renang Karawang",
+    title: "Bougenville Swimming Club | Swimming Academy & Kursus Renang Karawang",
     description:
-      "Les renang anak dan dewasa di Karawang. Kurikulum bertahap, metode ramah anak bebas trauma, fokus water safety, dan kelas privat intensif.",
-    url: "https://bougenvilleswimmingclub.com",
+      "Building Confident Swimmers, One Stroke at a Time. Layanan les renang, kursus renang, dan private swimming di Karawang bersama Bougenville Swimming Club.",
+    url: SITE_URL,
     siteName: "Bougenville Swimming Club",
     locale: "id_ID",
     type: "website",
@@ -61,15 +57,15 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Bougenville Swimming Club | Les Renang Karawang",
+    title: "Bougenville Swimming Club | Swimming Academy Karawang",
     description:
-      "Les renang anak dan dewasa profesional di Karawang. Fokus keselamatan air, kurikulum terstruktur, dan bimbingan ramah anak.",
+      "Sekolah renang dan les renang di Karawang dengan pendekatan bertahap, aman, dan terstruktur.",
     images: ["/logo.jpeg"],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0284c7",
+  themeColor: "#022776",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -82,10 +78,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" className={plusJakarta.variable}>
-      <body className="font-sans min-h-screen flex flex-col bg-slate-50 text-slate-800">
+      <body className="font-sans min-h-screen flex flex-col bg-white text-slate-800">
         <MainLayoutWrapper>{children}</MainLayoutWrapper>
       </body>
     </html>
   );
 }
-
