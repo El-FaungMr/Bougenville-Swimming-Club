@@ -14,6 +14,8 @@ import {
   calculateAge,
   getAgeCategory,
 } from "@/types/academy";
+
+const JALUR_KELAS_OPTIONS = ["Beginner", "Intermediate", "Advanced / Achievement Program"] as const;
 import type { AdminRequest } from "./academy-client";
 import { getAgeCategoryFromAge } from "@/lib/constants";
 import { waLink } from "./academy-client";
@@ -318,7 +320,7 @@ export default function StudentsTab({
                     <Badge tone={s.status} testId="student-status">{STUDENT_STATUS_LABEL[s.status]}</Badge>
                   </div>
                   <p className="text-xs text-slate-500">
-                    {s.age} th • {GENDER_LABEL[s.gender]} • Level <strong className="text-slate-700">{s.level}</strong>
+                    {s.age} th • {GENDER_LABEL[s.gender]} • Jalur Kelas: <strong className="text-slate-700">{s.level}</strong>
                   </p>
                   <p className="text-xs text-slate-600" data-testid="student-guardian">
                     Wali: <strong>{g?.fullName || "— (wali tidak ditemukan)"}</strong>
@@ -433,9 +435,14 @@ export default function StudentsTab({
                 {STUDENT_PROGRAMS.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </Field>
-            <Field label="Level" required>
+            <Field label="Jalur Kelas" required>
               <select className={inputClass} value={form.level} onChange={(e) => set("level", e.target.value)} data-testid="student-form-level-select">
-                {STUDENT_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                {!JALUR_KELAS_OPTIONS.includes(form.level as (typeof JALUR_KELAS_OPTIONS)[number]) && form.level && (
+                  <option value={form.level}>{form.level}</option>
+                )}
+                {JALUR_KELAS_OPTIONS.map((jalur) => (
+                  <option key={jalur} value={jalur}>{jalur}</option>
+                ))}
               </select>
             </Field>
             <Field label="Pelatih Utama (Tersinkron dengan Tab Pelatih)" hint="Nomor WA pelatih otomatis dipakai untuk konfirmasi & reschedule di Portal Wali.">
