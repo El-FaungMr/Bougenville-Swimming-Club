@@ -128,6 +128,9 @@ const SCHEMAS: Record<AcademyEntity, Schema> = {
     status: { type: "string", label: "Status murid", max: 20, enum: STUDENT_STATUSES, default: "active" },
     remainingSessions: { type: "int", label: "Sisa pertemuan", min: 0, max: 500, default: 0 },
     medicalNotes: { type: "string", label: "Catatan medis", max: 1000, default: "" },
+    coachId: { type: "string", label: "Pelatih utama", max: 128, default: "" },
+    estimatedPrice: { type: "int", label: "Estimasi biaya paket", min: 0, max: 100000000 },
+    priceDisplay: { type: "string", label: "Tampilan harga paket", max: 120 },
     sourceRegistrationId: {
       type: "string",
       label: "ID pendaftaran asal",
