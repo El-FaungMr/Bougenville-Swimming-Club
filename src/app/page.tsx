@@ -131,7 +131,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Keunggulan 1 */}
             <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
               <div className="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center mb-5">
