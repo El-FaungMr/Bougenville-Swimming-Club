@@ -15,6 +15,12 @@ import {
   getAgeCategory,
 } from "@/types/academy";
 
+const SERVICE_PROGRAM_OPTIONS = [
+  "Private (1-on-1)",
+  "Reguler 3 Pertemuan",
+  "Reguler 4 Pertemuan",
+] as const;
+
 const JALUR_KELAS_OPTIONS = ["Beginner", "Intermediate", "Advanced / Achievement Program"] as const;
 import type { AdminRequest } from "./academy-client";
 import { getAgeCategoryFromAge } from "@/lib/constants";
@@ -171,7 +177,7 @@ export default function StudentsTab({
       age: String(s.age ?? ""),
       gender: s.gender,
       guardianId: s.guardianId,
-      program: s.program,
+      program: ["Baby", "Kids", "Youth", "Adult"].includes(s.program) ? "" : (s.program || ""),
       level: s.level,
       status: s.status,
       remainingSessions: String(s.remainingSessions ?? 0),
@@ -430,9 +436,10 @@ export default function StudentsTab({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Program" required>
+            <Field label="Program / Layanan">
               <select className={inputClass} value={form.program} onChange={(e) => set("program", e.target.value)} data-testid="student-form-program-select">
-                {STUDENT_PROGRAMS.map((p) => <option key={p} value={p}>{p}</option>)}
+                <option value="">-- Belum diatur --</option>
+                {SERVICE_PROGRAM_OPTIONS.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </Field>
             <Field label="Jalur Kelas" required>

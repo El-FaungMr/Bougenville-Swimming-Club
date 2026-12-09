@@ -123,7 +123,7 @@ const SCHEMAS: Record<AcademyEntity, Schema> = {
     age: { type: "int", label: "Usia", min: 1, max: 100 },
     gender: { type: "string", label: "Jenis kelamin", max: 20, enum: GENDERS, default: "unspecified" },
     guardianId: { type: "string", label: "ID wali", required: true, min: 1, max: 128 },
-    program: { type: "string", label: "Program", required: true, max: 20, enum: STUDENT_PROGRAMS },
+    program: { type: "string", label: "Program", max: 40, enum: [...STUDENT_PROGRAMS, ""] },
     level: { type: "string", label: "Level", required: true, max: 20, enum: STUDENT_LEVELS },
     status: { type: "string", label: "Status murid", max: 20, enum: STUDENT_STATUSES, default: "active" },
     remainingSessions: { type: "int", label: "Sisa pertemuan", min: 0, max: 500, default: 0 },
