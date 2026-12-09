@@ -188,6 +188,17 @@ export default function HomePage() {
               </p>
             </div>
         </div>
+
+            {/* Keunggulan 6 */}
+            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
+              <div className="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center mb-5">
+                <Waves className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Kurikulum Bertahap &amp; Pembinaan Terukur</h3>
+              <p className="text-slate-600 text-sm leading-relaxed">
+                Jenjang latihan disusun sesuai usia dan kesiapan gerak peserta—dari adaptasi air, luncuran, hingga penguasaan empat gaya renang utama di bawah bimbingan pelatih berlatar belakang keilmuan olahraga.
+              </p>
+            </div>
       </section>
 
       {/* SECTION PROFIL HEAD COACH & METODOLOGI */}
