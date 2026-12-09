@@ -83,6 +83,28 @@ function computeEndTime(start: string): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+function formatJalurKelasDisplay(raw?: string | null): string {
+  const clean = (raw || "").trim();
+  if (!clean) return "Belum Ditentukan";
+  const lower = clean.toLowerCase();
+  if (lower === "beginner" || lower === "dasar" || lower === "pemula") {
+    return "Beginner";
+  }
+  if (lower === "intermediate" || lower === "menengah") {
+    return "Intermediate";
+  }
+  if (
+    lower === "advanced / achievement program" ||
+    lower === "advanced / achievement" ||
+    lower === "advanced" ||
+    lower === "lanjutan" ||
+    lower === "mahir"
+  ) {
+    return "Advanced / Achievement Program";
+  }
+  return clean;
+}
+
 export default function ParentPortalClient({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [dismissedSlots, setDismissedSlots] = useState<string[]>([]);
@@ -409,7 +431,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                     </h2>
                     <p className="text-xs text-slate-500">
                       Kategori / Program: <strong className="text-slate-700">{(currentStudent as { ageCategory?: string; age?: number; program: string }).ageCategory || (typeof (currentStudent as { age?: number }).age === "number" ? getAgeCategoryFromAge((currentStudent as { age?: number }).age!) : currentStudent.program)}</strong> • Paket/Jalur: <strong className="text-slate-700">{currentStudent.program}</strong> • Level:{" "}
-                      <strong className="text-slate-700">{currentStudent.level}</strong> • Status:{" "}
+                      <strong className="text-slate-700">{formatJalurKelasDisplay(currentStudent.level)}</strong> • Status:{" "}
                       <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
                         {currentStudent.status}
                       </span>
@@ -1049,7 +1071,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
-                            Level: {rep.levelNote}
+                            Jalur Kelas: {formatJalurKelasDisplay(rep.levelNote)}
                           </span>
                           <Link
                             href={`/rapor/${rep.id}`}
