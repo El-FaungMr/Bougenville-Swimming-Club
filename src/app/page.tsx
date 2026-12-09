@@ -176,6 +176,17 @@ export default function HomePage() {
               </p>
             </div>
           </div>
+
+            {/* Keunggulan 5 */}
+            <div className="bg-slate-50 p-7 rounded-2xl border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all">
+              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mb-5">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Semua Serba Terpantau di Website</h3>
+              <p className="text-slate-600 text-sm leading-relaxed">
+                Praktis dalam satu sistem: orang tua bisa daftar online, memantau jadwal latihan, sisa pertemuan, absensi, hingga rapor perkembangan anak langsung lewat Portal Wali yang terhubung rapi dengan Admin.
+              </p>
+            </div>
         </div>
       </section>
 
