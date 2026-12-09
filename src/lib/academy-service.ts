@@ -494,9 +494,9 @@ export function programFromRegistration(regProgram: string, age: number): Studen
 }
 
 const LEVEL_MAP: Record<string, StudentLevel> = {
-  pemula: "Dasar",
-  menengah: "Menengah",
-  mahir: "Lanjutan",
+  pemula: "Beginner",
+  menengah: "Intermediate",
+  mahir: "Advanced / Achievement Program",
 };
 
 const SESSIONS_BY_PACKAGE: Record<string, number> = { "reguler-3": 3, "reguler-4": 4, private: 4 };
@@ -629,7 +629,7 @@ export async function convertRegistrationToStudent(
       preferredPool: sPreferredPool,
       guardianId: guardian.id,
       program: programFromRegistration(reg.program, age),
-      level: LEVEL_MAP[reg.swimmingLevel] || "Dasar",
+      level: LEVEL_MAP[reg.swimmingLevel] || "Beginner",
       status: "active",
       remainingSessions: SESSIONS_BY_PACKAGE[reg.program] ?? 0,
       medicalNotes: (reg.notes || "").trim(),

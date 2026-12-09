@@ -218,7 +218,7 @@ export const SWIMMING_LEVELS = [
   },
   {
     id: "menengah",
-    label: "Menengah (Bisa meluncur & menguasai 1-2 gaya dasar)",
+    label: "Intermediate (Bisa meluncur & menguasai 1-2 gaya dasar)",
     description: "Fokus pada kelancaran gaya dada/bebas dan ketahanan berenang.",
   },
   {

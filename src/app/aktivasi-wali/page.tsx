@@ -12,7 +12,7 @@ export default function AktivasiWaliPage() {
   const [addr, setAddr] = useState("");
   const [emergency, setEmergency] = useState("");
   const [students, setStudents] = useState([{
-    fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "" as any, ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Dasar", remainingSessions: 0 as any, medicalNotes: ""
+    fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "" as any, ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Beginner", remainingSessions: 0 as any, medicalNotes: ""
   }]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export default function AktivasiWaliPage() {
     whatsapp: string;
   } | null>(null);
 
-  const addS = () => setStudents(p => [...p, { fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Dasar", remainingSessions: 0, medicalNotes: "" }]);
+  const addS = () => setStudents(p => [...p, { fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Beginner", remainingSessions: 0, medicalNotes: "" }]);
   const removeS = (i: number) => students.length > 1 && setStudents(p => p.filter((_, idx) => idx !== i));
   const updateS = (i: number, f: string, v: any) => setStudents(p => {
     const n: any = [...p];
@@ -133,7 +133,7 @@ export default function AktivasiWaliPage() {
               onClick={() => {
                 setSubmittedData(null);
                 setStudents([{
-                  fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Dasar", remainingSessions: 0, medicalNotes: ""
+                  fullName: "", nickname: "", gender: "Laki-laki", birthDate: "", age: "", ageCategory: "", sameAddress: true, address: "", preferredPool: "Kolam Renang Wonderland Galuh Mas Karawang", program: "Private (1-on-1)", level: "Beginner", remainingSessions: 0, medicalNotes: ""
                 }]);
               }}
               className="w-full py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl text-xs transition-all"

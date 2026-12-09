@@ -56,8 +56,8 @@ export type AcademyEntity = keyof typeof ACADEMY_COLLECTIONS;
 export const STUDENT_PROGRAMS = ["Private (1-on-1)", "Reguler 3 Pertemuan", "Reguler 4 Pertemuan", "Private", "Baby", "Kids", "Youth", "Adult"] as const;
 export type StudentProgram = (typeof STUDENT_PROGRAMS)[number];
 
-export const STUDENT_LEVELS = ["Dasar", "Menengah", "Lanjutan"] as const;
-export type StudentLevel = (typeof STUDENT_LEVELS)[number];
+export const STUDENT_LEVELS = ["Beginner", "Intermediate", "Advanced / Achievement Program"] as const;
+export type StudentLevel = (typeof STUDENT_LEVELS)[number] | "Dasar" | "Menengah" | "Lanjutan";
 
 export const STUDENT_STATUSES = ["active", "paused", "graduated", "inactive"] as const;
 export type StudentStatus = (typeof STUDENT_STATUSES)[number];
