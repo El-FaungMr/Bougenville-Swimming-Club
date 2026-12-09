@@ -261,6 +261,7 @@ export async function POST(request: NextRequest) {
         program: selectedProgram.id,
         programTitle: selectedProgram.title,
         priceDisplay: selectedProgram.priceDisplay,
+        estimatedPrice: typeof body.estimatedPrice === "number" && Number.isFinite(body.estimatedPrice) ? body.estimatedPrice : (Number((selectedProgram.priceDisplay || "").replace(/[^0-9]/g, "")) || undefined),
         swimmingLevel: swimmingLevel as "pemula" | "menengah" | "mahir",
         preferredSchedule: preferredSchedule.trim(),
         gentleAdaptation: gentleAdaptation === true,

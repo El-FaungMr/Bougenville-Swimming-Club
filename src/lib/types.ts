@@ -27,6 +27,7 @@ export interface RegistrationRecord extends RegistrationInput {
   id: string;
   programTitle: string;
   priceDisplay: string;
+  estimatedPrice?: number;
   status: RegistrationStatus;
   adminNotes?: string;
   agreedSchedule?: string;

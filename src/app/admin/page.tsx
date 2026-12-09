@@ -57,6 +57,16 @@ const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[]
 
 
 /** Pendaftar yang belum dikonversi menjadi murid. */
+const formatAdminPriceSync = (rec: RegistrationRecord): string => {
+  if (typeof rec.estimatedPrice === "number" && Number.isFinite(rec.estimatedPrice) && rec.estimatedPrice > 0) {
+    const formatted = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(rec.estimatedPrice);
+    return rec.priceDisplay && rec.priceDisplay.includes("(")
+      ? `${formatted} ${rec.priceDisplay.slice(rec.priceDisplay.indexOf("("))}`
+      : formatted;
+  }
+  return rec.priceDisplay;
+};
+
 const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
 
 export default function AdminDashboardPage() {
@@ -777,7 +787,7 @@ export default function AdminDashboardPage() {
                             {rec.programTitle}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {rec.priceDisplay}
+                            {formatAdminPriceSync(rec)}
                           </span>
                         </td>
                         <td className="py-4 px-6">
@@ -890,7 +900,7 @@ export default function AdminDashboardPage() {
 
                     <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-3 rounded-xl">
                       <p>
-                        <strong>Program:</strong> {rec.programTitle} ({rec.priceDisplay})
+                        <strong>Program:</strong> {rec.programTitle} ({formatAdminPriceSync(rec)})
                       </p>
                       <p>
                         <strong>Orang Tua:</strong> {rec.parentName} ({rec.parentWhatsapp})
@@ -1041,7 +1051,7 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
                 <p className="text-slate-800">
-                  Program: <strong>{selectedRecord.programTitle}</strong> "” {selectedRecord.priceDisplay}
+                  Program: <strong>{selectedRecord.programTitle}</strong> "” {formatAdminPriceSync(selectedRecord)}
                 </p>
                 <p className="text-slate-800">
                   Preferensi Hari/Jam: <strong>{selectedRecord.preferredSchedule}</strong>

@@ -128,6 +128,10 @@ export default function RegistrationForm() {
     if (loading) return;
     setErrorMessage(null);
 
+    if (!formData.birthDate.trim()) {
+      setErrorMessage("Tanggal lahir wajib diisi untuk menentukan kategori usia dan tarif program.");
+      return;
+    }
     if (!formData.fullName.trim()) {
       setErrorMessage("Silakan masukkan nama lengkap atlet.");
       return;
@@ -173,6 +177,7 @@ export default function RegistrationForm() {
         program: selectedProgramObj.id,
         programTitle: isPrivateProgram ? "Private 1-on-1 (4 Pertemuan)" : selectedProgramObj.title,
         priceDisplay: activePriceDisplay,
+          estimatedPrice: isPrivateProgram ? privatePricing.totalPrice : Number((selectedProgramObj.priceDisplay || "").replace(/[^0-9]/g, "")) || undefined,
         swimmingLevel: formData.swimmingLevel,
         preferredSchedule: formData.preferredSchedule.trim(),
         gentleAdaptation,
@@ -416,11 +421,12 @@ export default function RegistrationForm() {
                 htmlFor="birthDate"
                 className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
               >
-                Tanggal Lahir (Opsional)
+                Tanggal Lahir *
               </label>
               <input
                 type="date"
                 id="birthDate"
+                required
                 value={formData.birthDate}
                 onChange={(e) => handleBirthDateChange(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
