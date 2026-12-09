@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PROGRAMS, getAgeCategoryFromAge } from "@/lib/constants";
+import { getAgeGroupFromAge, normalizeServiceType } from "@/types/academy";
 import { RegistrationRecord } from "@/lib/types";
 import { saveRegistration, findRecentDuplicateRegistration } from "@/lib/server-db";
 

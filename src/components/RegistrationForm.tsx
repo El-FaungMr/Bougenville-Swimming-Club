@@ -12,6 +12,26 @@ import {
 } from "@/lib/constants";
 import { RegistrationInput, RegistrationRecord } from "@/lib/types";
 import { buildRegistrationWhatsAppUrl } from "@/lib/whatsapp";
+
+function getAgeGroupLabel(age?: number | null, birthDate?: string | null): string {
+  let resolved: number | null =
+    typeof age === "number" && Number.isFinite(age) && age > 0 ? Math.round(age) : null;
+  if (resolved === null && birthDate) {
+    const dt = new Date(birthDate);
+    if (!Number.isNaN(dt.getTime())) {
+      const now = new Date();
+      let a = now.getFullYear() - dt.getFullYear();
+      const m = now.getMonth() - dt.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < dt.getDate())) a--;
+      if (a >= 0) resolved = a;
+    }
+  }
+  if (resolved === null || resolved <= 0) return "Usia Belum Tersedia";
+  if (resolved <= 5) return "Usia Dini (3–5)";
+  if (resolved <= 12) return "Anak (6–12)";
+  if (resolved <= 17) return "Remaja (13–17)";
+  return "Dewasa (18+)";
+}
 import {
   CheckCircle2,
   AlertCircle,

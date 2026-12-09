@@ -1,9 +1,28 @@
-import { ShieldCheck, Compass, Award, CheckCircle2, Waves, Users, Sparkles } from "lucide-react";
+import { ShieldCheck, Compass, Award, CheckCircle2, Waves, Users } from "lucide-react";
 
 interface CurriculumStagesProps {
   isCard?: boolean;
   className?: string;
 }
+
+const AGE_APPROACH_GUIDES = [
+  {
+    label: "Usia Dini (≤5 tahun)",
+    summary: "Pendekatan adaptasi air, permainan terarah, instruksi sederhana, dan rasa aman.",
+  },
+  {
+    label: "Anak (6–12 tahun)",
+    summary: "Pendekatan koordinasi gerak, aktivitas terstruktur, dan pembiasaan teknik dasar.",
+  },
+  {
+    label: "Remaja (13–17 tahun)",
+    summary: "Pendekatan teknik, koordinasi, dan ketahanan bertahap sesuai kesiapan fisik.",
+  },
+  {
+    label: "Dewasa (≥18 tahun)",
+    summary: "Pendekatan sesuai pengalaman awal, tujuan latihan, dan kesiapan fisik masing-masing.",
+  },
+];
 
 export default function CurriculumStages({
   isCard = false,
@@ -11,34 +30,36 @@ export default function CurriculumStages({
 }: CurriculumStagesProps) {
   const levels = [
     {
-      level: "Level 1",
+      levelLabel: "Label 2 — Beginner",
       title: "Water Confidence & Safety",
       focus: "Adaptasi & Keselamatan Air",
-      ageFit: "Usia Dini (<= 5 thn) & Pemula Baru Masuk Air",
-      programFit: "Idealnya Private 1-on-1 (4 Pertemuan) untuk adaptasi intensif atau Reguler 3/4 Pertemuan",
-      badgeColor: "bg-cyan-100 text-cyan-800 border-cyan-200",
-      accentBg: "bg-cyan-500",
+      formatNote: "Dapat ditempuh pada Regular atau Private sesuai kebutuhan pendampingan",
+      badgeColor: "bg-cyan-100 text-cyan-900 border-cyan-200",
+      accentBg: "bg-ocean",
       icon: ShieldCheck,
+      audience:
+        "Peserta dari berbagai kelompok usia yang membutuhkan adaptasi air, rasa nyaman, dan keterampilan dasar.",
       description:
-        "Fokus utama adaptasi air, menghilangkan rasa takut atau cemas, melatih kontrol gelembung napas (bubbling), dan menanamkan teknik mengapung bertahan (survival floating) sesuai kenyamanan peserta.",
+        "Berbasis kemampuan (bukan batasan umur): fokus membangun kenyamanan di air, kontrol napas/bubbling, dan mengapung bertahan sesuai kesiapan masing-masing peserta.",
       points: [
-        "Adaptasi air ramah usia dini & bebas tekanan",
+        "Adaptasi air ramah peserta & bebas tekanan",
         "Kontrol pernapasan tenang dan gelembung (bubbling)",
         "Teknik mengapung bertahan (survival floating)",
         "Rasa aman di kolam sebelum masuk ke gerak lanjutan",
       ],
     },
     {
-      level: "Level 2",
-      title: "Gliding & Propulsion",
-      focus: "Luncuran & Keseimbangan Gerak",
-      ageFit: "Anak (6-12 thn) & Remaja (13-17 thn) Tahap Dasar",
-      programFit: "Cocok di Reguler 4 Pertemuan (rutinitas terarah) atau Private 1-on-1 (akselerasi ritme)",
-      badgeColor: "bg-brand-100 text-brand-800 border-brand-200",
-      accentBg: "bg-brand-600",
+      levelLabel: "Label 2 — Intermediate",
+      title: "Gliding, Propulsion & Basic Stroke Coordination",
+      focus: "Luncuran & Koordinasi Gerak Dasar",
+      formatNote: "Dapat ditempuh pada Regular atau Private sesuai ritme latihan",
+      badgeColor: "bg-brand-100 text-navy border-brand-200",
+      accentBg: "bg-navy",
       icon: Compass,
+      audience:
+        "Peserta yang sudah nyaman di air dan memiliki fondasi dasar, tanpa terikat batasan usia tertentu.",
       description:
-        "Mempelajari posisi luncuran tubuh yang seimbang, koordinasi dorongan tungkai kaki, serta ritme pengambilan napas yang lebih teratur sesuai kesiapan koordinasi gerak tiap usia.",
+        "Berbasis kemampuan: mengembangkan posisi luncuran, dorongan kaki, koordinasi lengan-tungkai, serta ritme napas sesuai kesiapan teknik peserta.",
       points: [
         "Posisi luncuran tubuh yang seimbang dan lurus",
         "Koordinasi kayuhan dan dorongan tungkai kaki",
@@ -47,37 +68,38 @@ export default function CurriculumStages({
       ],
     },
     {
-      level: "Level 3",
-      title: "Stroke Mastery & Stamina",
-      focus: "Teknik Gaya Renang & Ketahanan",
-      ageFit: "Remaja (13-17 thn), Dewasa (>= 18 thn) & Perenang Lanjutan",
-      programFit: "Sesuai untuk Reguler 4 Pertemuan atau Private 1-on-1 (4 Pertemuan, fokus teknik/stamina)",
-      badgeColor: "bg-indigo-100 text-indigo-800 border-indigo-200",
-      accentBg: "bg-indigo-600",
+      levelLabel: "Label 2 — Advanced / Achievement",
+      title: "Stroke Mastery, Endurance & Performance",
+      focus: "Penguasaan Gaya, Daya Tahan & Performa",
+      formatNote: "Dapat ditempuh pada Regular atau Private sesuai target pembinaan",
+      badgeColor: "bg-magenta/10 text-magenta border-magenta/25",
+      accentBg: "bg-magenta",
       icon: Award,
+      audience:
+        "Peserta dengan fondasi teknik dan koordinasi yang baik, ditentukan melalui asesmen pelatih.",
       description:
-        "Penguasaan teknik 4 gaya renang utama—gaya dada, gaya bebas, gaya punggung, dan gaya kupu-kupu—secara bertahap dan efisien, termasuk sinkronisasi napas serta daya tahan berenang mandiri.",
+        "Berbasis kemampuan: penyempurnaan gaya renang, efisiensi kayuhan, daya tahan, serta target perkembangan terukur sesuai hasil asesmen pelatih.",
       points: [
-        "Teknik kayuhan efisien gaya dada (breaststroke)",
-        "Penguasaan kayuhan stabil gaya bebas (freestyle)",
-        "Harmonisasi pernapasan dan mekanika kayuhan",
-        "Peningkatan stamina dan kepercayaan diri berenang mandiri",
+        "Penyempurnaan teknik gaya renang secara bertahap",
+        "Koordinasi gerak dan pernapasan yang lebih efisien",
+        "Peningkatan ritme, jarak, dan daya tahan berenang",
+        "Evaluasi teknik dan target perkembangan terukur",
       ],
     },
   ];
 
   const innerContent = (
-    <>
-      <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-14 space-y-3">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-bold uppercase tracking-wider shadow-sm">
-          <Waves className="w-3.5 h-3.5 text-cyan-600" />
-          <span>Kurikulum Bertahap &amp; Terukur</span>
+    <div className="space-y-12">
+      <div className="text-center max-w-3xl mx-auto space-y-3">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-ocean-50 border border-ocean/20 text-navy text-xs font-bold uppercase tracking-wider">
+          <Waves className="w-3.5 h-3.5 text-ocean" />
+          <span>Kurikulum Berbasis Kemampuan</span>
         </div>
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+        <h2 className="text-3xl sm:text-4xl font-extrabold text-navy tracking-tight">
           Tahapan Kurikulum Latihan
         </h2>
         <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-          Materi latihan disusun berjenjang sesuai usia, kesiapan fisik, serta kenyamanan belajar peserta. Setiap jenjang dapat ditempuh melalui paket Reguler (3 atau 4 pertemuan) maupun Private 1-on-1 (4 pertemuan, di luar tiket kolam) sesuai kebutuhan pendampingan.
+          Jenjang kurikulum disusun berdasarkan level pembelajaran (Beginner, Intermediate, Advanced / Achievement) dan asesmen pelatih—bukan umur. Usia tidak selalu menentukan kemampuan berenang, dan setiap jenjang dapat ditempuh melalui Regular maupun Private.
         </p>
       </div>
 
@@ -86,38 +108,36 @@ export default function CurriculumStages({
           const IconComponent = lvl.icon;
           return (
             <div
-              key={lvl.level}
-              className="rounded-3xl p-7 sm:p-8 border transition-all duration-300 flex flex-col justify-between group hover:-translate-y-1 relative bg-slate-50/90 border-slate-200/90 hover:bg-white hover:border-brand-300 hover:shadow-xl"
+              key={lvl.levelLabel}
+              className="rounded-3xl p-7 sm:p-8 border transition-all duration-300 flex flex-col justify-between group hover:-translate-y-1 relative bg-slate-50/90 border-slate-200/90 hover:bg-white hover:border-ocean/40 hover:shadow-xl"
             >
               <div>
-                <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center justify-between mb-5 gap-2">
                   <span
                     className={`inline-block text-xs font-extrabold px-3 py-1 rounded-full border ${lvl.badgeColor}`}
                   >
-                    {lvl.level}
+                    {lvl.levelLabel}
                   </span>
                   <div
-                    className={`w-10 h-10 rounded-2xl ${lvl.accentBg} text-white flex items-center justify-center shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform`}
+                    className={`w-10 h-10 rounded-2xl ${lvl.accentBg} text-white flex items-center justify-center shadow-sm`}
                   >
                     <IconComponent className="w-5 h-5" />
                   </div>
                 </div>
 
-                <h3 className="text-xl font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
+                <h3 className="text-xl font-extrabold text-navy">
                   {lvl.title}
                 </h3>
-                <p className="text-xs font-semibold text-brand-700 mt-1 mb-3">
+                <p className="text-xs font-semibold text-ocean mt-1 mb-3">
                   {lvl.focus}
                 </p>
 
                 <div className="mb-4 p-3 rounded-2xl bg-white border border-slate-200/80 space-y-1.5 text-[11px]">
-                  <p className="text-slate-700 flex items-start gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-brand-600 shrink-0 mt-0.5" />
-                    <span><strong>Kelompok Usia:</strong> {lvl.ageFit}</span>
+                  <p className="text-slate-700 leading-relaxed">
+                    <strong>Sasaran Kemampuan:</strong> {lvl.audience}
                   </p>
-                  <p className="text-slate-600 flex items-start gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-600 shrink-0 mt-0.5" />
-                    <span><strong>Kecocokan Program:</strong> {lvl.programFit}</span>
+                  <p className="text-slate-600 leading-relaxed">
+                    <strong>Format Kelas:</strong> {lvl.formatNote}
                   </p>
                 </div>
 
@@ -132,7 +152,7 @@ export default function CurriculumStages({
                   <ul className="space-y-2">
                     {lvl.points.map((pt, i) => (
                       <li key={i} className="flex items-start gap-2.5 text-xs text-slate-700">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                        <CheckCircle2 className="w-4 h-4 text-ocean flex-shrink-0 mt-0.5" />
                         <span className="leading-snug">{pt}</span>
                       </li>
                     ))}
@@ -140,17 +160,31 @@ export default function CurriculumStages({
                 </div>
               </div>
 
-              <div className="mt-8 pt-4 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-400 font-medium">
+              <div className="mt-8 pt-4 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-500 font-medium">
                 <span>Tahap {index + 1} dari 3</span>
-                <span className="text-brand-600 font-semibold group-hover:translate-x-1 transition-transform">
-                  Lanjut ke tahap berikutnya &rarr;
-                </span>
+                <span className="text-navy font-semibold">Berbasis Asesmen Pelatih</span>
               </div>
             </div>
           );
         })}
       </div>
-    </>
+
+      {/* Panduan Pendekatan Usia Terpisah dari Kurikulum */}
+      <div className="rounded-3xl bg-ocean-50/60 p-6 sm:p-8 border border-slate-200/80 space-y-4">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-navy uppercase tracking-wider">
+          <Users className="w-4 h-4 text-ocean" />
+          <span>Label 3 — Panduan Pendekatan Kelompok Usia (Bukan Penentu Jenjang)</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {AGE_APPROACH_GUIDES.map((g) => (
+            <div key={g.label} className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
+              <p className="text-xs font-extrabold text-navy">{g.label}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">{g.summary}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 
   if (isCard) {

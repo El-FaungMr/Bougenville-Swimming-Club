@@ -105,6 +105,62 @@ export interface Guardian extends Timestamps {
   portalLastAccessedAt?: string;
 }
 
+
+export type ServiceType = "regular" | "private";
+export type SkillLevel = "Beginner" | "Intermediate" | "Advanced" | "Belum Ditentukan";
+export type AgeGroupLabel =
+  | "Usia Dini (3–5)"
+  | "Anak (6–12)"
+  | "Remaja (13–17)"
+  | "Dewasa (18+)"
+  | "Usia Belum Tersedia";
+export type AssessmentStatus = "Menunggu Asesmen Pelatih" | "Sudah Dinilai Pelatih";
+
+export interface AssessmentHistoryEntry {
+  date: string;
+  assessedBy: string;
+  assessmentStatus: AssessmentStatus;
+  skillLevel: SkillLevel;
+  previousSkillLevel?: SkillLevel | string;
+  masteredSkills?: string;
+  skillsToImprove?: string;
+  trainingFocus?: string;
+  nextTrainingTarget?: string;
+  notes?: string;
+}
+
+export function getAgeGroupFromAge(age?: number | null, birthDate?: string | null): AgeGroupLabel {
+  let resolvedAge: number | null =
+    typeof age === "number" && Number.isFinite(age) && age > 0 ? Math.round(age) : null;
+  if (resolvedAge === null && birthDate) {
+    const calc = calculateAge(birthDate);
+    if (calc !== null && calc >= 0) resolvedAge = calc;
+  }
+  if (resolvedAge === null || resolvedAge <= 0) return "Usia Belum Tersedia";
+  if (resolvedAge <= 5) return "Usia Dini (3–5)";
+  if (resolvedAge <= 12) return "Anak (6–12)";
+  if (resolvedAge <= 17) return "Remaja (13–17)";
+  return "Dewasa (18+)";
+}
+
+export function normalizeServiceType(program?: string, serviceType?: string): ServiceType {
+  if (serviceType === "private" || serviceType === "regular") return serviceType;
+  const p = (program || "").toLowerCase();
+  return p.includes("private") ? "private" : "regular";
+}
+
+export function normalizeSkillLevel(level?: string, skillLevel?: string): SkillLevel {
+  const raw = (skillLevel || "").trim();
+  if (raw === "Beginner" || raw === "Intermediate" || raw === "Advanced" || raw === "Belum Ditentukan") {
+    return raw;
+  }
+  const l = (level || "").trim().toLowerCase();
+  if (l === "beginner" || l === "dasar" || l === "pemula") return "Beginner";
+  if (l === "intermediate" || l === "menengah") return "Intermediate";
+  if (l === "advanced" || l === "lanjutan" || l === "mahir") return "Advanced";
+  return "Belum Ditentukan";
+}
+
 export interface Student extends Timestamps {
   id: string;
   fullName: string;
