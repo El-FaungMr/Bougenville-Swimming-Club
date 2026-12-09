@@ -56,7 +56,7 @@ export default function CurriculumStages({
       accentBg: "bg-indigo-600",
       icon: Award,
       description:
-        "Penguasaan teknik dasar gaya dada dan gaya bebas yang efisien, sinkronisasi napas dengan kayuhan, serta peningkatan daya tahan fisik dan kepercayaan diri berenang mandiri.",
+        "Penguasaan teknik 4 gaya renang utama—gaya dada, gaya bebas, gaya punggung, dan gaya kupu-kupu—secara bertahap dan efisien, termasuk sinkronisasi napas serta daya tahan berenang mandiri.",
       points: [
         "Teknik kayuhan efisien gaya dada (breaststroke)",
         "Penguasaan kayuhan stabil gaya bebas (freestyle)",
