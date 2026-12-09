@@ -4,6 +4,29 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 
+function formatJalurKelasDisplay(raw?: string | null): string {
+  const clean = (raw || "").trim();
+  if (!clean) return "Belum Ditentukan";
+  const lower = clean.toLowerCase();
+  if (lower === "beginner" || lower === "dasar" || lower === "pemula") {
+    return "Beginner";
+  }
+  if (lower === "intermediate" || lower === "menengah") {
+    return "Intermediate";
+  }
+  if (
+    lower === "advanced / achievement program" ||
+    lower === "advanced / achievement" ||
+    lower === "advanced" ||
+    lower === "lanjutan" ||
+    lower === "mahir"
+  ) {
+    return "Advanced / Achievement Program";
+  }
+  return clean;
+}
+
+
 function formatIndonesianDate(dateStr: string): string {
   if (!dateStr) return "6 Desember 2026";
   const d = new Date(`${dateStr}T00:00:00`);
@@ -157,7 +180,7 @@ export default function RaporClientPage() {
             <div className="space-y-2">
               <p className="text-slate-500">Nama Lengkap Murid: <strong className="text-slate-900 font-bold block text-sm">{student.fullName}</strong></p>
               <p className="text-slate-500">Nama Panggilan: <strong className="text-slate-800">{student.nickname || "-"}</strong></p>
-              <p className="text-slate-500">Program / Level: <strong className="text-slate-800">{student.program} / {student.level}</strong></p>
+              <p className="text-slate-500">Program / Jalur Kelas: <strong className="text-slate-800">{student.program} / {formatJalurKelasDisplay(student.level)}</strong></p>
             </div>
             <div className="space-y-2">
               <p className="text-slate-500">Orang Tua / Wali: <strong className="text-slate-900 font-bold block text-sm">{guardian?.fullName || "-"}</strong></p>
@@ -207,8 +230,8 @@ export default function RaporClientPage() {
             </div>
 
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-2">
-              <span className="text-xs font-black text-slate-700 uppercase tracking-wider block">📊 Catatan Level & Capaian</span>
-              <p className="text-sm font-bold text-slate-800">{report.levelNote}</p>
+              <span className="text-xs font-black text-slate-700 uppercase tracking-wider block">📊 Jalur Kelas & Capaian</span>
+              <p className="text-sm font-bold text-slate-800">{formatJalurKelasDisplay(report.levelNote)}</p>
             </div>
 
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-2">
