@@ -482,12 +482,12 @@ export default function RegistrationForm() {
                 required
                 min="3"
                 max="80"
+                readOnly
+                tabIndex={-1}
+                aria-readonly="true"
                 placeholder="Otomatis setelah isi tanggal lahir"
-                value={formData.birthDate ? String(formData.age) : (formData.age > 0 ? String(formData.age) : "")}
-                onChange={(e) =>
-                  setFormData({ ...formData, age: parseInt(e.target.value, 10) || 0 })
-                }
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+                value={formData.birthDate ? String(formData.age) : ""}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 cursor-not-allowed select-none text-sm"
               />
               {isUnderMinimumAge && (
                 <div className="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1.5">
