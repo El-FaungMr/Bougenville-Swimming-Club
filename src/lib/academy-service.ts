@@ -634,6 +634,8 @@ export async function convertRegistrationToStudent(
       remainingSessions: SESSIONS_BY_PACKAGE[reg.program] ?? 0,
       medicalNotes: (reg.notes || "").trim(),
       sourceRegistrationId: registrationId,
+      ...(typeof reg.estimatedPrice === "number" && reg.estimatedPrice > 0 ? { estimatedPrice: reg.estimatedPrice } : {}),
+      ...(reg.priceDisplay ? { priceDisplay: String(reg.priceDisplay) } : {}),
       createdAt: ts,
       updatedAt: ts,
     };

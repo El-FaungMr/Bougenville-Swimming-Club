@@ -182,6 +182,8 @@ export interface Student extends Timestamps {
   medicalNotes?: string;
   /** ID dokumen `registrations` asal bila murid dibuat lewat konversi. */
   sourceRegistrationId?: string;
+  estimatedPrice?: number;
+  priceDisplay?: string;
 }
 
 export interface Coach extends Timestamps {

@@ -324,6 +324,11 @@ export default function StudentsTab({
                     <Badge tone="program" testId="student-program">{s.program}</Badge>
                     <Badge tone={getStudentAgeCategory(s)} testId="student-age-category">{getStudentAgeCategory(s)}</Badge>
                     <Badge tone={s.status} testId="student-status">{STUDENT_STATUS_LABEL[s.status]}</Badge>
+                    {typeof s.estimatedPrice === "number" && s.estimatedPrice > 0 && (
+                      <Badge tone="program" testId="student-price">
+                        Rp {s.estimatedPrice.toLocaleString("id-ID")}
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500">
                     {s.age} th • {GENDER_LABEL[s.gender]} • Jalur Kelas: <strong className="text-slate-700">{s.level}</strong>
