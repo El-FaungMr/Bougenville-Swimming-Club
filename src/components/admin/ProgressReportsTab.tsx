@@ -26,6 +26,29 @@ import { btn, Field, FormError, inputClass, Modal, StateBlock } from "./ui";
 import { progressReportMessage } from "./SessionsTab";
 import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 
+function formatJalurKelasDisplay(raw?: string | null): string {
+  const clean = (raw || "").trim();
+  if (!clean) return "Beginner";
+  const lower = clean.toLowerCase();
+  if (lower === "beginner" || lower === "dasar" || lower === "pemula") {
+    return "Beginner";
+  }
+  if (lower === "intermediate" || lower === "menengah") {
+    return "Intermediate";
+  }
+  if (
+    lower === "advanced / achievement program" ||
+    lower === "advanced / achievement" ||
+    lower === "advanced" ||
+    lower === "lanjutan" ||
+    lower === "mahir"
+  ) {
+    return "Advanced / Achievement Program";
+  }
+  return clean;
+}
+
+
 function todayLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -90,7 +113,7 @@ export default function ProgressReportsTab({
   const [formCoachId, setFormCoachId] = useState("");
   const [formSessionDate, setFormSessionDate] = useState(todayLocal());
   const [formFocusSkill, setFormFocusSkill] = useState<string>(PROGRESS_SKILLS[0]);
-  const [formLevelNote, setFormLevelNote] = useState("Dasar");
+  const [formLevelNote, setFormLevelNote] = useState("Beginner");
   const [formCoachFeedback, setFormCoachFeedback] = useState("");
   const [formParentSummary, setFormParentSummary] = useState("");
   const [formReportPdfUrl, setFormReportPdfUrl] = useState("");
@@ -256,7 +279,7 @@ export default function ProgressReportsTab({
     setFormCoachId(coaches[0]?.id || "");
     setFormSessionDate(todayLocal());
     setFormFocusSkill(PROGRESS_SKILLS[0]);
-    setFormLevelNote(student.level || "Dasar");
+    setFormLevelNote(formatJalurKelasDisplay(student.level));
     setFormCoachFeedback("");
     setFormParentSummary("");
     setFormReportPdfUrl("");
@@ -270,7 +293,7 @@ export default function ProgressReportsTab({
     setFormCoachId(report.coachId || coaches[0]?.id || "");
     setFormSessionDate(report.sessionDate || todayLocal());
     setFormFocusSkill(report.focusSkill || PROGRESS_SKILLS[0]);
-    setFormLevelNote(report.levelNote || "Dasar");
+    setFormLevelNote(formatJalurKelasDisplay(report.levelNote));
     setFormCoachFeedback(report.coachFeedback || "");
     setFormParentSummary(report.parentSummary || "");
     setFormReportPdfUrl(report.reportPdfUrl || "");
@@ -290,7 +313,7 @@ export default function ProgressReportsTab({
       coachId: formCoachId,
       sessionDate: formSessionDate,
       focusSkill: formFocusSkill.trim(),
-      levelNote: formLevelNote.trim() || "Dasar",
+      levelNote: formLevelNote.trim() || "Beginner",
       coachFeedback: formCoachFeedback.trim(),
       parentSummary: formParentSummary.trim(),
       reportPdfUrl: formReportPdfUrl.trim(),
@@ -467,7 +490,7 @@ export default function ProgressReportsTab({
                   <div className="flex items-center gap-3 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">
                     <span>Program: <strong className="text-slate-800">{student.program}</strong></span>
                     <span>•</span>
-                    <span>Level: <strong className="text-slate-800">{student.level}</strong></span>
+                    <span>Jalur Kelas: <strong className="text-slate-800">{formatJalurKelasDisplay(student.level)}</strong></span>
                     <span>•</span>
                     <span>Laporan: <strong className="text-brand-700">{reports.length}</strong></span>
                   </div>
@@ -481,7 +504,7 @@ export default function ProgressReportsTab({
                         <div key={rep.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2">
                           <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                             <span className="flex items-center gap-1 text-brand-700"><Calendar className="w-3.5 h-3.5" /> {rep.sessionDate}</span>
-                            <span className="px-2 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px]">{rep.levelNote}</span>
+                            <span className="px-2 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px]">{formatJalurKelasDisplay(rep.levelNote)}</span>
                           </div>
                           <p className="text-xs text-slate-600">🎯 <strong className="text-slate-800">Fokus:</strong> {rep.focusSkill}</p>
                           {rep.coachFeedback && (
@@ -619,7 +642,7 @@ export default function ProgressReportsTab({
                 type="text"
                 value={formLevelNote}
                 onChange={(e) => setFormLevelNote(e.target.value)}
-                placeholder="Contoh: Dasar / Menengah / Lanjutan"
+                placeholder="Contoh: Beginner / Intermediate / Advanced / Achievement Program"
                 className={inputClass}
                 data-testid="report-level-note-input"
               />
