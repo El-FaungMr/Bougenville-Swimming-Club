@@ -13,6 +13,29 @@ import {
 import { RegistrationInput, RegistrationRecord } from "@/lib/types";
 import { buildRegistrationWhatsAppUrl } from "@/lib/whatsapp";
 
+function calculateExactAgeYears(dateStr: string): number | null {
+  if (!dateStr) return null;
+  const parts = dateStr.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+  const [year, month, day] = parts;
+  const birth = new Date(year, month - 1, day);
+  if (
+    Number.isNaN(birth.getTime()) ||
+    birth.getFullYear() !== year ||
+    birth.getMonth() !== month - 1 ||
+    birth.getDate() !== day
+  ) {
+    return null;
+  }
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age -= 1;
+  }
+  return age;
+}
+
 function getAgeGroupLabel(age?: number | null, birthDate?: string | null): string {
   let resolved: number | null =
     typeof age === "number" && Number.isFinite(age) && age > 0 ? Math.round(age) : null;
@@ -50,7 +73,7 @@ export default function RegistrationForm() {
   const [formData, setFormData] = useState<RegistrationInput>({
     fullName: "",
     birthDate: "",
-    age: 7,
+    age: 0,
     gender: undefined,
     parentName: "",
     parentWhatsapp: "",
@@ -82,18 +105,27 @@ export default function RegistrationForm() {
 
   const handleBirthDateChange = (dateStr: string) => {
     setFormData((prev) => {
-      const updated = { ...prev, birthDate: dateStr };
-      if (dateStr) {
-        const calculatedAge = new Date().getFullYear() - new Date(dateStr).getFullYear();
-        if (calculatedAge >= 3 && calculatedAge <= 80) {
-          updated.age = calculatedAge;
-        }
+      if (!dateStr) {
+        return { ...prev, birthDate: "", age: 0 };
       }
-      return updated;
+      const exactAge = calculateExactAgeYears(dateStr);
+      return {
+        ...prev,
+        birthDate: dateStr,
+        age: exactAge !== null ? Math.max(0, exactAge) : 0,
+      };
     });
   };
 
   const selectedProgramObj = PROGRAMS.find((p) => p.id === formData.program) || PROGRAMS[1];
+  const computedExactAge = formData.birthDate ? calculateExactAgeYears(formData.birthDate) : null;
+  const isUnderMinimumAge = Boolean(
+    (formData.birthDate && computedExactAge !== null && computedExactAge < 3) ||
+    (!formData.birthDate && formData.age > 0 && formData.age < 3)
+  );
+  const adminInquiryWaUrl = `https://wa.me/${CLUB_INFO.whatsappNumber}?text=${encodeURIComponent(
+    `Halo Admin Bougenville Swimming Club, saya ingin konsultasi pendaftaran renang untuk anak usia di bawah 3 tahun${formData.fullName.trim() ? ` (ananda ${formData.fullName.trim()})` : ""}.`
+  )}`;
   const isPrivateProgram = formData.program === "private" || formData.serviceType === "private";
   const autoAgeGroup = getAgeGroupLabel(Number(formData.age) || null, formData.birthDate);
   const initialAssessmentStatus = "Menunggu Asesmen Pelatih";
@@ -136,8 +168,12 @@ export default function RegistrationForm() {
       setErrorMessage("Silakan masukkan nama lengkap atlet.");
       return;
     }
-    if (!formData.age || formData.age < 3 || formData.age > 80) {
-      setErrorMessage("Usia atlet harus antara 3 hingga 80 tahun.");
+    if (isUnderMinimumAge || (computedExactAge !== null && computedExactAge < 3) || formData.age < 3) {
+      setErrorMessage("Program latihan BSC dimulai dari usia minimal 3 tahun. Untuk usia di bawah 3 tahun, silahkan hubungi admin terlebih dahulu.");
+      return;
+    }
+    if (!formData.age || formData.age > 80) {
+      setErrorMessage("Usia atlet harus valid (3 hingga 80 tahun).");
       return;
     }
     if (formData.gender !== "male" && formData.gender !== "female") {
@@ -309,7 +345,7 @@ export default function RegistrationForm() {
                 setFormData({
                   fullName: "",
                   birthDate: "",
-                  age: 7,
+                  age: 0,
                   gender: undefined,
                   parentName: "",
                   parentWhatsapp: "",
@@ -446,14 +482,33 @@ export default function RegistrationForm() {
                 required
                 min="3"
                 max="80"
-                placeholder="Contoh: 7"
-                value={formData.age || ""}
+                placeholder="Otomatis setelah isi tanggal lahir"
+                value={formData.birthDate ? String(formData.age) : (formData.age > 0 ? String(formData.age) : "")}
                 onChange={(e) =>
                   setFormData({ ...formData, age: parseInt(e.target.value, 10) || 0 })
                 }
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
               />
-              {isPrivateProgram && (
+              {isUnderMinimumAge && (
+                <div className="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1.5">
+                  <p className="font-semibold">
+                    Program latihan dimulai dari usia minimal 3 tahun.
+                  </p>
+                  <p className="text-[11px] leading-relaxed">
+                    Untuk peserta berusia di bawah 3 tahun, formulir tidak dapat dikirim.{" "}
+                    <a
+                      href={adminInquiryWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold underline text-amber-950 hover:text-brand-700"
+                    >
+                      Silahkan hubungi admin via WhatsApp
+                    </a>{" "}
+                    untuk konsultasi kesiapan program.
+                  </p>
+                </div>
+              )}
+              {isPrivateProgram && !isUnderMinimumAge && (
                 <p className="text-[11px] text-brand-700 font-medium mt-1">
                   Kategori usia otomatis: <strong>{privatePricing.ageGroupLabel}</strong> (
                   {privatePricing.ageAdjustment > 0
@@ -839,7 +894,7 @@ export default function RegistrationForm() {
         <div className="pt-2">
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || isUnderMinimumAge}
             className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-brand-600 to-cyan-600 text-white font-extrabold text-base shadow-lg flex items-center justify-center gap-3 disabled:opacity-70"
           >
             {loading ? (

@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
     const parsedAge = parseInt(age, 10);
     if (isNaN(parsedAge) || parsedAge < 3 || parsedAge > 80) {
       return NextResponse.json(
-        { error: "Usia atlet harus valid (antara 3 hingga 80 tahun)." },
+        { error: "Program latihan dimulai dari usia minimal 3 tahun. Untuk usia di bawah 3 tahun, silahkan hubungi admin." },
         { status: 400 }
       );
     }
