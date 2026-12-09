@@ -60,7 +60,7 @@ const emptyForm = (): StudentForm => ({
   gender: "unspecified",
   guardianId: "",
   program: "Kids",
-  level: "Dasar",
+  level: "Beginner",
   status: "active",
   remainingSessions: "0",
   coachId: "",

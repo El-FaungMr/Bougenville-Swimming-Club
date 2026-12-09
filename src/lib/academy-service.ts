@@ -1100,7 +1100,7 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
   const coachId = str(input.coachId, "ID pelatih", 1, 128);
   const sessionDate = str(input.sessionDate || "", "Tanggal sesi", 0, 10);
   const focusSkill = str(input.focusSkill, "Fokus latihan", 2, 200);
-  const levelNote = str(input.levelNote || "Dasar", "Catatan level", 0, 100);
+  const levelNote = str(input.levelNote || "Beginner", "Catatan level", 0, 100);
   const coachFeedback = str(input.coachFeedback || "", "Feedback pelatih", 0, 1000);
   const parentSummary = str(input.parentSummary || "", "Catatan untuk orang tua", 0, 1000);
   

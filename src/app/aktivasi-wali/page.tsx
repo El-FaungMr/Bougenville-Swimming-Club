@@ -253,9 +253,9 @@ export default function AktivasiWaliPage() {
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-slate-700">Level Kemampuan Renang Saat Ini</label>
                 <select value={s.level} onChange={e => updateS(i, "level", e.target.value)} className="w-full p-2 border rounded text-sm">
-                  <option value="Dasar">Dasar</option>
-                  <option value="Menengah">Menengah</option>
-                  <option value="Lanjutan">Lanjutan</option>
+                  <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced / Achievement Program">Advanced / Achievement Program</option>
                 </select>
               </div>
 
