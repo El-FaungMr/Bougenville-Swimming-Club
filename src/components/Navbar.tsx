@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, ArrowRight, ChevronDown } from "lucide-react";
-import { Logo } from "./Logo";
+import Logo from "./Logo";
 
 interface SubNavItem {
   label: string;
@@ -79,7 +79,7 @@ const TRACKED_SECTIONS = [
 
 const ABOUT_HASHES = new Set(ABOUT_SUB_ITEMS.map((item) => item.hash));
 
-export function Navbar() {
+export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [aboutExpandedMobile, setAboutExpandedMobile] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -330,3 +330,5 @@ export function Navbar() {
     </header>
   );
 }
+
+export { Navbar };
