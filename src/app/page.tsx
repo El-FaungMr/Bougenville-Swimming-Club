@@ -47,33 +47,6 @@ const PROGRAM_PACKAGES = [
   },
 ];
 
-const JALUR_KELAS_TRACKS = [
-  {
-    id: "beginner-program",
-    tag: "Tahap Awal",
-    title: "Beginner",
-    audience: "Pemula baru masuk air, usia dini/anak sekolah awal, atau peserta yang masih cemas terhadap air",
-    focus: "Water confidence & water safety, kontrol napas/gelembung, dan mengapung bertahan (survival floating)",
-    badgeClass: "bg-ocean-50 text-ocean-700 border-ocean/20",
-  },
-  {
-    id: "intermediate-program",
-    tag: "Tahap Lanjutan",
-    title: "Intermediate",
-    audience: "Peserta yang sudah nyaman di air dan menguasai dasar luncuran, tendangan, serta napas awal",
-    focus: "Posisi luncuran hidrodinamis, koordinasi gerak, dan kelancaran gaya renang dasar",
-    badgeClass: "bg-brand-100 text-navy border-brand-200",
-  },
-  {
-    id: "advanced-achievement",
-    tag: "Tahap Pembinaan",
-    title: "Advanced / Achievement Program",
-    audience: "Perenang dengan teknik dasar mapan yang menargetkan penguasaan 4 gaya renang dan daya tahan",
-    focus: "Penyempurnaan gaya dada, bebas, punggung, dan kupu-kupu serta peningkatan stamina dan efisiensi gerak",
-    badgeClass: "bg-navy/10 text-navy border-navy/20",
-  },
-];
-
 const GALLERY_SLOTS = [
   {
     title: "Sesi Adaptasi & Keselamatan Air",
@@ -420,41 +393,22 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="mt-8 rounded-3xl bg-slate-50/90 border border-slate-200/90 p-6 sm:p-7 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200/80 pb-4">
-              <div>
-                <span className="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-navy/10 text-navy border border-navy/15 mb-1.5">
-                  Kurikulum & Jalur Kelas
-                </span>
-                <h3 className="text-lg sm:text-xl font-black text-navy">
-                  Jalur Kelas di Dalam Setiap Program
-                </h3>
-              </div>
-              <p className="text-xs text-slate-500 max-w-md">
-                Seluruh jalur kelas di bawah ini tersedia baik pada <strong>Private Swimming Class</strong> maupun{" "}
-                <strong>Regular Swimming Class</strong> (ditentukan melalui asesmen pelatih).
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {JALUR_KELAS_TRACKS.map((jalur) => (
-                <div
-                  key={jalur.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-2.5"
-                >
-                  <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${jalur.badgeClass}`}>
-                    {jalur.tag}
-                  </span>
-                  <h4 className="text-base font-extrabold text-navy">{jalur.title}</h4>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    <strong className="text-slate-800">Sasaran Peserta:</strong> {jalur.audience}
-                  </p>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    <strong className="text-slate-800">Fokus Pembelajaran:</strong> {jalur.focus}
-                  </p>
-                </div>
-              ))}
-            </div>
+          <div className="mt-6 rounded-2xl bg-slate-50 border border-slate-200/90 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <strong className="text-navy">Jalur Kelas Berbasis Asesmen:</strong> Baik pada{" "}
+              <strong className="text-slate-800">Private Swimming Class</strong> maupun{" "}
+              <strong className="text-slate-800">Regular Swimming Class</strong>, setiap peserta ditempatkan pada tahap{" "}
+              <strong className="text-slate-800">Beginner</strong>,{" "}
+              <strong className="text-slate-800">Intermediate</strong>, atau{" "}
+              <strong className="text-slate-800">Advanced / Achievement</strong> sesuai kemampuan—bukan batasan umur.
+            </p>
+            <a
+              href="#kurikulum"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-navy hover:text-magenta whitespace-nowrap transition-colors"
+            >
+              <span>Lihat Target Kompetensi</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
           </div>
 
           {/* Paket Resmi & Biaya dari Konstanta Sistem */}
