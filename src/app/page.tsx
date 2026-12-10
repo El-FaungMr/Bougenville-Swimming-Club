@@ -131,19 +131,19 @@ export default function HomePage() {
 
                 <Link
                   href="/#tentang-bsc"
+                  onClick={(e) => {
+                    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                      e.preventDefault();
+                      window.dispatchEvent(new Event("bsc:open-mobile-nav"));
+                    }
+                  }}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl bg-white hover:bg-ocean-50 text-navy border border-slate-300 font-bold text-sm sm:text-base transition-colors"
                 >
                   <span>Kenali BSC</span>
                 </Link>
               </div>
 
-              <div className="flex items-center justify-end sm:hidden mb-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
-                  Geser ke kanan &rarr;
-                </span>
-              </div>
-              <div className="pt-4 border-t border-slate-200/80 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 gap-3 text-left text-xs text-slate-700">
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-3 pt-2 max-w-2xl mx-auto">
+              <div className="pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-1.5 sm:gap-3 text-center sm:text-left text-xs text-slate-700">
                   <ShieldCheck className="w-4 h-4 text-ocean flex-shrink-0" />
                   <span className="font-semibold">Fokus Water Safety &amp; Adaptasi</span>
                 </div>
@@ -193,7 +193,6 @@ export default function HomePage() {
                     Lihat Program &rarr;
                   </Link>
                 </div>
-              </div>
             </div>
           </div>
         </div>
