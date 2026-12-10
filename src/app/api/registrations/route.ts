@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PROGRAMS, getAgeCategoryFromAge } from "@/lib/constants";
+import { PROGRAMS, getAgeCategoryFromAge, calculatePrivatePricing } from "@/lib/constants";
 import { getAgeGroupFromAge, normalizeServiceType } from "@/types/academy";
 import { RegistrationRecord } from "@/lib/types";
 import { saveRegistration, findRecentDuplicateRegistration } from "@/lib/server-db";
@@ -246,7 +246,30 @@ export async function POST(request: NextRequest) {
       const registrationId = generateRegistrationId();
       const serverTimestamp = new Date().toISOString();
 
-      const newRecord: RegistrationRecord = {
+      const computedPrivatePricing = selectedProgram.id === "private"
+      ? calculatePrivatePricing(Number(body.age) || 7, {
+          gentleAdaptation: gentleAdaptation === true,
+          intensiveSupport: intensiveSupport === true,
+        })
+      : null;
+    const resolvedEstimatedPrice =
+      typeof body.estimatedPrice === "number" && Number.isFinite(body.estimatedPrice) && body.estimatedPrice > 0
+        ? body.estimatedPrice
+        : computedPrivatePricing
+          ? computedPrivatePricing.totalPrice
+          : Number((selectedProgram.priceDisplay || "").replace(/[^0-9]/g, "")) || undefined;
+    const resolvedPriceDisplay =
+      resolvedEstimatedPrice && resolvedEstimatedPrice > 0
+        ? `Rp ${resolvedEstimatedPrice.toLocaleString("id-ID")} (4 Pertemuan)`
+        : selectedProgram.priceDisplay;
+
+    const validSkillChoices = ["Beginner", "Intermediate", "Advanced / Achievement Program", "unsure"] as const;
+    const resolvedSkillChoice: "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure" =
+      typeof skillLevelChoice === "string" && (validSkillChoices as readonly string[]).includes(skillLevelChoice.trim())
+        ? (skillLevelChoice.trim() as "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure")
+        : "unsure";
+
+    const newRecord: RegistrationRecord = {
         id: registrationId,
         fullName: fullName.trim(),
         birthDate: birthDate ? birthDate.trim() : "",
@@ -257,9 +280,11 @@ export async function POST(request: NextRequest) {
         parentWhatsapp: cleanPhone,
         program: selectedProgram.id,
         programTitle: selectedProgram.title,
-        priceDisplay: selectedProgram.priceDisplay,
-        estimatedPrice: typeof body.estimatedPrice === "number" && Number.isFinite(body.estimatedPrice) ? body.estimatedPrice : (Number((selectedProgram.priceDisplay || "").replace(/[^0-9]/g, "")) || undefined),
+        priceDisplay: resolvedPriceDisplay,
+        estimatedPrice: resolvedEstimatedPrice,
         swimmingLevel: resolvedSwimmingLevel,
+        skillLevelChoice: resolvedSkillChoice,
+        jalurKelas: typeof body.jalurKelas === "string" && body.jalurKelas.trim() ? body.jalurKelas.trim() : "Belum Ditentukan",
         preferredSchedule: preferredSchedule.trim(),
         gentleAdaptation: gentleAdaptation === true,
         intensiveSupport: intensiveSupport === true,

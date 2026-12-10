@@ -632,7 +632,15 @@ export async function convertRegistrationToStudent(
       preferredPool: sPreferredPool,
       guardianId: guardian.id,
       program: programFromRegistration(reg.program, age),
-      level: LEVEL_MAP[reg.swimmingLevel] || "Beginner",
+      level: (() => {
+        const regAny = reg as unknown as { skillLevelChoice?: string; jalurKelas?: string };
+        const raw = (regAny.jalurKelas || regAny.skillLevelChoice || "").trim().toLowerCase();
+        if (!raw || raw === "unsure" || raw.includes("belum")) return "Belum Ditentukan" as any;
+        if (raw.includes("advanced") || raw.includes("achievement") || raw === "mahir") return "Advanced / Achievement Program";
+        if (raw.includes("intermediate") || raw === "menengah") return "Intermediate";
+        if (raw.includes("beginner") || raw === "pemula") return "Beginner";
+        return (LEVEL_MAP[reg.swimmingLevel] || "Belum Ditentukan") as any;
+      })(),
       status: "active",
       remainingSessions: SESSIONS_BY_PACKAGE[reg.program] ?? 0,
       medicalNotes: (reg.notes || "").trim(),

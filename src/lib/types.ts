@@ -19,6 +19,7 @@ export interface RegistrationInput {
   agreePrivacy: boolean;
   serviceType?: "regular" | "private";
   skillLevelChoice?: "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure";
+  jalurKelas?: string;
   previousSwimmingExperience?: string;
   parentNotes?: string;
 }

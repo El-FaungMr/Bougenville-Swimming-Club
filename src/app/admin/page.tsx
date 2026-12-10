@@ -67,6 +67,24 @@ const formatAdminPriceSync = (rec: RegistrationRecord): string => {
   return rec.priceDisplay;
 };
 
+const formatRegistrationJalurKelas = (rec: RegistrationRecord & { skillLevelChoice?: string; jalurKelas?: string }): string => {
+  const raw = (rec.jalurKelas || rec.skillLevelChoice || "").trim();
+  const lower = raw.toLowerCase();
+  if (!raw || lower === "unsure" || lower.includes("belum")) {
+    return "Belum tahu (Perlu asesmen pelatih)";
+  }
+  if (lower.includes("advanced") || lower.includes("achievement") || lower === "mahir") {
+    return "Advanced / Achievement Program";
+  }
+  if (lower.includes("intermediate") || lower === "menengah") {
+    return "Intermediate";
+  }
+  if (lower.includes("beginner") || lower === "pemula") {
+    return "Beginner";
+  }
+  return raw;
+};
+
 const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
 
 export default function AdminDashboardPage() {
@@ -771,7 +789,7 @@ export default function AdminDashboardPage() {
                             {rec.fullName}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {rec.age} Tahun • Level: {rec.swimmingLevel}
+                            {rec.age} Tahun • Jalur Kelas: {formatRegistrationJalurKelas(rec)}
                           </span>
                         </td>
                         <td className="py-4 px-6">
@@ -1001,7 +1019,7 @@ export default function AdminDashboardPage() {
                   {selectedRecord.birthDate && ` (Lahir: ${selectedRecord.birthDate})`}
                 </p>
                 <p className="text-slate-600">
-                  Level Kemampuan: <strong>{selectedRecord.swimmingLevel}</strong>
+                  Jalur Kelas: <strong>{formatRegistrationJalurKelas(selectedRecord)}</strong>
                 </p>
                 <p className="text-slate-600">
                   Jenis Kelamin: <strong>{selectedRecord.gender === "male" ? "Laki-laki" : selectedRecord.gender === "female" ? "Perempuan" : "Belum diisi"}</strong>
