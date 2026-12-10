@@ -462,17 +462,11 @@ export default function HomePage() {
               Bougenville Swimming Club mengelola data pendaftaran, jadwal latihan, pemantauan perkembangan peserta, dan administrasi secara tertata untuk mendukung pelayanan akademi yang profesional.
             </p>
           </div>
-
-          <div className="flex items-center justify-end sm:hidden mb-2">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
-              Geser ke kanan &rarr;
-            </span>
-          </div>
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {PARENT_SYSTEM_PILLARS.map((item) => (
               <div
                 key={item.title}
-                className="min-w-[84%] sm:min-w-0 snap-center bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2"
+                className="bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2"
               >
                 <h3 className="text-base font-extrabold text-navy">{item.title}</h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.description}</p>
