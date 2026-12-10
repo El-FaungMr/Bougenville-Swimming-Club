@@ -421,7 +421,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
             {/* Kartu Status Kuota & Level */}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
+                <div className="flex items-start gap-3">
                   <div className="w-14 h-14 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center font-black text-xl border border-brand-100">
                     <User className="w-7 h-7" />
                   </div>
@@ -463,7 +463,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                           : formatJalurKelasDisplay(stu.level);
 
                       return (
-                        <div className="mt-1.5 space-y-1 text-xs text-slate-500">
+                        <div className="mt-1 space-y-0.5 text-[11px] leading-tight text-slate-500">
                           <div>
                             Kategori Usia:{" "}
                             <strong className="text-slate-700">
@@ -482,7 +482,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                           </div>
                           <div>
                             Status:{" "}
-                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center px-2 py-0 leading-4 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               {stu.status || "active"}
                             </span>
                           </div>
