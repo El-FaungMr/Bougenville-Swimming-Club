@@ -89,7 +89,7 @@ export default function CurriculumStages({
   ];
 
   const innerContent = (
-    <div className="space-y-12">
+    <div id="kurikulum" className="space-y-12 scroll-mt-28">
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-ocean-50 border border-ocean/20 text-navy text-xs font-bold uppercase tracking-wider">
           <Waves className="w-3.5 h-3.5 text-ocean" />

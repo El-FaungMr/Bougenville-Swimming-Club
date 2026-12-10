@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./Logo";
@@ -10,6 +10,49 @@ import { Menu, X, Waves, ArrowRight } from "lucide-react";
 export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeHref, setActiveHref] = useState<string>("/");
+
+  useEffect(() => {
+    if (pathname !== "/") {
+      setActiveHref(pathname || "/");
+      return;
+    }
+
+    const updateActiveFromScroll = () => {
+      const hash = window.location.hash;
+      const sectionIds = ["tentang-bsc", "program-bsc", "pelatih-bsc", "galeri-bsc", "kontak-bsc"];
+      const scrollPos = window.scrollY + 140;
+      let matched = "";
+
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (el) {
+          const top = el.offsetTop;
+          const height = el.offsetHeight;
+          if (scrollPos >= top && scrollPos < top + height) {
+            matched = "/#" + id;
+            break;
+          }
+        }
+      }
+
+      if (matched) {
+        setActiveHref(matched);
+      } else if (window.scrollY < 260) {
+        setActiveHref("/");
+      } else if (hash) {
+        setActiveHref("/" + hash);
+      }
+    };
+
+    updateActiveFromScroll();
+    window.addEventListener("scroll", updateActiveFromScroll, { passive: true });
+    window.addEventListener("hashchange", updateActiveFromScroll);
+    return () => {
+      window.removeEventListener("scroll", updateActiveFromScroll);
+      window.removeEventListener("hashchange", updateActiveFromScroll);
+    };
+  }, [pathname]);
 
   if (
     pathname?.startsWith("/admin") ||
@@ -69,13 +112,14 @@ export default function Navbar() {
 
             <nav className="hidden lg:flex items-center gap-7" aria-label="Navigasi Utama">
               {navLinks.map((link) => {
-                const isHomeActive = link.href === "/" && pathname === "/";
+                const isActive = activeHref === link.href;
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
+                    onClick={() => setActiveHref(link.href)}
                     className={`text-sm font-semibold transition-colors duration-200 py-1 border-b-2 ${
-                      isHomeActive
+                      isActive
                         ? "text-navy border-magenta"
                         : "text-slate-700 hover:text-ocean border-transparent"
                     }`}
@@ -113,16 +157,32 @@ export default function Navbar() {
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-b border-slate-200 px-6 py-6 shadow-xl">
             <div className="flex flex-col gap-2">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="text-base font-semibold py-2.5 px-3 rounded-xl text-slate-800 hover:bg-ocean-50 hover:text-navy transition-colors"
-                >
-                  {link.label}
-                </Link>
-              ))}
+              {navLinks.map((link) => {
+                const isActive = activeHref === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => {
+                      setActiveHref(link.href);
+                      setMobileMenuOpen(false);
+                    }}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center justify-between text-base py-2.5 px-3.5 rounded-xl transition-colors ${
+                      isActive
+                        ? "bg-ocean-50 text-navy font-extrabold border-l-4 border-magenta"
+                        : "font-semibold text-slate-800 hover:bg-ocean-50 hover:text-navy"
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    {isActive && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-navy text-white">
+                        Sedang dibuka
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
               <div className="pt-4 mt-2 border-t border-slate-100">
                 <Link
                   href="/daftar"

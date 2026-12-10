@@ -409,22 +409,13 @@ export default function HomePage() {
               <strong className="text-slate-800">Intermediate</strong>, atau{" "}
               <strong className="text-slate-800">Advanced / Achievement</strong> sesuai kemampuan—bukan batasan umur.
             </p>
-            <div className="flex items-center gap-4 flex-shrink-0">
-              <a
-                href="#kurikulum"
-                className="inline-flex items-center gap-1 text-xs font-bold text-navy hover:text-magenta whitespace-nowrap transition-colors"
-              >
-                <span>Lihat Kurikulum</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-              <Link
-                href="/program"
-                className="inline-flex items-center gap-1 text-xs font-bold text-ocean hover:text-navy whitespace-nowrap transition-colors"
-              >
-                <span>Detail Paket</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
+            <a
+              href="#kurikulum"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-navy hover:text-magenta whitespace-nowrap transition-colors flex-shrink-0"
+            >
+              <span>Lihat Kurikulum</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
           </div>
 
           <CurriculumStages isCard />
