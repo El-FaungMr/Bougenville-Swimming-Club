@@ -180,16 +180,11 @@ export default function CurriculumStages({
           <Users className="w-4 h-4 text-ocean" />
           <span>Panduan Pendekatan Kelompok Usia (Bukan Penentu Jenjang)</span>
         </div>
-        <div className="flex items-center justify-end sm:hidden mb-2">
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
-            Geser ke kanan &rarr;
-          </span>
-        </div>
-        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {AGE_APPROACH_GUIDES.map((g) => (
-            <div key={g.label} className="min-w-[84%] sm:min-w-0 snap-center rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
+            <div key={g.label} className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
               <p className="text-xs font-extrabold text-navy">{g.label}</p>
-              <p className="text-xs text-slate-600 leading-relaxed">{g.summary}</p>
+              <p className="text-[11px] sm:text-xs text-slate-600 leading-snug sm:leading-relaxed">{g.summary}</p>
             </div>
           ))}
         </div>
