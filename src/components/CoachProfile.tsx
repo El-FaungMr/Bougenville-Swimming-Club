@@ -136,47 +136,47 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                     <span>4 Pilar Metodologi Latihan Bougenville:</span>
                   </h4>
 
-                  <div className="grid grid-cols-1-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                     {/* Pilar 1 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
-                      <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+                    <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition min-w-0">
+                      <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 font-bold text-xs sm:text-sm text-slate-900 leading-snug">
                         <HeartHandshake className="w-4 h-4 text-rose-500 flex-shrink-0" />
                         <span>Pendekatan Ramah Anak</span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-[11px] sm:text-xs text-slate-600 leading-snug sm:leading-relaxed">
                         Metode empati tanpa paksaan, efektif membantu anak mengatasi rasa takut air (<em>water phobia</em>) hingga nyaman dan gembira.
                       </p>
                     </div>
 
                     {/* Pilar 2 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
-                      <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+                    <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition min-w-0">
+                      <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 font-bold text-xs sm:text-sm text-slate-900 leading-snug">
                         <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                         <span>Water Safety Prioritas</span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-[11px] sm:text-xs text-slate-600 leading-snug sm:leading-relaxed">
                         Menanamkan keahlian bertahan (<em>survival floating</em>) dan kontrol pernapasan tenang sebelum melangkah ke teknik gaya renang.
                       </p>
                     </div>
 
                     {/* Pilar 3 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
-                      <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+                    <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition min-w-0">
+                      <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 font-bold text-xs sm:text-sm text-slate-900 leading-snug">
                         <GraduationCap className="w-4 h-4 text-brand-600 flex-shrink-0" />
                         <span>Pedagogi Ilmiah (PJKR)</span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-[11px] sm:text-xs text-slate-600 leading-snug sm:leading-relaxed">
                         Latihan dirancang berdasarkan kaidah motorik anak dan biomekanika kayuhan agar efisien serta mencegah cedera otot.
                       </p>
                     </div>
 
                     {/* Pilar 4 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
-                      <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+                    <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition min-w-0">
+                      <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 font-bold text-xs sm:text-sm text-slate-900 leading-snug">
                         <CheckCircle2 className="w-4 h-4 text-cyan-600 flex-shrink-0" />
                         <span>Evaluasi & Komunikasi Terbuka</span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-[11px] sm:text-xs text-slate-600 leading-snug sm:leading-relaxed">
                         Orang tua menerima pembaruan berkala mengenai tahapan perkembangan kemampuan renang anak secara jujur dan transparan.
                       </p>
                     </div>
@@ -188,7 +188,7 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                   <p className="text-xs font-bold text-brand-900 uppercase tracking-wider">
                     Jaminan Kualitas Kepelatihan:
                   </p>
-                  <div className="grid grid-cols-1-cols-2 gap-2 text-xs text-brand-950">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11px] sm:text-xs text-brand-950 leading-snug">
                     {COACH_INFO.credentials.map((cred, i) => (
                       <div key={i} className="flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-brand-600 flex-shrink-0 mt-0.5" />
