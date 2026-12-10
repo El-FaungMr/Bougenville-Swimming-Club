@@ -448,7 +448,7 @@ export default function HomePage() {
       </div>
 
       {/* 6. PARENT EXPERIENCE DAN DIGITAL SYSTEM */}
-      <section id="sistem-digital-bsc" className="py-12 sm:py-20 bg-ocean-50/60 border-b border-slate-200/70">
+      <div id="sistem-pengelolaan-bsc" className="scroll-mt-24"><section id="sistem-digital-bsc" className="py-12 sm:py-20 bg-ocean-50/60 border-b border-slate-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl mx-auto text-center mb-12 space-y-3">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-navy uppercase tracking-widest bg-white px-3.5 py-1.5 rounded-full border border-slate-200">
@@ -474,10 +474,10 @@ export default function HomePage() {
             ))}
           </div>
         </div>
-      </section>
+      </section></div>
 
       {/* 7. GALERI DAN DOKUMENTASI */}
-      <section id="galeri-bsc" className="py-12 sm:py-20 bg-white border-b border-slate-100">
+      <div id="faq-bsc" className="scroll-mt-24"><section id="galeri-bsc" className="py-12 sm:py-20 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div className="space-y-2 max-w-2xl">
@@ -531,7 +531,7 @@ export default function HomePage() {
             ))}
           </div>
         </div>
-      </section>
+      </section></div>
 
       {/* 8. TESTIMONIAL */}
       <div id="testimoni-bsc">
