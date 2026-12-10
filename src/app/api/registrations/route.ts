@@ -200,12 +200,9 @@ export async function POST(request: NextRequest) {
     }
 
     const validLevels = ["pemula", "menengah", "mahir"];
-    if (!validLevels.includes(swimmingLevel)) {
-      return NextResponse.json(
-        { error: "Tingkat kemampuan berenang tidak valid." },
-        { status: 400 }
-      );
-    }
+    const resolvedSwimmingLevel: "pemula" | "menengah" | "mahir" = validLevels.includes(swimmingLevel)
+      ? swimmingLevel
+      : "pemula";
 
     if (!preferredSchedule || typeof preferredSchedule !== "string" || preferredSchedule.trim().length < 3) {
       return NextResponse.json(
@@ -262,7 +259,7 @@ export async function POST(request: NextRequest) {
         programTitle: selectedProgram.title,
         priceDisplay: selectedProgram.priceDisplay,
         estimatedPrice: typeof body.estimatedPrice === "number" && Number.isFinite(body.estimatedPrice) ? body.estimatedPrice : (Number((selectedProgram.priceDisplay || "").replace(/[^0-9]/g, "")) || undefined),
-        swimmingLevel: swimmingLevel as "pemula" | "menengah" | "mahir",
+        swimmingLevel: resolvedSwimmingLevel,
         preferredSchedule: preferredSchedule.trim(),
         gentleAdaptation: gentleAdaptation === true,
         intensiveSupport: intensiveSupport === true,

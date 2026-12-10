@@ -599,7 +599,7 @@ export default function RegistrationForm() {
               <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-extrabold flex items-center justify-center">
                 3
               </span>
-              Pilihan Program & Tingkat Kemampuan
+              Pilihan Program
             </h3>
           </div>
 
@@ -748,46 +748,6 @@ export default function RegistrationForm() {
               </div>
             </div>
           )}
-
-          <div>
-            <label
-              htmlFor="skillLevelChoice"
-              className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
-            >
-              Jalur Kelas <span className="text-rose-500">*</span>
-            </label>
-            <select
-              id="skillLevelChoice"
-              value={formData.skillLevelChoice || "unsure"}
-              onChange={(e) => {
-                const val = e.target.value as
-                  | "Beginner"
-                  | "Intermediate"
-                  | "Advanced / Achievement Program"
-                  | "unsure";
-                const mappedLegacy =
-                  val === "Intermediate"
-                    ? "menengah"
-                    : val === "Advanced / Achievement Program"
-                      ? "mahir"
-                      : "pemula";
-                setFormData({
-                  ...formData,
-                  skillLevelChoice: val,
-                  swimmingLevel: mappedLegacy,
-                });
-              }}
-              className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white"
-            >
-              <option value="Beginner">Beginner</option>
-              <option value="Intermediate">Intermediate</option>
-              <option value="Advanced / Achievement Program">Advanced / Achievement Program</option>
-              <option value="unsure">Belum tahu (perlu asesmen / rekomendasi pelatih)</option>
-            </select>
-            <p className="text-[11px] text-slate-600 mt-1">
-              Status awal: <strong>{initialAssessmentStatus}</strong>. Pilihan jalur kelas bukan hasil asesmen resmi—level resmi ditetapkan setelah asesmen pelatih.
-            </p>
-          </div>
 
           <div>
             <label
