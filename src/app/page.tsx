@@ -143,17 +143,26 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div className="pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-1.5 sm:gap-3 text-center sm:text-left text-xs text-slate-700">
-                  <ShieldCheck className="w-4 h-4 text-ocean flex-shrink-0" />
-                  <span className="font-semibold">Fokus Water Safety &amp; Adaptasi</span>
+              <div className="pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-2 sm:gap-3.5 text-center text-xs text-slate-700">
+                <div className="min-w-0 h-full flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+                  <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-ocean flex-shrink-0" />
+                  <span className="text-[10px] sm:text-xs font-bold text-navy leading-snug">
+                    Fokus Water Safety &amp; Adaptasi
+                  </span>
                 </div>
-                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
-                  <Award className="w-4 h-4 text-navy flex-shrink-0" />
-                  <span className="font-semibold">Pelatih Renang Bersertifikat</span>
+
+                <div className="min-w-0 h-full flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+                  <Award className="w-4 h-4 sm:w-5 sm:h-5 text-ocean flex-shrink-0" />
+                  <span className="text-[10px] sm:text-xs font-bold text-navy leading-snug">
+                    Pelatih Renang Bersertifikat
+                  </span>
                 </div>
-                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
-                  <MapPin className="w-4 h-4 text-magenta flex-shrink-0" />
-                  <span className="font-semibold">Layanan {CLUB_INFO.serviceArea}</span>
+
+                <div className="min-w-0 h-full flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+                  <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-magenta flex-shrink-0" />
+                  <span className="text-[10px] sm:text-xs font-bold text-navy leading-snug">
+                    Layanan Karawang &amp; Sekitarnya
+                  </span>
                 </div>
               </div>
             </div>
