@@ -118,7 +118,8 @@ export async function POST(request: NextRequest) {
       const sAddress = (s.address || "").trim();
       const preferredPool = (s.preferredPool || "").trim();
       const program = (s.program || "Private (1-on-1)").trim();
-      const level = (s.level || "Beginner").trim();
+      const level = (s.level || "Belum Ditentukan").trim();
+      const isUnsureLevel = !level || level.toLowerCase().includes("belum");
       const medicalNotes = (s.medicalNotes || "").trim();
 
       const regRecord: any = {
@@ -132,6 +133,8 @@ export async function POST(request: NextRequest) {
         programTitle: program,
         priceDisplay: "Pendataan Wali Lama",
         swimmingLevel: level.toLowerCase().includes("menengah") || level.toLowerCase().includes("intermediate") ? "menengah" : level.toLowerCase().includes("mahir") || level.toLowerCase().includes("lanjutan") || level.toLowerCase().includes("advanced") ? "mahir" : "pemula",
+        skillLevelChoice: isUnsureLevel ? "unsure" : level,
+        jalurKelas: isUnsureLevel ? "Belum Ditentukan" : level,
         preferredSchedule: preferredPool,
         notes: medicalNotes,
         agreePrivacy: true,

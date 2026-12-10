@@ -214,7 +214,7 @@ export default function AktivasiWaliPage() {
                   <div className="p-2 bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs rounded font-medium flex items-center justify-between mt-1">
                     <span>Usia: {s.age} tahun</span>
                     <span>•</span>
-                    <span>Kategori Kelas Otomatis: <strong className="font-bold">{s.ageCategory}</strong></span>
+                    <span>Kategori Usia Otomatis: <strong className="font-bold">{s.ageCategory}</strong></span>
                   </div>
                 )}
               </div>
@@ -242,7 +242,7 @@ export default function AktivasiWaliPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700">Paket Program Latihan</label>
+                <label className="block text-xs font-semibold text-slate-700">Program / Paket</label>
                 <select value={s.program} onChange={e => updateS(i, "program", e.target.value)} className="w-full p-2 border rounded text-sm">
                   <option value="Private (1-on-1)">Private (1-on-1)</option>
                   <option value="Reguler 3 Pertemuan">Reguler 3 Pertemuan</option>
@@ -251,11 +251,12 @@ export default function AktivasiWaliPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700">Level Kemampuan Renang Saat Ini</label>
+                <label className="block text-xs font-semibold text-slate-700">Jalur Kelas</label>
                 <select value={s.level} onChange={e => updateS(i, "level", e.target.value)} className="w-full p-2 border rounded text-sm">
+                  <option value="Belum Ditentukan">Belum tahu (Perlu asesmen / rekomendasi dari pelatih)</option>
                   <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Advanced / Achievement Program">Advanced / Achievement Program</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced / Achievement Program">Advanced / Achievement Program</option>
                 </select>
               </div>
 
