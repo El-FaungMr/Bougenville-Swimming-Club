@@ -22,7 +22,7 @@ import {
   Layers,
 } from "lucide-react";
 
-const ACADEMY_TRACKS = [
+const PROGRAM_PACKAGES = [
   {
     id: "private-class",
     tag: "1-on-1 Intensif",
@@ -45,26 +45,23 @@ const ACADEMY_TRACKS = [
     accentBorder: "border-ocean/30",
     badgeClass: "bg-ocean-100 text-navy border-ocean/20",
   },
+];
+
+const JALUR_KELAS_TRACKS = [
   {
     id: "beginner-program",
     tag: "Tahap Awal",
-    title: "Beginner Program",
+    title: "Beginner",
     audience: "Pemula baru masuk air, usia dini/anak sekolah awal, atau peserta yang masih cemas terhadap air",
     focus: "Water confidence & water safety, kontrol napas/gelembung, dan mengapung bertahan (survival floating)",
-    serviceInfo: "Diselenggarakan melalui paket Reguler atau Private 1-on-1 sesuai kenyamanan peserta",
-    ctaHref: "/daftar?program=reguler-4",
-    accentBorder: "border-slate-200",
     badgeClass: "bg-ocean-50 text-ocean-700 border-ocean/20",
   },
   {
     id: "intermediate-program",
     tag: "Tahap Lanjutan",
-    title: "Intermediate Program",
+    title: "Intermediate",
     audience: "Peserta yang sudah nyaman di air dan menguasai dasar luncuran, tendangan, serta napas awal",
     focus: "Posisi luncuran hidrodinamis, koordinasi gerak, dan kelancaran gaya renang dasar",
-    serviceInfo: "Dapat ditempuh pada Reguler 4 Pertemuan atau Private 1-on-1 untuk percepatan",
-    ctaHref: "/daftar?program=reguler-4",
-    accentBorder: "border-slate-200",
     badgeClass: "bg-brand-100 text-navy border-brand-200",
   },
   {
@@ -73,9 +70,6 @@ const ACADEMY_TRACKS = [
     title: "Advanced / Achievement Program",
     audience: "Perenang dengan teknik dasar mapan yang menargetkan penguasaan 4 gaya renang dan daya tahan",
     focus: "Penyempurnaan gaya dada, bebas, punggung, dan kupu-kupu serta peningkatan stamina dan efisiensi gerak",
-    serviceInfo: "Pendampingan terukur melalui Private 1-on-1 atau Reguler 4 Pertemuan",
-    ctaHref: "/daftar?program=private",
-    accentBorder: "border-navy/25",
     badgeClass: "bg-navy/10 text-navy border-navy/20",
   },
 ];
@@ -390,33 +384,32 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {ACADEMY_TRACKS.map((track) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {PROGRAM_PACKAGES.map((pkg) => (
               <div
-                key={track.id}
-                className={`rounded-3xl bg-white p-7 border ${track.accentBorder} flex flex-col justify-between hover:shadow-md transition-all`}
+                key={pkg.id}
+                className={`bg-white rounded-3xl border ${pkg.accentBorder} p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-5`}
               >
-                <div className="space-y-4">
-                  <span className={`inline-block text-[11px] font-extrabold px-3 py-1 rounded-full border ${track.badgeClass}`}>
-                    {track.tag}
+                <div className="space-y-3">
+                  <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold border ${pkg.badgeClass}`}>
+                    {pkg.tag}
                   </span>
-                  <h3 className="text-xl font-extrabold text-navy">{track.title}</h3>
-                  <div className="space-y-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  <h3 className="text-xl font-black text-navy">{pkg.title}</h3>
+                  <div className="space-y-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
                     <p>
-                      <strong className="text-slate-900">Sasaran Peserta:</strong> {track.audience}
+                      <strong className="text-slate-800">Sasaran Peserta:</strong> {pkg.audience}
                     </p>
                     <p>
-                      <strong className="text-slate-900">Fokus Pembelajaran:</strong> {track.focus}
+                      <strong className="text-slate-800">Fokus Pembelajaran:</strong> {pkg.focus}
                     </p>
-                    <p className="text-xs text-slate-500 pt-1 border-t border-slate-100">
-                      <strong className="text-slate-700">Informasi Layanan:</strong> {track.serviceInfo}
+                    <p>
+                      <strong className="text-slate-800">Informasi Layanan:</strong> {pkg.serviceInfo}
                     </p>
                   </div>
                 </div>
-
-                <div className="pt-6 mt-6 border-t border-slate-100">
+                <div className="pt-2">
                   <Link
-                    href={track.ctaHref}
+                    href={pkg.ctaHref}
                     className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-ocean-50 hover:bg-navy text-navy hover:text-white font-bold text-xs sm:text-sm transition-colors"
                   >
                     <span>Daftar Program</span>
@@ -425,6 +418,43 @@ export default function HomePage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="mt-8 rounded-3xl bg-slate-50/90 border border-slate-200/90 p-6 sm:p-7 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200/80 pb-4">
+              <div>
+                <span className="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-navy/10 text-navy border border-navy/15 mb-1.5">
+                  Kurikulum & Jalur Kelas
+                </span>
+                <h3 className="text-lg sm:text-xl font-black text-navy">
+                  Jalur Kelas di Dalam Setiap Program
+                </h3>
+              </div>
+              <p className="text-xs text-slate-500 max-w-md">
+                Seluruh jalur kelas di bawah ini tersedia baik pada <strong>Private Swimming Class</strong> maupun{" "}
+                <strong>Regular Swimming Class</strong> (ditentukan melalui asesmen pelatih).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {JALUR_KELAS_TRACKS.map((jalur) => (
+                <div
+                  key={jalur.id}
+                  className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-2.5"
+                >
+                  <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${jalur.badgeClass}`}>
+                    {jalur.tag}
+                  </span>
+                  <h4 className="text-base font-extrabold text-navy">{jalur.title}</h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    <strong className="text-slate-800">Sasaran Peserta:</strong> {jalur.audience}
+                  </p>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    <strong className="text-slate-800">Fokus Pembelajaran:</strong> {jalur.focus}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Paket Resmi & Biaya dari Konstanta Sistem */}
