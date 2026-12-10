@@ -429,31 +429,66 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                     <h2 className="text-lg font-black text-slate-900" data-testid="portal-student-name">
                       {currentStudent.fullName}
                     </h2>
-                    <p className="text-xs text-slate-500">
-                      Kategori Usia:{" "}
-                      <strong className="text-slate-700">
-                        {(currentStudent as { ageCategory?: string; age?: number }).ageCategory ||
-                          (typeof (currentStudent as { age?: number }).age === "number"
-                            ? getAgeCategoryFromAge((currentStudent as { age?: number }).age!)
-                            : "-")}
-                      </strong>{" "}
-                      • Program / Paket:{" "}
-                      <strong className="text-slate-700">
-                        {currentStudent.program && !["Baby", "Kids", "Youth", "Adult"].includes(currentStudent.program)
-                          ? currentStudent.program
-                          : "Belum diatur"}
-                      </strong>{" "}
-                      • Jalur Kelas:{" "}
-                      <strong className="text-slate-700">
-                        {!currentStudent.level || currentStudent.level.toLowerCase().includes("belum")
+                    {(() => {
+                      const stu = currentStudent as {
+                        age?: number;
+                        birthDate?: string;
+                        ageCategory?: string;
+                        program?: string;
+                        level?: string;
+                        status?: string;
+                      };
+                      let resolvedAge: number | null =
+                        typeof stu.age === "number" && stu.age > 0 ? stu.age : null;
+                      if (resolvedAge === null && stu.birthDate) {
+                        const dob = new Date(stu.birthDate);
+                        if (!Number.isNaN(dob.getTime())) {
+                          const now = new Date();
+                          let y = now.getFullYear() - dob.getFullYear();
+                          const m = now.getMonth() - dob.getMonth();
+                          if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) y--;
+                          if (y >= 0) resolvedAge = y;
+                        }
+                      }
+                      const resolvedCategory =
+                        stu.ageCategory ||
+                        (resolvedAge !== null ? getAgeCategoryFromAge(resolvedAge) : "-");
+                      const resolvedProgram =
+                        stu.program && !["Baby", "Kids", "Youth", "Adult"].includes(stu.program)
+                          ? stu.program
+                          : "Belum diatur";
+                      const resolvedJalur =
+                        !stu.level || stu.level.toLowerCase().includes("belum")
                           ? "Belum tahu (Perlu asesmen pelatih)"
-                          : formatJalurKelasDisplay(currentStudent.level)}
-                      </strong>{" "}
-                      • Status:{" "}
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
-                        {currentStudent.status === "active" ? "Aktif" : currentStudent.status}
-                      </span>
-                    </p>
+                          : formatJalurKelasDisplay(stu.level);
+
+                      return (
+                        <div className="mt-1.5 space-y-1 text-xs text-slate-500">
+                          <div>
+                            Kategori Usia:{" "}
+                            <strong className="text-slate-700">
+                              {resolvedAge !== null
+                                ? resolvedAge + " Tahun (" + resolvedCategory + ")"
+                                : resolvedCategory}
+                            </strong>
+                          </div>
+                          <div>
+                            Program / Paket:{" "}
+                            <strong className="text-slate-700">{resolvedProgram}</strong>
+                          </div>
+                          <div>
+                            Jalur Kelas:{" "}
+                            <strong className="text-slate-700">{resolvedJalur}</strong>
+                          </div>
+                          <div>
+                            Status:{" "}
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {stu.status || "active"}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center sm:text-right">

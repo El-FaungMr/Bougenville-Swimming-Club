@@ -1443,6 +1443,38 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
       return {
         id: student.id,
         fullName: student.fullName,
+        birthDate: student.birthDate,
+        age: (() => {
+          if (typeof student.age === "number" && student.age > 0) return student.age;
+          if (student.birthDate) {
+            const dob = new Date(student.birthDate);
+            if (!Number.isNaN(dob.getTime())) {
+              const now = new Date();
+              let y = now.getFullYear() - dob.getFullYear();
+              const m = now.getMonth() - dob.getMonth();
+              if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) y--;
+              if (y >= 0) return y;
+            }
+          }
+          return undefined;
+        })(),
+        ageCategory: (() => {
+          if (student.ageCategory) return student.ageCategory;
+          let y = typeof student.age === "number" && student.age > 0 ? student.age : undefined;
+          if (y === undefined && student.birthDate) {
+            const dob = new Date(student.birthDate);
+            if (!Number.isNaN(dob.getTime())) {
+              const now = new Date();
+              y = now.getFullYear() - dob.getFullYear();
+              const m = now.getMonth() - dob.getMonth();
+              if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) y--;
+            }
+          }
+          if (typeof y === "number" && y >= 0) {
+            return y <= 5 ? "Baby" : y <= 12 ? "Kids" : y <= 17 ? "Youth" : "Adult";
+          }
+          return undefined;
+        })(),
         program: student.program,
         level: student.level,
         status: student.status,
