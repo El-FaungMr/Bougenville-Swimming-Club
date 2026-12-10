@@ -356,7 +356,7 @@ export default function HomePage() {
                         >
                           {isPrivate ? "1-on-1 Intensif" : "Kelompok Terarah"}
                         </span>
-                        <h3 className="text-lg sm:text-xl font-extrabold text-navy">{program.title}</h3>
+                        <h3 className="text-lg sm:text-xl font-extrabold text-navy leading-snug">{program.title}</h3>
                       </div>
                       {program.badge && (
                         <span className="text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-magenta/10 text-magenta whitespace-nowrap">
@@ -366,7 +366,7 @@ export default function HomePage() {
                     </div>
 
                     <div>
-                      <p className="text-xl sm:text-2xl font-black text-navy">{program.priceDisplay}</p>
+                      <p className="text-xl sm:text-2xl font-black text-navy tracking-tight">{program.priceDisplay}</p>
                       {program.priceNote && (
                         <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">{program.priceNote}</p>
                       )}

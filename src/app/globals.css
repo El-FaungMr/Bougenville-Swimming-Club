@@ -51,9 +51,7 @@
   }
 }
 
-
-
-/* Lintas-perangkat: Horizontal swipe halus di HP Android & iPhone, grid penuh di Tablet/Laptop/MacBook */
+/* Lintas-perangkat: Horizontal swipe proporsional di HP Android & iPhone (tanpa gepeng), grid penuh di Tablet/Laptop/MacBook */
 @layer utilities {
   .bsc-horizontal-track {
     -webkit-overflow-scrolling: touch;
@@ -62,5 +60,14 @@
   }
   .bsc-horizontal-track::-webkit-scrollbar {
     display: none;
+  }
+  @media (max-width: 767px) {
+    .bsc-horizontal-track > * {
+      flex: 0 0 84vw !important;
+      width: 84vw !important;
+      max-width: 340px !important;
+      min-width: 270px !important;
+      scroll-snap-align: center;
+    }
   }
 }
