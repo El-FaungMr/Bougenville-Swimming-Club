@@ -477,7 +477,7 @@ export default function HomePage() {
       </section></div>
 
       {/* 7. GALERI DAN DOKUMENTASI */}
-      <div id="faq-bsc" className="scroll-mt-24"><section id="galeri-bsc" className="py-12 sm:py-20 bg-white border-b border-slate-100">
+      <div className="scroll-mt-24"><section id="galeri-bsc" className="py-12 sm:py-20 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div className="space-y-2 max-w-2xl">
@@ -515,7 +515,8 @@ export default function HomePage() {
                 className="min-w-[84%] sm:min-w-0 snap-center rounded-3xl bg-ocean-50/50 border border-dashed border-slate-300 p-7 flex flex-col justify-between space-y-5"
               >
                 <div className="space-y-3">
-                  <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-navy flex items-center justify-center">
+                  <div id="faq-bsc" className="scroll-mt-24" />
+<div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-navy flex items-center justify-center">
                     <Camera className="w-5 h-5" />
                   </div>
                   <span className="inline-block text-[11px] font-bold text-ocean uppercase tracking-wider">

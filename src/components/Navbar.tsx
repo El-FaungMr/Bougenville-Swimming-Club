@@ -68,11 +68,11 @@ const MOBILE_NAV_ITEMS: MobileNavItem[] = [
 const TRACKED_SECTIONS = [
   "tentang-bsc",
   "keunggulan-bsc",
-  "sistem-pengelolaan-bsc",
-  "testimoni-bsc",
   "program-bsc",
   "pelatih-bsc",
+  "sistem-pengelolaan-bsc",
   "galeri-bsc",
+  "testimoni-bsc",
   "faq-bsc",
   "kontak-bsc",
 ];
@@ -95,8 +95,11 @@ export default function Navbar() {
         let current = "";
         for (const id of TRACKED_SECTIONS) {
           const el = document.getElementById(id);
-          if (el && el.offsetTop <= scrollPosition) {
-            current = `#${id}`;
+          if (el) {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            if (top <= scrollPosition) {
+              current = `#${id}`;
+            }
           }
         }
         setActiveHash(current);
