@@ -112,6 +112,14 @@ export default function Navbar() {
   }, [pathname]);
 
   useEffect(() => {
+    const handleOpenMobileDrawer = () => {
+      setIsOpen(true);
+    };
+    window.addEventListener("bsc:open-mobile-nav", handleOpenMobileDrawer);
+    return () => window.removeEventListener("bsc:open-mobile-nav", handleOpenMobileDrawer);
+  }, []);
+
+  useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash) {
       setActiveHash(window.location.hash);
     }

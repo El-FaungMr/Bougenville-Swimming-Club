@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import Logo from "@/components/Logo";
@@ -141,7 +143,7 @@ export default function HomePage() {
                 </span>
               </div>
               <div className="pt-4 border-t border-slate-200/80 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 gap-3 text-left text-xs text-slate-700">
-                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-3 pt-2 max-w-2xl mx-auto">
                   <ShieldCheck className="w-4 h-4 text-ocean flex-shrink-0" />
                   <span className="font-semibold">Fokus Water Safety &amp; Adaptasi</span>
                 </div>
