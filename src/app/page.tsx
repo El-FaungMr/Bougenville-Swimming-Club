@@ -131,29 +131,36 @@ export default function HomePage() {
 
                 <Link
                   href="/#tentang-bsc"
+                  onClick={(e) => {
+                    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                      e.preventDefault();
+                      window.dispatchEvent(new Event("bsc:open-mobile-nav"));
+                    }
+                  }}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl bg-white hover:bg-ocean-50 text-navy border border-slate-300 font-bold text-sm sm:text-base transition-colors"
                 >
                   <span>Kenali BSC</span>
                 </Link>
               </div>
 
-              <div className="flex items-center justify-end sm:hidden mb-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
-                  Geser ke kanan &rarr;
-                </span>
-              </div>
-              <div className="pt-4 border-t border-slate-200/80 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 gap-3 text-left text-xs text-slate-700">
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-3 pt-2 max-w-2xl mx-auto">
-                  <ShieldCheck className="w-4 h-4 text-ocean flex-shrink-0" />
-                  <span className="font-semibold">Fokus Water Safety &amp; Adaptasi</span>
+              <div className="pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-2 sm:gap-3.5 text-center text-xs text-slate-700">
+                <div className="min-w-0 h-full flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 bg-white/95 px-2 sm:px-3.5 py-2.5 sm:py-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                  <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-ocean flex-shrink-0" />
+                  <span className="text-[10px] sm:text-xs font-bold text-navy leading-snug">
+                    Fokus Water Safety &amp; Adaptasi
+                  </span>
                 </div>
-                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
-                  <Award className="w-4 h-4 text-navy flex-shrink-0" />
-                  <span className="font-semibold">Pelatih Renang Bersertifikat</span>
+                <div className="min-w-0 h-full flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 bg-white/95 px-2 sm:px-3.5 py-2.5 sm:py-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                  <Award className="w-4 h-4 sm:w-5 sm:h-5 text-navy flex-shrink-0" />
+                  <span className="text-[10px] sm:text-xs font-bold text-navy leading-snug">
+                    Pelatih Renang Bersertifikat
+                  </span>
                 </div>
-                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
-                  <MapPin className="w-4 h-4 text-magenta flex-shrink-0" />
-                  <span className="font-semibold">Layanan {CLUB_INFO.serviceArea}</span>
+                <div className="min-w-0 h-full flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 bg-white/95 px-2 sm:px-3.5 py-2.5 sm:py-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                  <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-magenta flex-shrink-0" />
+                  <span className="text-[10px] sm:text-xs font-bold text-navy leading-snug">
+                    Layanan {CLUB_INFO.serviceArea}
+                  </span>
                 </div>
               </div>
             </div>
