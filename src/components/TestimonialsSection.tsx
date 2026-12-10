@@ -20,7 +20,12 @@ export default function TestimonialsSection() {
         </div>
 
         {/* Testimonials Cards Grid (2x2 Balanced Responsive Grid) */}
-        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 gap-6 lg:gap-8 max-w-6xl mx-auto">
+        <div className="flex items-center justify-end md:hidden mb-2">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+            Geser ke kanan &rarr;
+          </span>
+        </div>
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-2 gap-6 lg:gap-8 max-w-6xl mx-auto">
           {TESTIMONIALS.map((item) => (
             <div
               key={item.id}

@@ -39,7 +39,12 @@ export default function ProgramPage() {
         <CurriculumStages isCard />
 
         {/* Pricing Cards Grid */}
-        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-8">
+        <div className="flex items-center justify-end md:hidden mb-2">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+            Geser ke kanan &rarr;
+          </span>
+        </div>
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-3 gap-8">
           {PROGRAMS.map((program) => (
             <div
               key={program.id}
@@ -161,7 +166,12 @@ export default function ProgramPage() {
             </h2>
           </div>
 
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 gap-6 pt-2">
+          <div className="flex items-center justify-end md:hidden mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+              Geser ke kanan &rarr;
+            </span>
+          </div>
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-2 gap-6 pt-2">
             <div className="min-w-[84%] sm:min-w-0 snap-center p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
               <h4 className="font-bold text-sm text-slate-900">
                 Bagaimana jika anak belum pernah masuk kolam dalam sama sekali?

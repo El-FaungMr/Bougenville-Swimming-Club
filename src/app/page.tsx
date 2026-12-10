@@ -135,6 +135,11 @@ export default function HomePage() {
                 </Link>
               </div>
 
+              <div className="flex items-center justify-end sm:hidden mb-2">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+                  Geser ke kanan &rarr;
+                </span>
+              </div>
               <div className="pt-4 border-t border-slate-200/80 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 gap-3 text-left text-xs text-slate-700">
                 <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
                   <ShieldCheck className="w-4 h-4 text-ocean flex-shrink-0" />
@@ -208,6 +213,11 @@ export default function HomePage() {
               </p>
             </div>
 
+            <div className="flex items-center justify-end sm:hidden mb-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+                Geser ke kanan &rarr;
+              </span>
+            </div>
             <div className="lg:col-span-7 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 gap-5">
               <div className="min-w-[84%] sm:min-w-0 snap-center p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
                 <h3 className="text-base font-extrabold text-navy">Filosofi &amp; Kepercayaan Diri</h3>
@@ -253,6 +263,11 @@ export default function HomePage() {
             </p>
           </div>
 
+          <div className="flex items-center justify-end sm:hidden mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+              Geser ke kanan &rarr;
+            </span>
+          </div>
           <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid lg:grid-cols-3 gap-6">
             <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
               <div className="w-12 h-12 rounded-xl bg-ocean-100 text-navy flex items-center justify-center mb-5">
@@ -332,7 +347,12 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-4 sm:gap-6">
+          <div className="flex items-center justify-end md:hidden mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+              Geser ke kanan &rarr;
+            </span>
+          </div>
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-3 gap-4 sm:gap-6">
             {PROGRAMS.map((program) => {
               const isPrivate = program.id === "private";
               return (
@@ -443,6 +463,11 @@ export default function HomePage() {
             </p>
           </div>
 
+          <div className="flex items-center justify-end sm:hidden mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+              Geser ke kanan &rarr;
+            </span>
+          </div>
           <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid lg:grid-cols-4 gap-5">
             {PARENT_SYSTEM_PILLARS.map((item) => (
               <div
@@ -484,7 +509,12 @@ export default function HomePage() {
             </a>
           </div>
 
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-6">
+          <div className="flex items-center justify-end md:hidden mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+              Geser ke kanan &rarr;
+            </span>
+          </div>
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-3 gap-6">
             {GALLERY_SLOTS.map((slot) => (
               <div
                 key={slot.title}

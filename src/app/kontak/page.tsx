@@ -26,7 +26,12 @@ export default function KontakPage() {
         </div>
 
         {/* 3 Main Channels */}
-        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-8">
+        <div className="flex items-center justify-end md:hidden mb-2">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+            Geser ke kanan &rarr;
+          </span>
+        </div>
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-3 gap-8">
           {/* WhatsApp Card */}
           <div className="min-w-[84%] sm:min-w-0 snap-center bg-white rounded-3xl p-8 border border-emerald-200/80 shadow-sm hover:shadow-xl transition-all space-y-6">
             <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
@@ -111,7 +116,12 @@ export default function KontakPage() {
         </div>
 
         {/* Info Tambahan Pelayanan */}
-        <div className="bg-white p-8 sm:p-12 rounded-3xl border border-slate-200 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 gap-8 items-center">
+        <div className="flex items-center justify-end md:hidden mb-2">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+            Geser ke kanan &rarr;
+          </span>
+        </div>
+        <div className="bg-white p-8 sm:p-12 rounded-3xl border border-slate-200 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-2 gap-8 items-center">
           <div className="min-w-[84%] sm:min-w-0 snap-center space-y-4">
             <div className="inline-flex items-center gap-2 text-xs font-bold text-brand-600 uppercase tracking-wider">
               <Clock className="w-4 h-4" />

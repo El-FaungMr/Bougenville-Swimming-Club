@@ -78,7 +78,12 @@ export default function TentangPage() {
             </p>
           </div>
 
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 lg:grid lg:grid-cols-4 gap-6">
+          <div className="flex items-center justify-end md:hidden mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+              Geser ke kanan &rarr;
+            </span>
+          </div>
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-2 lg:grid lg:grid-cols-4 gap-6">
             <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
               <div className="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold">
                 <ShieldCheck className="w-6 h-6" />
@@ -131,7 +136,12 @@ export default function TentangPage() {
             </p>
           </div>
 
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-6">
+          <div className="flex items-center justify-end md:hidden mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ocean bg-ocean-50/90 border border-ocean/20 px-2.5 py-1 rounded-full">
+              Geser ke kanan &rarr;
+            </span>
+          </div>
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-3 gap-6">
             <div className="min-w-[84%] sm:min-w-0 snap-center bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/10 space-y-2">
               <h4 className="text-base font-bold text-cyan-300">Integritas & Kejujuran</h4>
               <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
