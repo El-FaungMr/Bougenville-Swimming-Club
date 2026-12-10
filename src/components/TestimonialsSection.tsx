@@ -20,7 +20,7 @@ export default function TestimonialsSection() {
         </div>
 
         {/* Testimonials Cards Grid (2x2 Balanced Responsive Grid) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-6xl mx-auto">
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 gap-6 lg:gap-8 max-w-6xl mx-auto">
           {TESTIMONIALS.map((item) => (
             <div
               key={item.id}

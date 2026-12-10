@@ -39,7 +39,7 @@ export default function ProgramPage() {
         <CurriculumStages isCard />
 
         {/* Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-8">
           {PROGRAMS.map((program) => (
             <div
               key={program.id}
@@ -161,8 +161,8 @@ export default function ProgramPage() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 gap-6 pt-2">
+            <div className="min-w-[84%] sm:min-w-0 snap-center p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
               <h4 className="font-bold text-sm text-slate-900">
                 Bagaimana jika anak belum pernah masuk kolam dalam sama sekali?
               </h4>
@@ -171,7 +171,7 @@ export default function ProgramPage() {
               </p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+            <div className="min-w-[84%] sm:min-w-0 snap-center p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
               <h4 className="font-bold text-sm text-slate-900">
                 Kapan pembayaran kursus dilakukan?
               </h4>

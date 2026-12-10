@@ -136,9 +136,9 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                     <span>4 Pilar Metodologi Latihan Bougenville:</span>
                   </h4>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 gap-4">
                     {/* Pilar 1 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
+                    <div className="min-w-[84%] sm:min-w-0 snap-center p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
                       <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
                         <HeartHandshake className="w-4 h-4 text-rose-500 flex-shrink-0" />
                         <span>Pendekatan Ramah Anak</span>
@@ -149,7 +149,7 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                     </div>
 
                     {/* Pilar 2 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
+                    <div className="min-w-[84%] sm:min-w-0 snap-center p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
                       <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
                         <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                         <span>Water Safety Prioritas</span>
@@ -160,7 +160,7 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                     </div>
 
                     {/* Pilar 3 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
+                    <div className="min-w-[84%] sm:min-w-0 snap-center p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
                       <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
                         <GraduationCap className="w-4 h-4 text-brand-600 flex-shrink-0" />
                         <span>Pedagogi Ilmiah (PJKR)</span>
@@ -171,7 +171,7 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                     </div>
 
                     {/* Pilar 4 */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
+                    <div className="min-w-[84%] sm:min-w-0 snap-center p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 hover:border-brand-200 transition">
                       <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
                         <CheckCircle2 className="w-4 h-4 text-cyan-600 flex-shrink-0" />
                         <span>Evaluasi & Komunikasi Terbuka</span>
@@ -188,9 +188,9 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                   <p className="text-xs font-bold text-brand-900 uppercase tracking-wider">
                     Jaminan Kualitas Kepelatihan:
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-brand-950">
+                  <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 gap-2 text-xs text-brand-950">
                     {COACH_INFO.credentials.map((cred, i) => (
-                      <div key={i} className="flex items-start gap-2">
+                      <div key={i} className="min-w-[84%] sm:min-w-0 snap-center flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-brand-600 flex-shrink-0 mt-0.5" />
                         <span>{cred}</span>
                       </div>

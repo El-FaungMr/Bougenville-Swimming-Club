@@ -135,16 +135,16 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div className="pt-4 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-xs text-slate-700">
-                <div className="flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+              <div className="pt-4 border-t border-slate-200/80 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 gap-3 text-left text-xs text-slate-700">
+                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
                   <ShieldCheck className="w-4 h-4 text-ocean flex-shrink-0" />
                   <span className="font-semibold">Fokus Water Safety &amp; Adaptasi</span>
                 </div>
-                <div className="flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
                   <Award className="w-4 h-4 text-navy flex-shrink-0" />
                   <span className="font-semibold">Pelatih Renang Bersertifikat</span>
                 </div>
-                <div className="flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+                <div className="min-w-[84%] sm:min-w-0 snap-center flex items-center gap-2.5 bg-white/90 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
                   <MapPin className="w-4 h-4 text-magenta flex-shrink-0" />
                   <span className="font-semibold">Layanan {CLUB_INFO.serviceArea}</span>
                 </div>
@@ -208,26 +208,26 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+            <div className="lg:col-span-7 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 gap-5">
+              <div className="min-w-[84%] sm:min-w-0 snap-center p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
                 <h3 className="text-base font-extrabold text-navy">Filosofi &amp; Kepercayaan Diri</h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
                   Kami membangun rasa nyaman dan percaya diri secara bertahap agar peserta—terutama anak-anak—dapat belajar tanpa tekanan berlebih.
                 </p>
               </div>
-              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+              <div className="min-w-[84%] sm:min-w-0 snap-center p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
                 <h3 className="text-base font-extrabold text-navy">Keselamatan &amp; Water Safety</h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
                   Pengenalan air, kontrol napas, dan kemampuan mengapung bertahan ditempatkan sebagai fondasi utama sebelum melangkah ke teknik lanjutan.
                 </p>
               </div>
-              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+              <div className="min-w-[84%] sm:min-w-0 snap-center p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
                 <h3 className="text-base font-extrabold text-navy">Pendekatan Pembelajaran Bertahap</h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
                   Materi disesuaikan dengan usia, kesiapan gerak, dan tingkat kemampuan peserta sehingga setiap sesi memiliki arah yang jelas.
                 </p>
               </div>
-              <div className="p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
+              <div className="min-w-[84%] sm:min-w-0 snap-center p-6 rounded-2xl bg-ocean-50/70 border border-slate-200/80 space-y-2">
                 <h3 className="text-base font-extrabold text-navy">Komitmen Perkembangan Peserta</h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
                   Setiap pertemuan diarahkan pada kemajuan nyata yang terukur serta komunikasi yang terbuka bersama orang tua atau wali.
@@ -253,8 +253,8 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid lg:grid-cols-3 gap-6">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
               <div className="w-12 h-12 rounded-xl bg-ocean-100 text-navy flex items-center justify-center mb-5">
                 <ShieldCheck className="w-6 h-6" />
               </div>
@@ -264,7 +264,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
               <div className="w-12 h-12 rounded-xl bg-ocean-100 text-ocean flex items-center justify-center mb-5">
                 <Users className="w-6 h-6" />
               </div>
@@ -274,7 +274,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
               <div className="w-12 h-12 rounded-xl bg-ocean-100 text-navy flex items-center justify-center mb-5">
                 <CalendarCheck className="w-6 h-6" />
               </div>
@@ -284,7 +284,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
               <div className="w-12 h-12 rounded-xl bg-ocean-100 text-ocean flex items-center justify-center mb-5">
                 <Waves className="w-6 h-6" />
               </div>
@@ -294,7 +294,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
               <div className="w-12 h-12 rounded-xl bg-magenta/10 text-magenta flex items-center justify-center mb-5">
                 <Sparkles className="w-6 h-6" />
               </div>
@@ -304,7 +304,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 hover:border-ocean/40 transition-all">
               <div className="w-12 h-12 rounded-xl bg-ocean-100 text-navy flex items-center justify-center mb-5">
                 <Layers className="w-6 h-6" />
               </div>
@@ -332,7 +332,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-4 sm:gap-6">
             {PROGRAMS.map((program) => {
               const isPrivate = program.id === "private";
               return (
@@ -443,11 +443,11 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid lg:grid-cols-4 gap-5">
             {PARENT_SYSTEM_PILLARS.map((item) => (
               <div
                 key={item.title}
-                className="bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2"
+                className="min-w-[84%] sm:min-w-0 snap-center bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2"
               >
                 <h3 className="text-base font-extrabold text-navy">{item.title}</h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.description}</p>
@@ -484,11 +484,11 @@ export default function HomePage() {
             </a>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-6">
             {GALLERY_SLOTS.map((slot) => (
               <div
                 key={slot.title}
-                className="rounded-3xl bg-ocean-50/50 border border-dashed border-slate-300 p-7 flex flex-col justify-between space-y-5"
+                className="min-w-[84%] sm:min-w-0 snap-center rounded-3xl bg-ocean-50/50 border border-dashed border-slate-300 p-7 flex flex-col justify-between space-y-5"
               >
                 <div className="space-y-3">
                   <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-navy flex items-center justify-center">

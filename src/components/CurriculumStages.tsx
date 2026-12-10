@@ -103,7 +103,7 @@ export default function CurriculumStages({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+      <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-6 lg:gap-8">
         {levels.map((lvl, index) => {
           const IconComponent = lvl.icon;
           return (
@@ -175,9 +175,9 @@ export default function CurriculumStages({
           <Users className="w-4 h-4 text-ocean" />
           <span>Panduan Pendekatan Kelompok Usia (Bukan Penentu Jenjang)</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid lg:grid-cols-4 gap-4">
           {AGE_APPROACH_GUIDES.map((g) => (
-            <div key={g.label} className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
+            <div key={g.label} className="min-w-[84%] sm:min-w-0 snap-center rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
               <p className="text-xs font-extrabold text-navy">{g.label}</p>
               <p className="text-xs text-slate-600 leading-relaxed">{g.summary}</p>
             </div>

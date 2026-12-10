@@ -78,8 +78,8 @@ export default function TentangPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 lg:grid lg:grid-cols-4 gap-6">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
               <div className="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold">
                 <ShieldCheck className="w-6 h-6" />
               </div>
@@ -89,7 +89,7 @@ export default function TentangPage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
               <div className="w-12 h-12 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold">
                 <Target className="w-6 h-6" />
               </div>
@@ -99,7 +99,7 @@ export default function TentangPage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
               <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
                 <Heart className="w-6 h-6" />
               </div>
@@ -109,7 +109,7 @@ export default function TentangPage() {
               </p>
             </div>
 
-            <div className="bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
               <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
                 <Award className="w-6 h-6" />
               </div>
@@ -131,22 +131,22 @@ export default function TentangPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/10 space-y-2">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-6">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/10 space-y-2">
               <h4 className="text-base font-bold text-cyan-300">Integritas & Kejujuran</h4>
               <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                 Kami menyampaikan evaluasi kemampuan renang secara transparan dan jujur apa adanya demi keselamatan serta perkembangan murni atlet.
               </p>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/10 space-y-2">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/10 space-y-2">
               <h4 className="text-base font-bold text-cyan-300">Pendekatan Penuh Kesabaran</h4>
               <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                 Menghilangkan ketakutan terhadap air memerlukan empati. Kami membimbing anak dengan kehangatan dan motivasi yang membesarkan hati.
               </p>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/10 space-y-2">
+            <div className="min-w-[84%] sm:min-w-0 snap-center bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/10 space-y-2">
               <h4 className="text-base font-bold text-cyan-300">Komunikasi Terbuka</h4>
               <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                 Orang tua/wali adalah mitra utama kami. Kesepakatan jadwal latihan dilakukan secara musyawarah demi kenyamanan bersama.

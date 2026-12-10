@@ -26,9 +26,9 @@ export default function KontakPage() {
         </div>
 
         {/* 3 Main Channels */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-3 gap-8">
           {/* WhatsApp Card */}
-          <div className="bg-white rounded-3xl p-8 border border-emerald-200/80 shadow-sm hover:shadow-xl transition-all space-y-6">
+          <div className="min-w-[84%] sm:min-w-0 snap-center bg-white rounded-3xl p-8 border border-emerald-200/80 shadow-sm hover:shadow-xl transition-all space-y-6">
             <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
               <Phone className="w-7 h-7" />
             </div>
@@ -56,7 +56,7 @@ export default function KontakPage() {
           </div>
 
           {/* Instagram Card */}
-          <div className="bg-white rounded-3xl p-8 border border-pink-200/80 shadow-sm hover:shadow-xl transition-all space-y-6">
+          <div className="min-w-[84%] sm:min-w-0 snap-center bg-white rounded-3xl p-8 border border-pink-200/80 shadow-sm hover:shadow-xl transition-all space-y-6">
             <div className="w-14 h-14 rounded-2xl bg-pink-100 text-pink-600 flex items-center justify-center">
               <Instagram className="w-7 h-7" />
             </div>
@@ -84,7 +84,7 @@ export default function KontakPage() {
           </div>
 
           {/* Email Card */}
-          <div className="bg-white rounded-3xl p-8 border border-cyan-200/80 shadow-sm hover:shadow-xl transition-all space-y-6">
+          <div className="min-w-[84%] sm:min-w-0 snap-center bg-white rounded-3xl p-8 border border-cyan-200/80 shadow-sm hover:shadow-xl transition-all space-y-6">
             <div className="w-14 h-14 rounded-2xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
               <Mail className="w-7 h-7" />
             </div>
@@ -111,8 +111,8 @@ export default function KontakPage() {
         </div>
 
         {/* Info Tambahan Pelayanan */}
-        <div className="bg-white p-8 sm:p-12 rounded-3xl border border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-          <div className="space-y-4">
+        <div className="bg-white p-8 sm:p-12 rounded-3xl border border-slate-200 flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid md:grid md:grid-cols-2 gap-8 items-center">
+          <div className="min-w-[84%] sm:min-w-0 snap-center space-y-4">
             <div className="inline-flex items-center gap-2 text-xs font-bold text-brand-600 uppercase tracking-wider">
               <Clock className="w-4 h-4" />
               <span>Waktu Pelayanan & Appointment</span>
@@ -129,7 +129,7 @@ export default function KontakPage() {
             </div>
           </div>
 
-          <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4 text-xs text-slate-600">
+          <div className="min-w-[84%] sm:min-w-0 snap-center p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4 text-xs text-slate-600">
             <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-brand-600" />
               <span>Wilayah Layanan & Lokasi Latihan:</span>
