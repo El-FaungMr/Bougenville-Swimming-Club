@@ -22,31 +22,6 @@ import {
   Layers,
 } from "lucide-react";
 
-const PROGRAM_PACKAGES = [
-  {
-    id: "private-class",
-    tag: "1-on-1 Intensif",
-    title: "Private Swimming Class",
-    audience: "Anak, remaja, maupun dewasa dengan kebutuhan pendampingan khusus atau akselerasi teknik",
-    focus: "Bimbingan personal 1 pelatih : 1 peserta, penyesuaian ritme belajar, dan fokus keselamatan atau teknik",
-    serviceInfo: "4 pertemuan (di luar tiket masuk kolam), jadwal via appointment admin",
-    ctaHref: "/daftar?program=private",
-    accentBorder: "border-magenta/30",
-    badgeClass: "bg-magenta/10 text-magenta border-magenta/20",
-  },
-  {
-    id: "regular-class",
-    tag: "Kelompok Terarah",
-    title: "Regular Swimming Class",
-    audience: "Peserta yang ingin berlatih rutin dalam kelompok kecil terarah dengan ritme terstruktur",
-    focus: "Adaptasi air, pernapasan, koordinasi dasar, dan penguasaan gaya bertahap",
-    serviceInfo: "Tersedia pilihan Reguler 3 Pertemuan & Reguler 4 Pertemuan (jadwal via appointment admin)",
-    ctaHref: "/daftar?program=reguler-4",
-    accentBorder: "border-ocean/30",
-    badgeClass: "bg-ocean-100 text-navy border-ocean/20",
-  },
-];
-
 const GALLERY_SLOTS = [
   {
     title: "Sesi Adaptasi & Keselamatan Air",
@@ -218,7 +193,7 @@ export default function HomePage() {
       </section>
 
       {/* 2. ABOUT US — TENTANG BSC */}
-      <section id="tentang-bsc" className="py-20 bg-white border-b border-slate-100">
+      <section id="tentang-bsc" className="py-12 sm:py-20 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-5 space-y-4">
@@ -264,7 +239,7 @@ export default function HomePage() {
       </section>
 
       {/* 3. WHY CHOOSE BSC */}
-      <section id="keunggulan-bsc" className="py-20 bg-ocean-50/50 border-b border-slate-200/70">
+      <section id="keunggulan-bsc" className="py-12 sm:py-20 bg-ocean-50/50 border-b border-slate-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-14">
             <span className="text-xs font-extrabold text-navy uppercase tracking-widest bg-white px-3.5 py-1.5 rounded-full border border-slate-200">
@@ -343,109 +318,63 @@ export default function HomePage() {
       </section>
 
       {/* 4. PROGRAM RENANG & KURIKULUM */}
-      <section id="program-bsc" className="py-20 bg-white border-b border-slate-100">
+      <section id="program-bsc" className="py-12 sm:py-20 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
           <div className="text-center max-w-3xl mx-auto space-y-3">
             <span className="text-xs font-extrabold text-ocean uppercase tracking-widest bg-ocean-50 px-3.5 py-1.5 rounded-full border border-ocean/20">
-              Program Renang
+              Program &amp; Paket Resmi
             </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-navy tracking-tight">
-              Jalur Kelas &amp; Jenjang Program Latihan
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-navy tracking-tight">
+              Pilihan Program Latihan &amp; Informasi Biaya
             </h2>
-            <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-              Pilih format kelas dan jenjang pembelajaran yang sesuai dengan kebutuhan serta tahap kemampuan peserta.
+            <p className="text-slate-600 text-xs sm:text-base leading-relaxed">
+              Pilih paket <strong>Regular</strong> (kelompok kecil terarah) atau <strong>Private (1-on-1)</strong> sesuai kebutuhan. Harga paket di luar tiket masuk kolam (menyesuaikan lokasi latihan di Karawang).
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {PROGRAM_PACKAGES.map((pkg) => (
-              <div
-                key={pkg.id}
-                className={`bg-white rounded-3xl border ${pkg.accentBorder} p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-5`}
-              >
-                <div className="space-y-3">
-                  <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold border ${pkg.badgeClass}`}>
-                    {pkg.tag}
-                  </span>
-                  <h3 className="text-xl font-black text-navy">{pkg.title}</h3>
-                  <div className="space-y-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    <p>
-                      <strong className="text-slate-800">Sasaran Peserta:</strong> {pkg.audience}
-                    </p>
-                    <p>
-                      <strong className="text-slate-800">Fokus Pembelajaran:</strong> {pkg.focus}
-                    </p>
-                    <p>
-                      <strong className="text-slate-800">Informasi Layanan:</strong> {pkg.serviceInfo}
-                    </p>
-                  </div>
-                </div>
-                <div className="pt-2">
-                  <Link
-                    href={pkg.ctaHref}
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-ocean-50 hover:bg-navy text-navy hover:text-white font-bold text-xs sm:text-sm transition-colors"
-                  >
-                    <span>Daftar Program</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 rounded-2xl bg-slate-50 border border-slate-200/90 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              <strong className="text-navy">Jalur Kelas Berbasis Asesmen:</strong> Baik pada{" "}
-              <strong className="text-slate-800">Private Swimming Class</strong> maupun{" "}
-              <strong className="text-slate-800">Regular Swimming Class</strong>, setiap peserta ditempatkan pada tahap{" "}
-              <strong className="text-slate-800">Beginner</strong>,{" "}
-              <strong className="text-slate-800">Intermediate</strong>, atau{" "}
-              <strong className="text-slate-800">Advanced / Achievement</strong> sesuai kemampuan—bukan batasan umur.
-            </p>
-            <a
-              href="#kurikulum"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-navy hover:text-magenta whitespace-nowrap transition-colors"
-            >
-              <span>Lihat Target Kompetensi</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
-
-          {/* Paket Resmi & Biaya dari Konstanta Sistem */}
-          <div className="pt-4 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-              <div>
-                <h3 className="text-2xl font-extrabold text-navy">Paket Resmi &amp; Informasi Biaya</h3>
-                <p className="text-xs sm:text-sm text-slate-600">
-                  Selaras dengan paket resmi di sistem pendaftaran BSC (tiket masuk kolam menyesuaikan lokasi).
-                </p>
-              </div>
-              <Link href="/program" className="text-xs sm:text-sm font-bold text-ocean hover:text-navy">
-                Lihat rincian lengkap paket &rarr;
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {PROGRAMS.map((program) => (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            {PROGRAMS.map((program) => {
+              const isPrivate = program.id === "private";
+              return (
                 <div
                   key={program.id}
-                  className="rounded-3xl bg-ocean-50/60 p-7 border border-slate-200/80 flex flex-col justify-between"
+                  className={`rounded-3xl p-5 sm:p-7 border flex flex-col justify-between transition-shadow hover:shadow-md ${
+                    isPrivate
+                      ? "bg-white border-magenta/30 shadow-sm"
+                      : "bg-ocean-50/60 border-slate-200/80"
+                  }`}
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-lg font-extrabold text-navy">{program.title}</h4>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span
+                          className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5 ${
+                            isPrivate
+                              ? "bg-magenta/10 text-magenta"
+                              : "bg-ocean-100 text-navy"
+                          }`}
+                        >
+                          {isPrivate ? "1-on-1 Intensif" : "Kelompok Terarah"}
+                        </span>
+                        <h3 className="text-lg sm:text-xl font-extrabold text-navy">{program.title}</h3>
+                      </div>
                       {program.badge && (
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-magenta/10 text-magenta">
+                        <span className="text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-magenta/10 text-magenta whitespace-nowrap">
                           {program.badge}
                         </span>
                       )}
                     </div>
-                    <p className="text-2xl font-black text-navy">{program.priceDisplay}</p>
-                    {program.priceNote && (
-                      <p className="text-xs text-slate-500 capitalize">{program.priceNote}</p>
-                    )}
-                    <p className="text-xs text-slate-600 leading-relaxed">{program.description}</p>
-                    <ul className="space-y-1.5 pt-2 border-t border-slate-200/70 text-xs text-slate-700">
+
+                    <div>
+                      <p className="text-xl sm:text-2xl font-black text-navy">{program.priceDisplay}</p>
+                      {program.priceNote && (
+                        <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">{program.priceNote}</p>
+                      )}
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{program.description}</p>
+
+                    <ul className="space-y-1.5 pt-2.5 border-t border-slate-200/70 text-xs text-slate-700">
                       <li className="flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4 text-ocean flex-shrink-0" />
                         <span>{program.sessions} • {program.duration}</span>
@@ -457,7 +386,7 @@ export default function HomePage() {
                     </ul>
                   </div>
 
-                  <div className="pt-5 mt-5 border-t border-slate-200/70">
+                  <div className="pt-4 mt-4 border-t border-slate-200/70">
                     <Link
                       href={`/daftar?program=${program.id}`}
                       className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-navy hover:bg-ocean text-white font-bold text-xs sm:text-sm transition-colors"
@@ -467,7 +396,34 @@ export default function HomePage() {
                     </Link>
                   </div>
                 </div>
-              ))}
+              );
+            })}
+          </div>
+
+          <div className="rounded-2xl bg-slate-50 border border-slate-200/90 px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <strong className="text-navy">Jalur Kelas Berbasis Asesmen:</strong> Baik pada{" "}
+              <strong className="text-slate-800">Regular</strong> maupun{" "}
+              <strong className="text-slate-800">Private (1-on-1)</strong>, setiap peserta ditempatkan pada tahap{" "}
+              <strong className="text-slate-800">Beginner</strong>,{" "}
+              <strong className="text-slate-800">Intermediate</strong>, atau{" "}
+              <strong className="text-slate-800">Advanced / Achievement</strong> sesuai kemampuan—bukan batasan umur.
+            </p>
+            <div className="flex items-center gap-4 flex-shrink-0">
+              <a
+                href="#kurikulum"
+                className="inline-flex items-center gap-1 text-xs font-bold text-navy hover:text-magenta whitespace-nowrap transition-colors"
+              >
+                <span>Lihat Kurikulum</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
+              <Link
+                href="/program"
+                className="inline-flex items-center gap-1 text-xs font-bold text-ocean hover:text-navy whitespace-nowrap transition-colors"
+              >
+                <span>Detail Paket</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
 
@@ -481,7 +437,7 @@ export default function HomePage() {
       </div>
 
       {/* 6. PARENT EXPERIENCE DAN DIGITAL SYSTEM */}
-      <section id="sistem-digital-bsc" className="py-20 bg-ocean-50/60 border-b border-slate-200/70">
+      <section id="sistem-digital-bsc" className="py-12 sm:py-20 bg-ocean-50/60 border-b border-slate-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl mx-auto text-center mb-12 space-y-3">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-navy uppercase tracking-widest bg-white px-3.5 py-1.5 rounded-full border border-slate-200">
@@ -511,7 +467,7 @@ export default function HomePage() {
       </section>
 
       {/* 7. GALERI DAN DOKUMENTASI */}
-      <section id="galeri-bsc" className="py-20 bg-white border-b border-slate-100">
+      <section id="galeri-bsc" className="py-12 sm:py-20 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div className="space-y-2 max-w-2xl">
@@ -573,7 +529,7 @@ export default function HomePage() {
       {/* 9. REGISTRATION CTA & 10. KONTAK */}
       <section
         id="daftar-cta-bsc"
-        className="py-20 bg-gradient-to-br from-navy via-navy-950 to-ocean-700 text-white"
+        className="py-12 sm:py-20 bg-gradient-to-br from-navy via-navy-950 to-ocean-700 text-white"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">

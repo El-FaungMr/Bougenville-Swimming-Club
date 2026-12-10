@@ -6,17 +6,17 @@ import { HelpCircle, ChevronDown, MessageCircle } from "lucide-react";
 
 export default function FaqAccordion() {
   // Buka pertanyaan pertama secara default agar pengunjung langsung melihat isi
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const toggleAccordion = (index: number) => {
     setOpenIndex((prev) => (prev === index ? null : index));
   };
 
   return (
-    <section className="py-20 bg-white border-b border-slate-200/70">
+    <section className="py-12 sm:py-20 bg-white border-b border-slate-200/70">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header Section */}
-        <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
+        <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-14 space-y-2.5 sm:space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-bold uppercase tracking-wider shadow-sm">
             <HelpCircle className="w-3.5 h-3.5 text-brand-600" />
             <span>Pusat Tanya Jawab</span>
@@ -30,7 +30,7 @@ export default function FaqAccordion() {
         </div>
 
         {/* Accordion List */}
-        <div className="space-y-3.5">
+        <div className="space-y-2.5 sm:space-y-3.5">
           {FAQS.map((faq, index) => {
             const isOpen = openIndex === index;
             return (
@@ -45,10 +45,10 @@ export default function FaqAccordion() {
                 <button
                   type="button"
                   onClick={() => toggleAccordion(index)}
-                  className="w-full text-left px-6 py-5 flex items-center justify-between gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-2xl"
+                  className="w-full text-left px-4 py-3.5 sm:px-6 sm:py-5 flex items-center justify-between gap-3 sm:gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-2xl"
                   aria-expanded={isOpen}
                 >
-                  <span className="text-base sm:text-lg font-bold text-slate-900">
+                  <span className="text-sm sm:text-lg font-bold text-slate-900 leading-snug">
                     {faq.question}
                   </span>
                   <div
@@ -63,7 +63,7 @@ export default function FaqAccordion() {
                 </button>
 
                 {isOpen && (
-                  <div className="px-6 pb-6 pt-1 text-slate-600 text-sm sm:text-base leading-relaxed border-t border-slate-100/80 animate-in fade-in duration-200">
+                  <div className="px-4 pb-4 pt-2 sm:px-6 sm:pb-6 sm:pt-2 text-slate-600 text-xs sm:text-base leading-relaxed border-t border-slate-100/80 animate-in fade-in duration-200">
                     <p>{faq.answer}</p>
                   </div>
                 )}
