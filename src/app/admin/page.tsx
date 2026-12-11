@@ -22,6 +22,8 @@ import {
   CheckCircle2,
   Clock,
   CalendarCheck,
+  Calendar,
+  X,
   AlertCircle,
   XCircle,
   MessageSquare,
@@ -114,7 +116,30 @@ export default function AdminDashboardPage() {
 
   // Fase 3: tab, notifikasi, dan konversi pendaftar -> murid
   const [activeTab, setActiveTab] = useState<AdminTab>("registrations");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [adminCalendarOpen, setAdminCalendarOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qTab = params.get("tab") as AdminTab | null;
+    const validTabs: AdminTab[] = ["registrations", "students", "guardians", "staff", "sessions", "progress-reports"];
+    if (qTab && validTabs.includes(qTab)) {
+      setActiveTab(qTab);
+    } else if (window.innerWidth < 768) {
+      setActiveTab("sessions");
+    }
+  }, []);
+
+  const selectAdminTab = useCallback((tab: AdminTab) => {
+    setActiveTab(tab);
+    setMobileNavOpen(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
   const [toast, setToast] = useState<ToastState>(null);
   const [progressReportTargetStudentId, setProgressReportTargetStudentId] = useState<string | null>(null);
   const [activeReportsCount, setActiveReportsCount] = useState<number>(0);
@@ -181,11 +206,53 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const silentSyncAll = useCallback(async () => {
+    if (authLoading || !adminEmail) return;
+    if (selectedRecord || convertTarget) return;
+    try {
+      const token = await getAuthToken();
+      if (token) {
+        const res = await fetch("/api/admin/registrations", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success && Array.isArray(json.data)) {
+          setRegistrations((prev) =>
+            JSON.stringify(prev) === JSON.stringify(json.data) ? prev : json.data
+          );
+        }
+      }
+    } catch {
+      // Abaikan gangguan jaringan sementara pada background sync
+    }
+    await Promise.all([
+      academy.silentReload(),
+      sessionsState.silentReload(),
+    ]);
+  }, [authLoading, adminEmail, selectedRecord, convertTarget, getAuthToken, academy, sessionsState]);
+
   useEffect(() => {
     if (!authLoading && adminEmail) {
       fetchRegistrations();
     }
   }, [authLoading, adminEmail]);
+
+  useEffect(() => {
+    if (authLoading || !adminEmail) return;
+    const onVisibleOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        silentSyncAll();
+      }
+    };
+    const timer = window.setInterval(onVisibleOrFocus, 15000);
+    window.addEventListener("focus", onVisibleOrFocus);
+    document.addEventListener("visibilitychange", onVisibleOrFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onVisibleOrFocus);
+      document.removeEventListener("visibilitychange", onVisibleOrFocus);
+    };
+  }, [authLoading, adminEmail, silentSyncAll]);
 
   useEffect(() => {
     if (!authLoading && adminEmail) {
@@ -456,15 +523,21 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setAdminCalendarOpen(true)}
-                aria-label="Buka Kalender Jadwal Admin"
-                title="Kalender Jadwal & Tanggal Merah"
+                onClick={() => {
+                  if (typeof window !== "undefined" && window.innerWidth < 768) {
+                    setMobileNavOpen((v) => !v);
+                  } else {
+                    setAdminCalendarOpen(true);
+                  }
+                }}
+                aria-label="Menu Navigasi & Kalender Admin"
+                title="Menu Navigasi & Kalender"
                 data-testid="admin-calendar-hamburger-button"
-                className="p-2 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300 transition flex flex-col items-center justify-center gap-1 shrink-0"
+                className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-200 transition flex flex-col items-center justify-center gap-1 shrink-0"
               >
-                <span className="block w-4 h-0.5 rounded-full bg-slate-400" />
-                <span className="block w-4 h-0.5 rounded-full bg-slate-400" />
-                <span className="block w-4 h-0.5 rounded-full bg-slate-400" />
+                <span className="block w-4 h-0.5 rounded-full bg-slate-300" />
+                <span className="block w-4 h-0.5 rounded-full bg-slate-300" />
+                <span className="block w-4 h-0.5 rounded-full bg-slate-300" />
               </button>
               <Logo variant="light" size="sm" />
               <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-brand-800 text-cyan-300 text-xs font-bold">
@@ -488,8 +561,104 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      {/* Navigasi Tab (Fase 3) */}
-      <nav className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-16 z-40" aria-label="Menu dashboard">
+      {/* Mobile Drawer Menu khusus HP (< 768px) */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <div className="relative w-72 max-w-[82vw] bg-white h-full shadow-2xl flex flex-col justify-between z-10 overflow-y-auto">
+            <div>
+              <div className="bg-slate-900 text-white px-4 py-4 flex items-center justify-between border-b border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <Logo size="sm" variant="light" />
+                  <span className="text-xs font-bold text-slate-300">Menu Admin</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Tutup Menu"
+                  className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3 space-y-1">
+                {[
+                  TABS.find((t) => t.id === "sessions")!,
+                  ...TABS.filter((t) => t.id !== "sessions"),
+                ].map((t) => {
+                  const Icon = t.icon;
+                  const active = activeTab === t.id;
+                  const count =
+                    t.id === "registrations"
+                      ? registrations.length
+                      : t.id === "students"
+                      ? academy.state.students.items.length
+                      : t.id === "guardians"
+                      ? academy.state.guardians.items.length
+                      : t.id === "staff"
+                      ? academy.state.coaches.items.length + academy.state.locations.items.length
+                      : t.id === "sessions"
+                      ? sessionsState.sessions.length
+                      : t.id === "progress-reports"
+                      ? activeReportsCount
+                      : null;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => selectAdminTab(t.id)}
+                      className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-bold transition-colors ${
+                        active
+                          ? "bg-brand-600 text-white shadow-sm"
+                          : "text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{t.label}</span>
+                      </span>
+                      {count !== null && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                <div className="pt-2 mt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      setAdminCalendarOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-sm font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700 transition-colors"
+                  >
+                    <Calendar className="w-4 h-4 shrink-0 text-brand-600" />
+                    <span>Kalender</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-100 text-[11px] text-slate-400">
+              Bougenville Swimming Club • Admin
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Navigasi Tab Horizontal untuk Tablet/Laptop/MacBook (md ke atas) */}
+      <nav className="hidden md:block bg-white/95 backdrop-blur border-b border-slate-200 sticky top-16 z-40" aria-label="Menu dashboard">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2" role="tablist">
             {TABS.map((t) => {
@@ -516,7 +685,7 @@ export default function AdminDashboardPage() {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveTab(t.id)}
+                  onClick={() => selectAdminTab(t.id)}
                   className={`flex-shrink-0 inline-flex items-center gap-2 min-h-[44px] px-3.5 sm:px-4 rounded-xl text-sm font-bold transition-colors ${
                     active ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:bg-brand-50 hover:text-brand-700"
                   }`}
@@ -581,7 +750,7 @@ export default function AdminDashboardPage() {
             notify={notify}
             onOpenProgressReport={(studentId) => {
               setProgressReportTargetStudentId(studentId);
-              setActiveTab("progress-reports");
+              selectAdminTab("progress-reports");
             }}
           />
         )}
