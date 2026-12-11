@@ -855,7 +855,7 @@ return (
             </Field>
             <Field label="Program" required>
               <select className={inputClass} value={form.program} onChange={(e) => set("program", e.target.value)} data-testid="session-form-program-select">
-                {SESSION_PROGRAMS.map((p) => <option key={p} value={p}>{p === "Mixed" ? "Mixed (campuran)" : p}</option>)}
+                {SESSION_PROGRAMS.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </Field>
             {editing !== "new" && (
@@ -886,7 +886,7 @@ return (
               </div>
               <select className={inputClass} value={pickerProgram} onChange={(e) => setPickerProgram(e.target.value)} data-testid="session-form-student-program-filter">
                 <option value="all">Semua Program</option>
-                {SESSION_PROGRAMS.filter((p) => p !== "Mixed").map((p) => <option key={p} value={p}>{p}</option>)}
+                {SESSION_PROGRAMS.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <ul className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-100">
