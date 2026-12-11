@@ -7,6 +7,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const db = getAdminFirestore();
+    if (!db) {
+      return NextResponse.json({ success: true, data: DEFAULT_PAYMENT_SETTINGS });
+    }
     const snap = await db.collection("settings").doc("payment").get();
     if (!snap.exists) {
       return NextResponse.json({ success: true, data: DEFAULT_PAYMENT_SETTINGS });

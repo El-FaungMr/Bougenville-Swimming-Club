@@ -58,6 +58,9 @@ export async function PUT(request: NextRequest) {
     };
 
     const db = getAdminFirestore();
+    if (!db) {
+      return NextResponse.json({ error: "Database Firestore belum terkonfigurasi." }, { status: 500 });
+    }
     await db.collection("settings").doc("payment").set(payload, { merge: true });
 
     await writeAuditLog({

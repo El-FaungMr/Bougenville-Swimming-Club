@@ -27,7 +27,7 @@ interface Props {
   registrations: RegistrationRecord[];
   getAuthToken: () => Promise<string | null>;
   onRefreshRegistrations: () => Promise<void>;
-  notify: (tone: ToastState["tone"], message: string) => void;
+  notify: (type: "success" | "error" | "info", message: string) => void;
 }
 
 function formatIdr(amount: number): string {

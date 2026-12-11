@@ -221,6 +221,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const validPaymentMethods = ["qris", "bank_transfer", "cash"] as const;
+    const resolvedPaymentMethod: "qris" | "bank_transfer" | "cash" =
+      typeof paymentMethod === "string" && (validPaymentMethods as readonly string[]).includes(paymentMethod)
+        ? (paymentMethod as "qris" | "bank_transfer" | "cash")
+        : "cash";
+    const resolvedProof =
+      typeof paymentProofUrl === "string" && paymentProofUrl.startsWith("data:image/") && paymentProofUrl.length <= 750_000
+        ? paymentProofUrl
+        : "";
+    if ((resolvedPaymentMethod === "qris" || resolvedPaymentMethod === "bank_transfer") && !resolvedProof) {
+      return NextResponse.json(
+        { error: "Silakan unggah foto bukti pembayaran untuk metode QRIS atau Transfer Bank." },
+        { status: 400 }
+      );
+    }
+    const resolvedPaymentStatus =
+      resolvedPaymentMethod === "cash" ? "cash_pending" : "pending_verification";
+
     const dupKey = buildDuplicateKey(cleanPhone, fullName, selectedProgram.id);
 
     // 3. Cek pengiriman yang sedang diproses dengan kombinasi yang sama (klik ganda bersamaan)
@@ -271,24 +289,6 @@ export async function POST(request: NextRequest) {
       typeof skillLevelChoice === "string" && (validSkillChoices as readonly string[]).includes(skillLevelChoice.trim())
         ? (skillLevelChoice.trim() as "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure")
         : "unsure";
-
-    const validPaymentMethods = ["qris", "bank_transfer", "cash"] as const;
-    const resolvedPaymentMethod: "qris" | "bank_transfer" | "cash" =
-      typeof paymentMethod === "string" && (validPaymentMethods as readonly string[]).includes(paymentMethod)
-        ? (paymentMethod as "qris" | "bank_transfer" | "cash")
-        : "cash";
-    const resolvedProof =
-      typeof paymentProofUrl === "string" && paymentProofUrl.startsWith("data:image/") && paymentProofUrl.length <= 750_000
-        ? paymentProofUrl
-        : "";
-    if ((resolvedPaymentMethod === "qris" || resolvedPaymentMethod === "bank_transfer") && !resolvedProof) {
-      return NextResponse.json(
-        { error: "Silakan unggah foto bukti pembayaran untuk metode QRIS atau Transfer Bank." },
-        { status: 400 }
-      );
-    }
-    const resolvedPaymentStatus =
-      resolvedPaymentMethod === "cash" ? "cash_pending" : "pending_verification";
 
     const newRecord: RegistrationRecord = {
         id: registrationId,

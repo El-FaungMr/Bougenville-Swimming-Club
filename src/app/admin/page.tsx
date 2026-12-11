@@ -768,7 +768,7 @@ export default function AdminDashboardPage() {
             registrations={registrations}
             getAuthToken={getAuthToken}
             onRefreshRegistrations={fetchRegistrations}
-            notify={showToast}
+            notify={notify}
           />
         )}
 
