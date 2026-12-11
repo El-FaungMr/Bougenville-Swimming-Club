@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Logo from "@/components/Logo";
@@ -92,7 +92,7 @@ const formatRegistrationJalurKelas = (rec: RegistrationRecord & { skillLevelChoi
 const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
 
 export default function AdminDashboardPage() {
-  // 1. Sesi login (wajib Firebase Auth "” tidak ada fallback lokal), alur Fase 0
+  // 1. Sesi login (wajib Firebase Auth "â€ tidak ada fallback lokal), alur Fase 0
   const { authLoading, adminEmail, getAuthToken, forceSignOut } = useAdminSession();
 
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
@@ -429,7 +429,7 @@ export default function AdminDashboardPage() {
     if (selectedRecord?.id === convertTarget.id) setSelectedRecord(null);
     notify(
       "success",
-      `${student.fullName} resmi menjadi murid "” Program ${student.program}, Level ${student.level}, kuota awal ${student.remainingSessions} sesi. Wali: ${guardian.fullName}${guardianCreated ? " (baru)" : " (sudah terdaftar)"}.`
+      `${student.fullName} resmi menjadi murid "â€ Program ${student.program}, Level ${student.level}, kuota awal ${student.remainingSessions} sesi. Wali: ${guardian.fullName}${guardianCreated ? " (baru)" : " (sudah terdaftar)"}.`
     );
     await Promise.all([fetchRegistrations(), academy.reload("students", "guardians")]);
   };
@@ -496,9 +496,9 @@ export default function AdminDashboardPage() {
       const isPendingApproval = statusNorm === "pending_guardian";
       items.push({
         date: String(sess.date),
-        label: `Latihan • ${studentName}`,
+        label: `Latihan â€¢ ${studentName}`,
         timeText,
-        placeText: placeParts.join(" • "),
+        placeText: placeParts.join(" â€¢ "),
         source: isPendingApproval
           ? "Menunggu Persetujuan Wali"
           : statusNorm === "completed"
@@ -659,7 +659,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="p-4 border-t border-slate-100 text-[11px] text-slate-400">
-              Bougenville Swimming Club • Admin
+              Bougenville Swimming Club â€¢ Admin
             </div>
           </div>
         </div>
@@ -975,7 +975,7 @@ export default function AdminDashboardPage() {
                             {rec.fullName}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {rec.age} Tahun • Jalur Kelas: {formatRegistrationJalurKelas(rec)}
+                            {rec.age} Tahun â€¢ Jalur Kelas: {formatRegistrationJalurKelas(rec)}
                           </span>
                         </td>
                         <td className="py-4 px-6">
@@ -1079,7 +1079,7 @@ export default function AdminDashboardPage() {
                           {rec.fullName}
                         </h4>
                         <p className="text-xs text-slate-500">
-                          {rec.age} Tahun • Level: {rec.swimmingLevel}
+                          {rec.age} Tahun â€¢ Level: {rec.swimmingLevel}
                         </p>
                       </div>
 
@@ -1255,7 +1255,7 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
                 <p className="text-slate-800">
-                  Program: <strong>{selectedRecord.programTitle}</strong> "” {formatAdminPriceSync(selectedRecord)}
+                  Program: <strong>{selectedRecord.programTitle}</strong> "â€ {formatAdminPriceSync(selectedRecord)}
                 </p>
                 <p className="text-slate-800">
                   Preferensi Hari/Jam: <strong>{selectedRecord.preferredSchedule}</strong>
@@ -1434,13 +1434,13 @@ export default function AdminDashboardPage() {
           <FormError message={convertError} />
           <div className="bg-slate-50 rounded-2xl p-4 text-sm text-slate-700 space-y-1">
             <p className="text-base font-extrabold text-slate-900">{convertTarget.fullName}</p>
-            <p>{convertTarget.age} tahun • {convertTarget.programTitle} • Level {convertTarget.swimmingLevel}</p>
+            <p>{convertTarget.age} tahun â€¢ {convertTarget.programTitle} â€¢ Level {convertTarget.swimmingLevel}</p>
             <p>Wali: <strong>{convertTarget.parentName}</strong> <span className="font-mono text-slate-500">({convertTarget.parentWhatsapp})</span></p>
           </div>
           <p className="text-xs text-slate-600 bg-brand-50 border border-brand-200 rounded-xl p-3">
             Sistem otomatis membuat/menghubungkan data wali berdasarkan nomor WhatsApp, menentukan program dari usia
-            (paket Private tetap Private), level dari kemampuan, kuota sesi dari paket (Reguler 4 → 4,
-            Private -> 0), lalu mengubah status pendaftaran menjadi <strong>Diterima</strong>.
+            (paket Private tetap Private), level dari kemampuan, kuota sesi dari paket (Reguler 4 â†’ 4,
+            Private &rarr; 0), lalu mengubah status pendaftaran menjadi <strong>Diterima</strong>.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nama panggilan (opsional)">
