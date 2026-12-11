@@ -12,12 +12,14 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
   const isWali = pathname?.startsWith("/wali");
   const isAktivasi = pathname?.startsWith("/aktivasi-wali");
 
+  const hideChrome = Boolean(isAdminRoute || isRapor || isWali || isAktivasi);
+
   return (
     <>
-      {!isRapor && !isWali && !isAktivasi && <Navbar />}
+      {!hideChrome && <Navbar />}
       <div className="flex-1">{children}</div>
-      {!isRapor && !isWali && !isAktivasi && <Footer />}
-      {!isRapor && !isWali && !isAktivasi && <FloatingWhatsApp />}
+      {!hideChrome && <Footer />}
+      {!hideChrome && <FloatingWhatsApp />}
     </>
   );
 }
