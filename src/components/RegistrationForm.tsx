@@ -433,8 +433,8 @@ export default function RegistrationForm() {
             </h3>
           </div>
 
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 gap-4">
-            <div className="min-w-[84%] sm:min-w-0 snap-center sm:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
               <label
                 htmlFor="fullName"
                 className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
@@ -551,7 +551,7 @@ export default function RegistrationForm() {
             </h3>
           </div>
 
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="parentName"
@@ -607,7 +607,7 @@ export default function RegistrationForm() {
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
               Pilihan Paket Latihan <span className="text-rose-500">*</span>
             </label>
-            <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {PROGRAMS.map((prog) => {
                 const isSelected = formData.program === prog.id;
                 const cardPrice =
