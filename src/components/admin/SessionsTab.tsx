@@ -101,6 +101,9 @@ export function sessionReminderMessage(guardian: Guardian, student: Student, ses
   const origin = typeof window !== "undefined" ? window.location.origin : "https://bougenville-swimming-club.vercel.app";
   const portalUrl = guardian.portalToken ? `\nLink Portal Wali: ${origin}/wali/${guardian.portalToken}` : "";
   const coachLine = coachName ? `\nPelatih: ${coachName}` : "";
+  if (session.status === "pending_guardian") {
+    return `Halo Bapak/Ibu ${guardian.fullName}, admin Bougenville Swimming Club telah membuat usulan jadwal latihan renang untuk ananda ${student.fullName} dan saat ini masih menunggu persetujuan dari Bapak/Ibu:\n- Hari/Tanggal: ${formatDate(session.date)}\n- Jam Latihan: ${session.startTime} - ${session.endTime} WIB\n- Lokasi Kolam: ${locationName}${coachLine}${portalUrl}\n\nMohon segera buka Link Portal Wali di atas untuk mengonfirmasi (Terima Jadwal) atau mengajukan perubahan jadwal (Reschedule) jika berhalangan. Terima kasih.`;
+  }
   return `Halo Bapak/Ibu ${guardian.fullName}, berikut informasi jadwal latihan renang Bougenville Swimming Club untuk ananda ${student.fullName}:\n- Hari/Tanggal: ${formatDate(session.date)}\n- Jam Latihan: ${session.startTime} - ${session.endTime} WIB\n- Lokasi Kolam: ${locationName}${coachLine}${portalUrl}\n\nMohon hadir tepat waktu. Terima kasih.`;
 }
 export function exhaustedPackageMessage(guardian: Guardian, student: Student): string {
