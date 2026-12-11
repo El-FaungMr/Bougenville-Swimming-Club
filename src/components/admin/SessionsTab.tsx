@@ -234,6 +234,9 @@ export default function SessionsTab({
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
+  const [groupMode, setGroupMode] = useState<"level" | "age" | "both">("level");
+  const [pickerLevel, setPickerLevel] = useState<string>("all");
+  const [pickerAgeGroup, setPickerAgeGroup] = useState<string>("all");
   const [pickerProgram, setPickerProgram] = useState("all");
   const [deleting, setDeleting] = useState<TrainingSession | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
