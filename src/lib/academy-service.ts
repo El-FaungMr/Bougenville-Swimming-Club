@@ -487,13 +487,12 @@ export async function deleteEntity<E extends AcademyEntity>(
 // Konversi pendaftar -> murid
 // ---------------------------------------------------------------
 
-/** Program murid otomatis dari usia; paket Private tetap Private. */
-export function programFromRegistration(regProgram: string, age: number): StudentProgram {
-  if (regProgram === "private") return "Private";
-  if (age <= 4) return "Baby";
-  if (age <= 12) return "Kids";
-  if (age <= 17) return "Youth";
-  return "Adult";
+/** Memetakan paket pendaftaran ke paket resmi akademi (usia dicatat terpisah di ageCategory). */
+export function programFromRegistration(regProgram: string, _age?: number): StudentProgram {
+  const norm = (regProgram || "").trim().toLowerCase();
+  if (norm.includes("private")) return "Private (1-on-1)";
+  if (norm.includes("3")) return "Reguler 3 Pertemuan";
+  return "Reguler 4 Pertemuan";
 }
 
 const LEVEL_MAP: Record<string, StudentLevel> = {
