@@ -1,7 +1,7 @@
-import { getAdminFirestore } from "./firebase-admin";
+﻿import { getAdminFirestore } from "./firebase-admin";
 
 /**
- * Audit Log (Fase 1) — pencatatan aksi admin ke koleksi Firestore `auditLogs`.
+ * Audit Log (Fase 1) â€” pencatatan aksi admin ke koleksi Firestore `auditLogs`.
  *
  * Prinsip:
  * - Server-side only (Firebase Admin SDK). Koleksi `auditLogs` tidak dibuka ke client
@@ -15,7 +15,7 @@ import { getAdminFirestore } from "./firebase-admin";
 export const AUDIT_LOG_COLLECTION = "auditLogs";
 
 export type AuditAction =
-  | "payment_settings.update"
+  | "payment_settings.update" | "student.package.renew"
   | "schedule_request.approve"
   | "schedule_request.reject"
   | "registration.update"
