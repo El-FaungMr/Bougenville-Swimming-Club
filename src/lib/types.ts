@@ -22,6 +22,9 @@ export interface RegistrationInput {
   jalurKelas?: string;
   previousSwimmingExperience?: string;
   parentNotes?: string;
+  paymentMethod?: "qris" | "bank_transfer" | "cash";
+  selectedBankName?: string;
+  paymentProofUrl?: string;
 }
 
 export interface RegistrationRecord extends RegistrationInput {
@@ -38,6 +41,9 @@ export interface RegistrationRecord extends RegistrationInput {
   convertedStudentId?: string;
   convertedGuardianId?: string;
   convertedAt?: string;
+  paymentStatus?: "pending_verification" | "cash_pending" | "verified" | "rejected";
+  paymentVerifiedAt?: string;
+  paymentAdminNote?: string;
 }
 
 export interface AdminUser {

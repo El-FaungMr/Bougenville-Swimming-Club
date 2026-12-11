@@ -37,7 +37,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { id, status, agreedSchedule, adminNotes } = body;
+    const { id, status, agreedSchedule, adminNotes, paymentStatus, paymentAdminNote } = body;
 
     if (!id || typeof id !== "string") {
       return NextResponse.json({ error: "ID pendaftaran tidak valid." }, { status: 400 });
@@ -58,6 +58,17 @@ export async function PATCH(request: NextRequest) {
 
     if (typeof adminNotes === "string") {
       updates.adminNotes = adminNotes.trim();
+    }
+
+    if (typeof paymentStatus === "string" && ["pending_verification", "cash_pending", "verified", "rejected"].includes(paymentStatus)) {
+      updates.paymentStatus = paymentStatus;
+      if (paymentStatus === "verified") {
+        updates.paymentVerifiedAt = new Date().toISOString();
+      }
+    }
+
+    if (typeof paymentAdminNote === "string") {
+      updates.paymentAdminNote = paymentAdminNote.trim();
     }
 
     // Data sebelum perubahan (untuk audit log); kegagalan baca tidak menghentikan update

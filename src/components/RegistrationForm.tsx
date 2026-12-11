@@ -11,6 +11,7 @@ import {
   formatRupiah,
 } from "@/lib/constants";
 import { RegistrationInput, RegistrationRecord } from "@/lib/types";
+import { DEFAULT_PAYMENT_SETTINGS, type PaymentSettings } from "@/lib/payment-settings";
 import { buildRegistrationWhatsAppUrl } from "@/lib/whatsapp";
 
 function calculateExactAgeYears(dateStr: string): number | null {
@@ -92,6 +93,56 @@ export default function RegistrationForm() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successRecord, setSuccessRecord] = useState<RegistrationRecord | null>(null);
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS);
+  const [paymentMethod, setPaymentMethod] = useState<"qris" | "bank_transfer" | "cash">("bank_transfer");
+  const [selectedBankName, setSelectedBankName] = useState<string>("");
+  const [paymentProofUrl, setPaymentProofUrl] = useState<string>("");
+  const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/payment-settings")
+      .then((r) => r.json())
+      .then((res) => {
+        if (!active || !res?.data) return;
+        const cfg: PaymentSettings = res.data;
+        setPaymentSettings(cfg);
+        const activeBanks = (cfg.bankAccounts || []).filter((b) => b.isActive && b.accountNumber.trim().length > 0);
+        if (cfg.qrisEnabled && cfg.qrisImageUrl) {
+          setPaymentMethod("qris");
+        } else if (cfg.bankTransferEnabled && activeBanks.length > 0) {
+          setPaymentMethod("bank_transfer");
+          setSelectedBankName(activeBanks[0].bankName);
+        } else {
+          setPaymentMethod("cash");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleProofUpload = (file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxSide = 960;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setPaymentProofUrl(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
 
   useEffect(() => {
     const p = searchParams.get("program");
@@ -238,6 +289,9 @@ export default function RegistrationForm() {
             gentleAdaptation,
             intensiveSupport,
             notes: combinedNotes,
+            paymentMethod,
+            selectedBankName,
+            paymentProofUrl,
             website_hp: honeypot,
           }),
         });
@@ -825,6 +879,160 @@ export default function RegistrationForm() {
               Catatan ini langsung tampil di Portal Admin dan ikut terkirim ke WhatsApp admin.
             </span>
           </div>
+        </div>
+
+        <div className="space-y-4 pt-2">
+          <div className="border-b border-slate-100 pb-2">
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-extrabold flex items-center justify-center">
+                4
+              </span>
+              Metode Pembayaran Paket ({isPrivateProgram ? privatePricing.formattedTotal : "Rp150.000"})
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {paymentSettings.qrisEnabled && paymentSettings.qrisImageUrl && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("qris")}
+                className={`p-3.5 rounded-2xl border text-left transition ${
+                  paymentMethod === "qris"
+                    ? "border-brand-600 bg-brand-50/70 ring-2 ring-brand-500/20"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <span className="font-extrabold text-sm text-slate-900 block">QRIS Instan</span>
+                <span className="text-[11px] text-slate-500">Scan QR & unggah bukti</span>
+              </button>
+            )}
+
+            {paymentSettings.bankTransferEnabled &&
+              (paymentSettings.bankAccounts || []).some((b) => b.isActive && b.accountNumber.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("bank_transfer")}
+                  className={`p-3.5 rounded-2xl border text-left transition ${
+                    paymentMethod === "bank_transfer"
+                      ? "border-brand-600 bg-brand-50/70 ring-2 ring-brand-500/20"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <span className="font-extrabold text-sm text-slate-900 block">Transfer Bank</span>
+                  <span className="text-[11px] text-slate-500">SeaBank / Bank lainnya</span>
+                </button>
+              )}
+
+            {paymentSettings.cashEnabled && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("cash")}
+                className={`p-3.5 rounded-2xl border text-left transition ${
+                  paymentMethod === "cash"
+                    ? "border-brand-600 bg-brand-50/70 ring-2 ring-brand-500/20"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <span className="font-extrabold text-sm text-slate-900 block">Tunai / Cash di Kolam</span>
+                <span className="text-[11px] text-slate-500">Bayar saat sesi ke-1 (tanpa foto)</span>
+              </button>
+            )}
+          </div>
+
+          {paymentMethod === "qris" && paymentSettings.qrisImageUrl && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <p className="text-xs font-bold text-slate-800">{paymentSettings.qrisLabel}</p>
+              <div className="bg-white p-3 rounded-xl border border-slate-200 inline-block">
+                <img
+                  src={paymentSettings.qrisImageUrl}
+                  alt="QRIS Pembayaran BSC"
+                  className="max-h-64 w-auto object-contain mx-auto rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Upload Foto Bukti Pembayaran QRIS <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleProofUpload(e.target.files?.[0])}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-600 file:text-white hover:file:bg-brand-700"
+                />
+                {paymentProofUrl && (
+                  <p className="text-[11px] text-emerald-700 font-bold mt-1.5">
+                    ✓ Foto bukti pembayaran siap dikirim.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {paymentMethod === "bank_transfer" && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <p className="text-xs font-bold text-slate-800">
+                Pilih Rekening Tujuan Transfer ({isPrivateProgram ? privatePricing.formattedTotal : "Rp150.000"}):
+              </p>
+              <div className="space-y-2">
+                {(paymentSettings.bankAccounts || [])
+                  .filter((b) => b.isActive && b.accountNumber.trim())
+                  .map((bank) => (
+                    <div
+                      key={bank.id}
+                      onClick={() => setSelectedBankName(bank.bankName)}
+                      className={`p-3 rounded-xl border bg-white flex flex-wrap items-center justify-between gap-2 cursor-pointer ${
+                        selectedBankName === bank.bankName ? "border-brand-600 ring-1 ring-brand-500" : "border-slate-200"
+                      }`}
+                    >
+                      <div>
+                        <span className="text-xs font-extrabold text-brand-700 uppercase">{bank.bankName}</span>
+                        <p className="font-mono font-extrabold text-sm text-slate-900">{bank.accountNumber}</p>
+                        <p className="text-[11px] text-slate-500">a.n. {bank.accountHolder}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigator.clipboard?.writeText(bank.accountNumber);
+                          setSelectedBankName(bank.bankName);
+                          setCopiedAccount(bank.id);
+                          setTimeout(() => setCopiedAccount(null), 2000);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 text-xs font-bold border border-slate-200"
+                      >
+                        {copiedAccount === bank.id ? "Tersalin ✓" : "Salin No. Rek"}
+                      </button>
+                    </div>
+                  ))}
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Upload Foto Bukti Transfer Bank <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleProofUpload(e.target.files?.[0])}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-600 file:text-white hover:file:bg-brand-700"
+                />
+                {paymentProofUrl && (
+                  <p className="text-[11px] text-emerald-700 font-bold mt-1.5">
+                    ✓ Foto bukti transfer siap dikirim.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {paymentMethod === "cash" && (
+            <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-950 space-y-1">
+              <p className="font-extrabold">Pembayaran Tunai / Cash di Kolam</p>
+              <p className="leading-relaxed">{paymentSettings.cashInstruction}</p>
+              <p className="text-[11px] text-amber-800 pt-1">
+                Tidak perlu mengunggah foto bukti transfer. Admin akan menandai lunas setelah pembayaran diterima di lokasi.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="pt-2">

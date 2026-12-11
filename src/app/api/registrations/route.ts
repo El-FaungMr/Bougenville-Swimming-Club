@@ -145,6 +145,9 @@ export async function POST(request: NextRequest) {
       intensiveSupport,
       notes,
       agreePrivacy,
+      paymentMethod,
+      selectedBankName,
+      paymentProofUrl,
     } = body;
 
     // 2. Validasi Input Server-Side
@@ -269,6 +272,24 @@ export async function POST(request: NextRequest) {
         ? (skillLevelChoice.trim() as "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure")
         : "unsure";
 
+    const validPaymentMethods = ["qris", "bank_transfer", "cash"] as const;
+    const resolvedPaymentMethod: "qris" | "bank_transfer" | "cash" =
+      typeof paymentMethod === "string" && (validPaymentMethods as readonly string[]).includes(paymentMethod)
+        ? (paymentMethod as "qris" | "bank_transfer" | "cash")
+        : "cash";
+    const resolvedProof =
+      typeof paymentProofUrl === "string" && paymentProofUrl.startsWith("data:image/") && paymentProofUrl.length <= 750_000
+        ? paymentProofUrl
+        : "";
+    if ((resolvedPaymentMethod === "qris" || resolvedPaymentMethod === "bank_transfer") && !resolvedProof) {
+      return NextResponse.json(
+        { error: "Silakan unggah foto bukti pembayaran untuk metode QRIS atau Transfer Bank." },
+        { status: 400 }
+      );
+    }
+    const resolvedPaymentStatus =
+      resolvedPaymentMethod === "cash" ? "cash_pending" : "pending_verification";
+
     const newRecord: RegistrationRecord = {
         id: registrationId,
         fullName: fullName.trim(),
@@ -294,6 +315,10 @@ export async function POST(request: NextRequest) {
         adminNotes: "",
         agreedSchedule: "",
         createdAt: serverTimestamp,
+        paymentMethod: resolvedPaymentMethod,
+        selectedBankName: typeof selectedBankName === "string" ? selectedBankName.trim() : "",
+        paymentProofUrl: resolvedProof,
+        paymentStatus: resolvedPaymentStatus,
       };
 
       // 5. Simpan ke Database

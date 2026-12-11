@@ -11,6 +11,7 @@ import GuardiansTab from "@/components/admin/GuardiansTab";
 import CoachesLocationsTab from "@/components/admin/CoachesLocationsTab";
 import SessionsTab, { useSessions } from "@/components/admin/SessionsTab";
 import ProgressReportsTab from "@/components/admin/ProgressReportsTab";
+import FinancePaymentsTab from "@/components/admin/FinancePaymentsTab";
 import ClubCalendarModal, { type ClubCalendarSessionItem } from "@/components/shared/ClubCalendarModal";
 import { btn, Field, FormError, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
@@ -43,9 +44,10 @@ import {
   ClipboardList,
   Waves,
   FileText,
+  Wallet,
 } from "lucide-react";
 
-type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions" | "progress-reports";
+type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions" | "progress-reports" | "finance";
 
 const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[] = [
   { id: "registrations", label: "Pendaftaran Masuk", short: "Pendaftaran", icon: ClipboardList },
@@ -54,6 +56,7 @@ const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[]
   { id: "staff", label: "Pelatih & Lokasi", short: "Pelatih & Kolam", icon: Waves },
   { id: "sessions", label: "Jadwal & Absensi", short: "Jadwal", icon: CalendarCheck },
   { id: "progress-reports", label: "Laporan Perkembangan", short: "Laporan", icon: FileText },
+  { id: "finance", label: "Keuangan & Bayar", short: "Keuangan", icon: Wallet },
 ];
 
 
@@ -122,7 +125,7 @@ export default function AdminDashboardPage() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const qTab = params.get("tab") as AdminTab | null;
-    const validTabs: AdminTab[] = ["registrations", "students", "guardians", "staff", "sessions", "progress-reports"];
+    const validTabs: AdminTab[] = ["registrations", "students", "guardians", "staff", "sessions", "progress-reports", "finance"];
     if (qTab && validTabs.includes(qTab)) {
       setActiveTab(qTab);
     } else if (window.innerWidth < 768) {
@@ -757,6 +760,15 @@ export default function AdminDashboardPage() {
               setProgressReportTargetStudentId(studentId);
               selectAdminTab("progress-reports");
             }}
+          />
+        )}
+
+        {activeTab === "finance" && (
+          <FinancePaymentsTab
+            registrations={registrations}
+            getAuthToken={getAuthToken}
+            onRefreshRegistrations={fetchRegistrations}
+            notify={showToast}
           />
         )}
 
