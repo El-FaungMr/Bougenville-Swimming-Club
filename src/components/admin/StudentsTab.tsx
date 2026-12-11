@@ -116,6 +116,7 @@ export default function StudentsTab({
   const [deleting, setDeleting] = useState<Student | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [sessionBusy, setSessionBusy] = useState<string | null>(null);
+  const [levelBusy, setLevelBusy] = useState<string | null>(null);
   const [studentProgressReports, setStudentProgressReports] = useState<ProgressReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
 
@@ -249,6 +250,16 @@ export default function StudentsTab({
     await reload(...(usingNewGuardian ? (["students", "guardians"] as const) : (["students"] as const)));
   };
 
+  const changeLevel = async (s: Student, nextLevel: string) => {
+    if (s.level === nextLevel) return;
+    setLevelBusy(s.id);
+    const res = await request<Student>("PATCH", `/api/admin/students/${s.id}`, { level: nextLevel });
+    setLevelBusy(null);
+    if (!res.ok) return notify("error", res.error || "Gagal memperbarui jalur kelas murid.");
+    notify("success", `Jalur kelas ${s.fullName} ditetapkan ke ${nextLevel}.`);
+    await reload("students");
+  };
+
   const changeSessions = async (s: Student, delta: number) => {
     const next = Math.max(0, (s.remainingSessions || 0) + delta);
     if (next === s.remainingSessions) return;
@@ -339,9 +350,38 @@ export default function StudentsTab({
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500">
-                    {s.age} th • {GENDER_LABEL[s.gender]} • Jalur Kelas: <strong className="text-slate-700">{s.level}</strong>
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <span>{s.age} th • {GENDER_LABEL[s.gender]} • Jalur Kelas:</span>
+                    {s.level === "Belum Ditentukan" ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                        Belum Ditentukan (Asesmen)
+                      </span>
+                    ) : (
+                      <strong className="text-slate-700">{s.level}</strong>
+                    )}
+                    <div className="inline-flex flex-wrap items-center gap-1 ml-1">
+                      {(["Beginner", "Intermediate", "Advanced / Achievement Program"] as const).map((lvl) => {
+                        const shortLabel = lvl.startsWith("Advanced") ? "Advanced" : lvl;
+                        const active = s.level === lvl;
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            disabled={levelBusy === s.id || active}
+                            onClick={() => changeLevel(s, lvl)}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition ${
+                              active
+                                ? "bg-brand-600 text-white border-brand-600 cursor-default"
+                                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-300"
+                            }`}
+                            title={`Tetapkan jalur kelas menjadi ${lvl}`}
+                          >
+                            {shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <p className="text-xs text-slate-600" data-testid="student-guardian">
                     Wali: <strong>{g?.fullName || "— (wali tidak ditemukan)"}</strong>
                     {g && <span className="font-mono text-slate-400"> • {g.phone}</span>}

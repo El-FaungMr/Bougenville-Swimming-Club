@@ -613,7 +613,7 @@ export default function RegistrationForm() {
                 const cardPrice =
                   prog.id === "private" ? privatePricing.formattedTotal : prog.priceDisplay;
                 const cardSubtitle =
-                  prog.id === "private" ? (formData.birthDate ? "4 Pertemuan - Otomatis" : "4 Pertemuan - Mulai Rp250.000") : prog.sessions;
+                  prog.id === "private" ? (formData.birthDate ? "4 Pertemuan • 60 Menit" : "4 Pertemuan • Mulai Rp250.000") : "4 Pertemuan • 90 Menit (Maks. 4 Anak)";
                 return (
                   <button
                     key={prog.id}

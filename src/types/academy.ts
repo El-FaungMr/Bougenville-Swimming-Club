@@ -56,7 +56,7 @@ export type AcademyEntity = keyof typeof ACADEMY_COLLECTIONS;
 export const STUDENT_PROGRAMS = ["Private (1-on-1)", "Reguler 4 Pertemuan"] as const;
 export type StudentProgram = (typeof STUDENT_PROGRAMS)[number];
 
-export const STUDENT_LEVELS = ["Beginner", "Intermediate", "Advanced / Achievement Program"] as const;
+export const STUDENT_LEVELS = ["Beginner", "Intermediate", "Advanced / Achievement Program", "Belum Ditentukan"] as const;
 export type StudentLevel = (typeof STUDENT_LEVELS)[number] | "Dasar" | "Menengah" | "Lanjutan";
 
 export const STUDENT_STATUSES = ["active", "paused", "graduated", "inactive"] as const;
@@ -72,7 +72,7 @@ export const SESSION_COLLECTIONS = {
   scheduleRequests: "scheduleRequests",
 } as const;
 
-export const SESSION_PROGRAMS = [...STUDENT_PROGRAMS] as const;
+export const SESSION_PROGRAMS = ["Reguler 4 Pertemuan", "Private (1-on-1)", "Kids", "Baby", "Youth", "Adult", "Private"] as const;
 export type SessionProgram = (typeof SESSION_PROGRAMS)[number];
 
 export const SESSION_STATUSES = ["pending_guardian", "scheduled", "completed", "cancelled"] as const;

@@ -713,7 +713,8 @@ function validateSessionDoc(input: Record<string, unknown>): Omit<TrainingSessio
     throw new AcademyError(400, "Daftar peserta (studentIds) harus berupa array ID murid.");
   }
   const studentIds = Array.from(new Set(rawIds.map((x: string) => x.trim())));
-  if (studentIds.length > MAX_PARTICIPANTS) throw new AcademyError(400, `Peserta maksimal ${MAX_PARTICIPANTS} murid per sesi.`);
+  const maxAllowed = program.toLowerCase().includes("private") ? 1 : program.toLowerCase().includes("reguler") ? 4 : MAX_PARTICIPANTS;
+  if (studentIds.length > maxAllowed) throw new AcademyError(400, `Peserta maksimal ${maxAllowed} murid untuk program ${program}.`);
   return {
     title, date, startTime, endTime, locationId, coachId,
     program: program as TrainingSession["program"],

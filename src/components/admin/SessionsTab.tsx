@@ -81,6 +81,30 @@ export function attendanceSummaryMessage(
   return `Halo Bapak/Ibu ${guardian.fullName}, informasi absensi latihan renang Bougenville Swimming Club ananda ${student.fullName} pada ${dateStr}. Sisa kuota sesi: ${remaining} sesi.${renewalWarning}`;
 }
 
+function addMinutesToTime(startTime: string, minutesToAdd: number): string {
+  const [hh, mm] = startTime.split(":").map(Number);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return startTime;
+  const total = (hh * 60 + mm + minutesToAdd) % (24 * 60);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function getDurationForProgram(program: string): number {
+  return program.toLowerCase().includes("reguler") ? 90 : 60;
+}
+
+function getMaxParticipantsForProgram(program: string): number {
+  if (program.toLowerCase().includes("private")) return 1;
+  if (program.toLowerCase().includes("reguler")) return 4;
+  return 10;
+}
+
+function getAgeBracketLabel(age: number): string {
+  if (age <= 5) return "Usia Dini (3-5 th)";
+  if (age <= 12) return "Anak (6-12 th)";
+  if (age <= 17) return "Remaja (13-17 th)";
+  return "Dewasa (18+ th)";
+}
+
 function todayLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -323,25 +347,36 @@ export default function SessionsTab({
     return students.filter((s) => {
       if (s.status !== "active" && !form?.studentIds.includes(s.id)) return false;
       if (pickerProgram !== "all" && s.program !== pickerProgram) return false;
+      if ((groupMode === "level" || groupMode === "both") && pickerLevel !== "all") {
+        if ((s.level || "Belum Ditentukan") !== pickerLevel) return false;
+      }
+      if ((groupMode === "age" || groupMode === "both") && pickerAgeGroup !== "all") {
+        if (getAgeBracketLabel(Number(s.age) || 0) !== pickerAgeGroup) return false;
+      }
       if (!q) return true;
       return s.fullName.toLowerCase().includes(q);
     });
-  }, [students, pickerQuery, pickerProgram, form?.studentIds]);
+  }, [students, pickerQuery, pickerProgram, groupMode, pickerLevel, pickerAgeGroup, form?.studentIds]);
 
   const openForm = (target: "new" | TrainingSession, presetStudentId?: string) => {
     setFormError(null);
     setPickerQuery("");
     setPickerProgram("all");
+    setGroupMode("level");
+    setPickerLevel("all");
+    setPickerAgeGroup("all");
     if (target === "new") {
+      const presetStudent = presetStudentId ? studentById.get(presetStudentId) : undefined;
+      const defaultProgram = presetStudent?.program || "Reguler 4 Pertemuan";
       setEditing("new");
       setForm({
         title: "",
         date: todayLocal(),
         startTime: "08:00",
-        endTime: "09:00",
+        endTime: addMinutesToTime("08:00", getDurationForProgram(defaultProgram)),
         locationId: locations.find((l) => l.isActive)?.id || "",
         coachId: coaches.find((c) => c.isActive)?.id || "",
-        program: "Kids",
+        program: defaultProgram as TrainingSession["program"],
         status: "pending_guardian",
         notes: "",
         studentIds: presetStudentId && (studentById.get(presetStudentId)?.remainingSessions ?? 0) > 0 ? [presetStudentId] : [],
@@ -372,6 +407,11 @@ export default function SessionsTab({
       const st = studentById.get(id);
       const exists = f.studentIds.includes(id);
       if (!exists && editing === "new" && (st?.remainingSessions ?? 0) <= 0) return f;
+      const maxCap = getMaxParticipantsForProgram(f.program);
+      if (!exists && f.studentIds.length >= maxCap) {
+        notify("error", `Kapasitas maksimal program ${f.program} adalah ${maxCap} murid per sesi.`);
+        return f;
+      }
       return { ...f, studentIds: exists ? f.studentIds.filter((x) => x !== id) : [...f.studentIds, id] };
     });
 
@@ -853,7 +893,7 @@ return (
               <input type="date" className={inputClass} value={form.date} onChange={(e) => set("date", e.target.value)} data-testid="session-form-date-input" />
             </Field>
             <Field label="Mulai" required>
-              <input type="time" className={inputClass} value={form.startTime} onChange={(e) => { const nextStart = e.target.value; setForm((prev) => prev ? { ...prev, startTime: nextStart, endTime: addSixtyMinutes(nextStart) } : prev); }} data-testid="session-form-start-input" />
+              <input type="time" className={inputClass} value={form.startTime} onChange={(e) => { const nextStart = e.target.value; setForm((prev) => prev ? { ...prev, startTime: nextStart, endTime: addMinutesToTime(nextStart, getDurationForProgram(prev.program)) } : prev); }} data-testid="session-form-start-input" />
             </Field>
             <Field label="Selesai" required>
               <input type="time" className={inputClass} value={form.endTime} onChange={(e) => set("endTime", e.target.value)} data-testid="session-form-end-input" />
@@ -877,8 +917,32 @@ return (
               </select>
             </Field>
             <Field label="Program" required>
-              <select className={inputClass} value={form.program} onChange={(e) => set("program", e.target.value)} data-testid="session-form-program-select">
-                {SESSION_PROGRAMS.map((p) => <option key={p} value={p}>{p}</option>)}
+              <select
+                className={inputClass}
+                value={form.program}
+                onChange={(e) => {
+                  const nextProgram = e.target.value as TrainingSession["program"];
+                  const maxCap = getMaxParticipantsForProgram(nextProgram);
+                  setForm((prev) => {
+                    if (!prev) return prev;
+                    return {
+                      ...prev,
+                      program: nextProgram,
+                      endTime: addMinutesToTime(prev.startTime, getDurationForProgram(nextProgram)),
+                      studentIds: prev.studentIds.slice(0, maxCap),
+                    };
+                  });
+                  if (nextProgram.toLowerCase().includes("reguler") || nextProgram.toLowerCase().includes("private")) {
+                    setPickerProgram(nextProgram);
+                  }
+                }}
+                data-testid="session-form-program-select"
+              >
+                {SESSION_PROGRAMS.map((p) => (
+                  <option key={p} value={p}>
+                    {p} {p.toLowerCase().includes("reguler") ? "(90 Menit • Maks. 4 Murid)" : p.toLowerCase().includes("private") ? "(60 Menit • 1 Murid)" : ""}
+                  </option>
+                ))}
               </select>
             </Field>
             {editing !== "new" && (
@@ -891,17 +955,73 @@ return (
           </div>
 
           <div className="rounded-2xl border border-slate-200 p-3 space-y-2.5" data-testid="session-form-student-picker">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-700">Peserta ({form.studentIds.length} dipilih)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700">
+                Peserta ({form.studentIds.length} / {getMaxParticipantsForProgram(form.program)} murid) • Durasi {getDurationForProgram(form.program)} Menit
+              </span>
               <button
                 type="button"
                 className="text-xs font-bold text-brand-700 hover:underline min-h-[32px]"
-                onClick={() => set("studentIds", Array.from(new Set([...form.studentIds, ...pickable.filter((s) => editing !== "new" || (s.remainingSessions ?? 0) > 0).map((s) => s.id)])))}
+                onClick={() => {
+                  const maxCap = getMaxParticipantsForProgram(form.program);
+                  const eligible = pickable.filter((s) => editing !== "new" || (s.remainingSessions ?? 0) > 0).map((s) => s.id);
+                  set("studentIds", Array.from(new Set([...form.studentIds, ...eligible])).slice(0, maxCap));
+                }}
                 data-testid="session-form-select-all-button"
               >
-                Pilih semua yang tampil
+                Isi slot otomatis (maks. {getMaxParticipantsForProgram(form.program)})
               </button>
             </div>
+
+            {form.program.toLowerCase().includes("reguler") && (
+              <div className="rounded-xl bg-sky-50/80 border border-sky-200 p-2.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-extrabold text-sky-900 uppercase tracking-wide">
+                    Opsi Pengelompokan Reguler (Maks. 4 Murid):
+                  </span>
+                  <div className="inline-flex rounded-lg bg-white p-0.5 border border-sky-200">
+                    {[
+                      { id: "level", label: "1. Jalur Kelas" },
+                      { id: "age", label: "2. Kategori Usia" },
+                      { id: "both", label: "3. Usia + Jalur" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setGroupMode(opt.id as "level" | "age" | "both")}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                          groupMode === opt.id ? "bg-sky-600 text-white" : "text-slate-600 hover:text-sky-700"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(groupMode === "level" || groupMode === "both") && (
+                    <select className={inputClass} value={pickerLevel} onChange={(e) => setPickerLevel(e.target.value)}>
+                      <option value="all">Semua Jalur Kelas</option>
+                      <option value="Beginner">Beginner</option>
+                      <option value="Intermediate">Intermediate</option>
+                      <option value="Advanced / Achievement Program">Advanced / Achievement Program</option>
+                      <option value="Belum Ditentukan">Belum Ditentukan (Asesmen)</option>
+                    </select>
+                  )}
+                  {(groupMode === "age" || groupMode === "both") && (
+                    <select className={inputClass} value={pickerAgeGroup} onChange={(e) => setPickerAgeGroup(e.target.value)}>
+                      <option value="all">Semua Kategori Usia</option>
+                      <option value="Usia Dini (3-5 th)">Usia Dini (3–5 th)</option>
+                      <option value="Anak (6-12 th)">Anak (6–12 th)</option>
+                      <option value="Remaja (13-17 th)">Remaja (13–17 th)</option>
+                      <option value="Dewasa (18+ th)">Dewasa (18+ th)</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2">
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -925,7 +1045,7 @@ return (
                         <label className={`flex items-center gap-3 px-3 min-h-[48px] ${outOfQuota ? "opacity-50 cursor-not-allowed bg-slate-50/80" : "cursor-pointer"} ${isChecked ? "bg-brand-50" : !outOfQuota ? "hover:bg-slate-50" : ""}`}>
                           <input type="checkbox" disabled={outOfQuota} className="w-5 h-5 accent-brand-600" checked={isChecked} onChange={() => toggleStudent(s.id)} data-testid={`session-form-student-checkbox-${s.id}`} />
                           <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 truncate">{s.fullName}</span>
-                          <span className="text-[11px] text-slate-500">{s.program}</span>
+                          <span className="text-[11px] text-slate-500 text-right">{s.program} • {s.level || "Belum Ditentukan"} ({s.age} th)</span>
                           <span className={`text-[11px] font-bold ${s.remainingSessions <= 0 ? "text-rose-600" : s.remainingSessions <= 1 ? "text-amber-700" : "text-slate-500"}`}>{s.remainingSessions <= 0 ? "0 sesi (habis)" : `${s.remainingSessions} sesi`}</span>
                         </label>
                       );
