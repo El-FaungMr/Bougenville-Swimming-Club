@@ -35,9 +35,9 @@ const ATTENDANCE_BADGE: Record<string, { label: string; cls: string }> = {
   alpha: { label: "Alpha", cls: "bg-rose-50 text-rose-700 border-rose-200" },
 };
 
-function isWithin48Hours(dateStr?: string, timeStr?: string, fallbackIso?: string): boolean {
+function isWithin24Hours(dateStr?: string, timeStr?: string, fallbackIso?: string): boolean {
   const now = Date.now();
-  const limitMs = 48 * 60 * 60 * 1000;
+  const limitMs = 24 * 60 * 60 * 1000;
   if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     const t = timeStr && /^\d{2}:\d{2}$/.test(timeStr) ? timeStr : "23:59";
     const dt = new Date(`${dateStr}T${t}:00+07:00`).getTime();
@@ -316,8 +316,8 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-12">
       <header className="bg-brand-900 text-white shadow-md">
         <div className="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setCalendarOpen(true)}
@@ -330,23 +330,37 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                 <span className="w-5 h-0.5 bg-slate-600 rounded-full" />
                 <span className="w-5 h-0.5 bg-slate-600 rounded-full" />
               </button>
-              <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center font-black text-2xl text-brand-200 border border-white/20">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white/10 rounded-xl sm:rounded-2xl flex items-center justify-center font-black text-lg sm:text-2xl text-brand-200 border border-white/20 flex-shrink-0">
                 BSC
               </div>
-              <div>
-                <h1 className="text-lg sm:text-xl font-black tracking-tight">Bougenville Swimming Club</h1>
-                <p className="text-xs text-brand-200">Parent Portal • Portal Resmi Orang Tua / Wali</p>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-xl font-black tracking-tight leading-snug">Bougenville Swimming Club</h1>
+                <p className="text-[11px] sm:text-xs text-brand-200 leading-snug">Parent Portal • Portal Resmi Orang Tua / Wali</p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2"><button type="button" onClick={() => fetchOverview(true)} disabled={refreshing} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-60 text-white text-xs font-bold transition border border-white/20 shadow-sm" title={lastSyncedAt ? `Terakhir diperbarui pukul ${lastSyncedAt}` : "Muat ulang data terbaru"}><RefreshCcw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />{refreshing ? "Memuat..." : "Muat Ulang"}</button><a href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
-                `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} (Wali Murid).`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm"
-              data-testid="portal-admin-wa-button"
-            >
-              <Phone className="w-3.5 h-3.5" /> Hubungi Admin</a></div>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center sm:justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => fetchOverview(true)}
+                disabled={refreshing}
+                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-60 text-white text-xs font-bold transition border border-white/20 shadow-sm"
+                title={lastSyncedAt ? `Terakhir diperbarui pukul ${lastSyncedAt}` : "Muat ulang data terbaru"}
+              >
+                <RefreshCcw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                {refreshing ? "Memuat..." : "Muat Ulang"}
+              </button>
+              <a
+                href={`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(
+                  `Halo Admin Bougenville Swimming Club, saya Bapak/Ibu ${guardian.fullName} (Wali Murid).`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm"
+                data-testid="portal-admin-wa-button"
+              >
+                <Phone className="w-3.5 h-3.5" /> Hubungi Admin
+              </a>
+            </div>
           </div>
 
           <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -400,8 +414,8 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
         {currentStudent && (() => {
           const allStudentReqs = (overview.scheduleRequests || []).filter((r) => r.studentId === currentStudent.id);
           const recentStudentReqs = allStudentReqs.filter((r) =>
-            r.slots.some((sl) => isWithin48Hours(sl.date, sl.endTime, r.updatedAt || r.createdAt)) ||
-            isWithin48Hours(undefined, undefined, r.createdAt)
+            r.slots.some((sl) => isWithin24Hours(sl.date, sl.endTime, r.updatedAt || r.createdAt)) ||
+            isWithin24Hours(undefined, undefined, r.createdAt)
           );
           let pendingSlotsCount = 0;
           allStudentReqs.forEach((r) => {
@@ -420,97 +434,119 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
           <div className="space-y-6" data-testid="student-portal-detail">
             {/* Kartu Status Kuota & Level */}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                  <div className="w-14 h-14 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center font-black text-xl border border-brand-100">
-                    <User className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-black text-slate-900" data-testid="portal-student-name">
-                      {currentStudent.fullName}
-                    </h2>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {currentStudent.status || "active"}
-                      </span>
+              <div className="flex flex-col gap-3.5 border-b border-slate-100 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center font-black text-xl border border-brand-100 flex-shrink-0">
+                      <User className="w-6 h-6 sm:w-7 sm:h-7" />
                     </div>
-                    {(() => {
-                      const stu = currentStudent as {
-                        age?: number;
-                        birthDate?: string;
-                        ageCategory?: string;
-                        program?: string;
-                        level?: string;
-                        status?: string;
-                      };
-                      let resolvedAge: number | null =
-                        typeof stu.age === "number" && stu.age > 0 ? stu.age : null;
-                      if (resolvedAge === null && stu.birthDate) {
-                        const dob = new Date(stu.birthDate);
-                        if (!Number.isNaN(dob.getTime())) {
-                          const now = new Date();
-                          let y = now.getFullYear() - dob.getFullYear();
-                          const m = now.getMonth() - dob.getMonth();
-                          if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) y--;
-                          if (y >= 0) resolvedAge = y;
-                        }
-                      }
-                      const resolvedCategory =
-                        stu.ageCategory ||
-                        (resolvedAge !== null ? getAgeCategoryFromAge(resolvedAge) : "-");
-                      const resolvedProgram =
-                        stu.program && !["Baby", "Kids", "Youth", "Adult"].includes(stu.program)
-                          ? stu.program
-                          : "Belum diatur";
-                      const resolvedJalur =
-                        !stu.level || stu.level.toLowerCase().includes("belum")
-                          ? "Belum tahu (Perlu asesmen pelatih)"
-                          : formatJalurKelasDisplay(stu.level);
-
-                      return (
-                        <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5">
-                            <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Kategori Usia</p>
-                            <p className="text-xs font-bold text-slate-800 mt-0.5">
-                              {resolvedAge !== null
-                                ? resolvedAge + " Tahun (" + resolvedCategory + ")"
-                                : resolvedCategory}
-                            </p>
-                          </div>
-                          <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5">
-                            <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Program / Paket</p>
-                            <p className="text-xs font-bold text-slate-800 mt-0.5">{resolvedProgram}</p>
-                          </div>
-                          <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5">
-                            <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Jalur Kelas</p>
-                            <p className="text-xs font-bold text-slate-800 mt-0.5">{resolvedJalur}</p>
-                          </div>
-                        </div>
-                      );
-                    })()}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base sm:text-lg font-black text-slate-900 leading-snug" data-testid="portal-student-name">
+                          {currentStudent.fullName}
+                        </h2>
+                        {(() => {
+                          const rawStatus = String(currentStudent.status || "active").toLowerCase();
+                          const statusLabel =
+                            rawStatus === "active"
+                              ? "Aktif"
+                              : rawStatus === "inactive"
+                              ? "Nonaktif"
+                              : rawStatus === "graduated"
+                              ? "Lulus"
+                              : currentStudent.status || "Aktif";
+                          const statusBadgeClass =
+                            rawStatus === "inactive"
+                              ? "bg-slate-100 text-slate-600 border-slate-200"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200";
+                          return (
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusBadgeClass}`}>
+                              {statusLabel}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 sm:p-3 flex sm:block items-center justify-between text-left sm:text-right flex-shrink-0">
+                    <p className="text-[11px] font-medium text-slate-500">Sisa Kuota Paket</p>
+                    <div>
+                      <p
+                        className={`text-xl sm:text-2xl font-black ${
+                          trulyExhausted
+                            ? "text-rose-600"
+                            : currentStudent.remainingSessions === 1
+                            ? "text-amber-600"
+                            : "text-brand-600"
+                        }`}
+                        data-testid="portal-remaining-sessions"
+                      >
+                        {currentStudent.remainingSessions}{" "}
+                        <span className="text-xs font-normal text-slate-500">sesi</span>
+                      </p>
+                      {pendingSlotsCount > 0 && (
+                        <p className="text-[11px] font-bold text-amber-700 mt-0.5">
+                          {pendingSlotsCount} sesi menunggu persetujuan dari admin
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center sm:text-right">
-                  <p className="text-[11px] font-medium text-slate-500">Sisa Kuota Paket</p>
-                  <p
-                    className={`text-2xl font-black ${
-                      trulyExhausted
-                        ? "text-rose-600"
-                        : currentStudent.remainingSessions === 1
-                        ? "text-amber-600"
-                        : "text-brand-600"
-                    }`}
-                    data-testid="portal-remaining-sessions"
-                  >
-                    {currentStudent.remainingSessions}{" "}
-                    <span className="text-xs font-normal text-slate-500">sesi</span>
-                  </p>
-                  {pendingSlotsCount > 0 && (
-                    <p className="text-[11px] font-bold text-amber-700 mt-0.5">
-                      {pendingSlotsCount} sesi menunggu persetujuan dari admin
-                    </p>
-                  )}
-                </div>
+
+                {(() => {
+                  const stu = currentStudent as {
+                    age?: number;
+                    birthDate?: string;
+                    ageCategory?: string;
+                    program?: string;
+                    level?: string;
+                    status?: string;
+                  };
+                  let resolvedAge: number | null =
+                    typeof stu.age === "number" && stu.age > 0 ? stu.age : null;
+                  if (resolvedAge === null && stu.birthDate) {
+                    const dob = new Date(stu.birthDate);
+                    if (!Number.isNaN(dob.getTime())) {
+                      const now = new Date();
+                      let y = now.getFullYear() - dob.getFullYear();
+                      const m = now.getMonth() - dob.getMonth();
+                      if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) y--;
+                      if (y >= 0) resolvedAge = y;
+                    }
+                  }
+                  const resolvedCategory =
+                    stu.ageCategory ||
+                    (resolvedAge !== null ? getAgeCategoryFromAge(resolvedAge) : "-");
+                  const resolvedProgram =
+                    stu.program && !["Baby", "Kids", "Youth", "Adult"].includes(stu.program)
+                      ? stu.program
+                      : "Belum diatur";
+                  const resolvedJalur =
+                    !stu.level || stu.level.toLowerCase().includes("belum")
+                      ? "Perlu asesmen pelatih"
+                      : formatJalurKelasDisplay(stu.level);
+
+                  return (
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+                      <div className="min-w-0 rounded-xl bg-slate-50 border border-slate-200/80 px-2 sm:px-3 py-2 text-center sm:text-left">
+                        <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-400">Kategori Usia</p>
+                        <p className="text-[11px] sm:text-xs font-bold text-slate-800 mt-0.5 leading-snug">
+                          {resolvedAge !== null
+                            ? resolvedAge + " Tahun (" + resolvedCategory + ")"
+                            : resolvedCategory}
+                        </p>
+                      </div>
+                      <div className="min-w-0 rounded-xl bg-slate-50 border border-slate-200/80 px-2 sm:px-3 py-2 text-center sm:text-left">
+                        <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-400">Program / Paket</p>
+                        <p className="text-[11px] sm:text-xs font-bold text-slate-800 mt-0.5 leading-snug">{resolvedProgram}</p>
+                      </div>
+                      <div className="min-w-0 rounded-xl bg-slate-50 border border-slate-200/80 px-2 sm:px-3 py-2 text-center sm:text-left">
+                        <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-400">Jalur Kelas</p>
+                        <p className="text-[11px] sm:text-xs font-bold text-slate-800 mt-0.5 leading-snug">{resolvedJalur}</p>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {currentStudent.remainingSessions === 1 && (
@@ -884,7 +920,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
 
                     return (
                       <div className="space-y-2 pt-2 border-t border-slate-100">
-                        <p className="text-xs font-extrabold text-slate-700">Status Pengajuan Jadwal Ananda (Aktif 48 Jam):</p>
+                        <p className="text-xs font-extrabold text-slate-700">Status Pengajuan Jadwal Ananda (Aktif 24 Jam):</p>
                         {visibleReqs.map((req) => (
                           <div key={req.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-3 text-xs space-y-2">
                             <div className="flex items-center justify-between gap-2">
