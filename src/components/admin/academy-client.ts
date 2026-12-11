@@ -123,7 +123,35 @@ export function useAcademyData(request: AdminRequest, enabled: boolean) {
     return map;
   }, [state.guardians.items]);
 
-  return { state, reload, guardianById };
+  const silentReload = useCallback(
+    async (...entities: AcademyEntity[]) => {
+      const targets = entities.length ? entities : ENTITIES;
+      await Promise.all(
+        targets.map(async (e) => {
+          const res = await request<unknown[]>("GET", `/api/admin/${e}`);
+          if (res.ok && Array.isArray(res.data)) {
+            setState((prev) => {
+              if (JSON.stringify(prev[e].items) === JSON.stringify(res.data)) {
+                return prev;
+              }
+              return {
+                ...prev,
+                [e]: {
+                  items: res.data,
+                  loading: false,
+                  loaded: true,
+                  error: null,
+                },
+              };
+            });
+          }
+        })
+      );
+    },
+    [request]
+  );
+
+  return { state, reload, silentReload, guardianById };
 }
 
 export function waLink(phone: string, text?: string): string {

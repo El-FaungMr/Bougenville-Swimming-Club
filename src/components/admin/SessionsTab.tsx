@@ -130,10 +130,17 @@ export function useSessions(request: AdminRequest, enabled: boolean) {
       setError(null);
     } else setError(res.error || "Gagal memuat jadwal.");
   }, [request]);
+  const silentReload = useCallback(async () => {
+    const res = await request<TrainingSession[]>("GET", "/api/admin/sessions");
+    if (res.ok && Array.isArray(res.data)) {
+      setSessions((prev) => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data!));
+      setError(null);
+    }
+  }, [request]);
   useEffect(() => {
     if (enabled) reload();
   }, [enabled, reload]);
-  return { sessions, loading, error, reload };
+  return { sessions, loading, error, reload, silentReload };
 }
 
 function addSixtyMinutes(start: string): string {
@@ -216,13 +223,26 @@ export default function SessionsTab({
   const loadScheduleRequests = useCallback(async () => {
     const res = await request<ScheduleRequest[]>("GET", "/api/admin/schedule-requests");
     if (res.ok && Array.isArray(res.data)) {
-      setScheduleRequests(res.data);
+      setScheduleRequests((prev) => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data!));
     }
   }, [request]);
 
   useEffect(() => {
     loadScheduleRequests();
-  }, [loadScheduleRequests]);
+    const syncIfIdle = () => {
+      if (document.visibilityState === "visible" && !editing && !attendanceFor) {
+        loadScheduleRequests();
+      }
+    };
+    const interval = window.setInterval(syncIfIdle, 15000);
+    window.addEventListener("focus", syncIfIdle);
+    document.addEventListener("visibilitychange", syncIfIdle);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", syncIfIdle);
+      document.removeEventListener("visibilitychange", syncIfIdle);
+    };
+  }, [loadScheduleRequests, editing, attendanceFor]);
 
   const handleScheduleRequestAction = async (
     reqItem: ScheduleRequest,
