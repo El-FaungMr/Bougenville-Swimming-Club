@@ -14,6 +14,7 @@ import {
   TrendingUp,
   Wallet,
   XCircle,
+  Edit,
 } from "lucide-react";
 import type { RegistrationRecord } from "@/lib/types";
 import {
@@ -55,6 +56,81 @@ export default function FinancePaymentsTab({
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [proofPreview, setProofPreview] = useState<RegistrationRecord | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [editingRecord, setEditingRecord] = useState<RegistrationRecord | null>(null);
+  const [editAmount, setEditAmount] = useState<number>(350000);
+  const [editMethod, setEditMethod] = useState<"qris" | "bank_transfer" | "cash">("cash");
+  const [editStatus, setEditStatus] = useState<"pending_verification" | "cash_pending" | "verified" | "rejected">("verified");
+  const [editNote, setEditNote] = useState<string>("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const openEditModal = (rec: RegistrationRecord) => {
+    const currentAmount =
+      typeof rec.estimatedPrice === "number" && rec.estimatedPrice > 0
+        ? rec.estimatedPrice
+        : rec.program === "reguler-4"
+        ? 150000
+        : 250000;
+    const currentStatus =
+      rec.paymentStatus || (rec.paymentMethod === "cash" ? "cash_pending" : "pending_verification");
+    setEditingRecord(rec);
+    setEditAmount(currentAmount);
+    setEditMethod((rec.paymentMethod as "qris" | "bank_transfer" | "cash") || "cash");
+    setEditStatus(currentStatus);
+    setEditNote(rec.paymentAdminNote || "");
+  };
+
+  const saveEditTransaction = async () => {
+    if (!editingRecord) return;
+    setSavingEdit(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) return notify("error", "Sesi admin berakhir. Silakan login ulang.");
+      const res = await fetch("/api/admin/registrations", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id: editingRecord.id,
+          estimatedPrice: Number(editAmount) || 0,
+          paymentMethod: editMethod,
+          paymentStatus: editStatus,
+          paymentAdminNote: editNote,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return notify("error", json.error || "Gagal memperbarui nominal transaksi.");
+      }
+      notify("success", `Data pembayaran ${editingRecord.fullName} berhasil diperbarui.`);
+      setEditingRecord(null);
+      await onRefreshRegistrations();
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const deleteTransaction = async (rec: RegistrationRecord) => {
+    if (!window.confirm(`Hapus catatan transaksi "${rec.fullName}" (${rec.id}) dari daftar keuangan?`)) return;
+    setVerifyingId(rec.id);
+    try {
+      const token = await getAuthToken();
+      if (!token) return notify("error", "Sesi admin berakhir.");
+      const res = await fetch(`/api/admin/registrations?id=${encodeURIComponent(rec.id)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return notify("error", json.error || "Gagal menghapus data.");
+      }
+      notify("success", `Data ${rec.fullName} berhasil dihapus.`);
+      await onRefreshRegistrations();
+    } finally {
+      setVerifyingId(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -285,7 +361,7 @@ export default function FinancePaymentsTab({
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
             <span className="text-xs font-bold text-slate-700 block">Rincian Metode Bayar (Lunas)</span>
             <span className="text-[11px] text-slate-600 mt-1 block">
-              QRIS: <strong>{formatIdr(monthlyStats.qrisTotal)}</strong> â€¢ Bank: <strong>{formatIdr(monthlyStats.bankTotal)}</strong>
+              QRIS: <strong>{formatIdr(monthlyStats.qrisTotal)}</strong> - Bank: <strong>{formatIdr(monthlyStats.bankTotal)}</strong>
             </span>
             <span className="text-[11px] text-slate-600 block">
               Tunai / Cash: <strong>{formatIdr(monthlyStats.cashTotal)}</strong>
@@ -519,14 +595,14 @@ export default function FinancePaymentsTab({
                         {rec.id}
                       </span>
                       <span className="font-extrabold text-sm text-slate-900">{rec.fullName}</span>
-                      <span className="text-xs font-bold text-slate-600">â€¢ {rec.programTitle}</span>
+                      <span className="text-xs font-bold text-slate-600">- {rec.programTitle}</span>
                       <span className="text-xs font-extrabold text-brand-800">{formatIdr(amount)}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span>Metode: <strong className="text-slate-700">{methodLabel}</strong></span>
-                      <span>â€¢ Wali: {rec.parentName}</span>
+                      <span>- Wali: {rec.parentName}</span>
                       <span>
-                        â€¢ Status:{" "}
+                        - Status:{" "}
                         {pStatus === "verified" ? (
                           <strong className="text-emerald-700">Lunas (Terverifikasi)</strong>
                         ) : pStatus === "cash_pending" ? (
@@ -541,6 +617,13 @@ export default function FinancePaymentsTab({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(rec)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-brand-200 bg-brand-50 text-xs font-bold text-brand-700 hover:bg-brand-600 hover:text-white transition"
+                    >
+                      <Edit className="w-3.5 h-3.5" /> Edit Nominal / Status
+                    </button>
                     {rec.paymentProofUrl && (
                       <button
                         type="button"
@@ -570,6 +653,15 @@ export default function FinancePaymentsTab({
                         <XCircle className="w-3.5 h-3.5" /> Tolak
                       </button>
                     )}
+                    <button
+                      type="button"
+                      disabled={verifyingId === rec.id}
+                      onClick={() => deleteTransaction(rec)}
+                      title="Hapus data transaksi / uji coba"
+                      className="inline-flex items-center p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               );
@@ -580,7 +672,7 @@ export default function FinancePaymentsTab({
 
       {proofPreview && (
         <Modal
-          title={`Bukti Pembayaran â€” ${proofPreview.fullName} (${proofPreview.id})`}
+          title={`Bukti Pembayaran - ${proofPreview.fullName} (${proofPreview.id})`}
           onClose={() => setProofPreview(null)}
           footer={
             <>
@@ -606,6 +698,106 @@ export default function FinancePaymentsTab({
           ) : (
             <p className="text-xs text-slate-500">Tidak ada foto bukti pembayaran.</p>
           )}
+        </Modal>
+      )}
+      {editingRecord && (
+        <Modal
+          title={`Edit Pembayaran - ${editingRecord.fullName}`}
+          onClose={() => setEditingRecord(null)}
+          footer={
+            <>
+              <button type="button" className={btn.secondary} onClick={() => setEditingRecord(null)}>
+                Batal
+              </button>
+              <button type="button" disabled={savingEdit} className={btn.primary} onClick={saveEditTransaction}>
+                {savingEdit ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Simpan Perubahan
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditAmount(350000);
+                  setEditStatus("verified");
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold hover:bg-emerald-100"
+              >
+                Set Tarif Murid Lama: Rp350.000 (Lunas)
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditAmount(250000)}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-200"
+              >
+                Rp250.000
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditAmount(150000)}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-200"
+              >
+                Rp150.000
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Nominal Pembayaran (Rp)</label>
+              <input
+                type="number"
+                min={0}
+                step={5000}
+                value={editAmount}
+                onChange={(e) => setEditAmount(Number(e.target.value))}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Metode Pembayaran</label>
+              <select
+                value={editMethod}
+                onChange={(e) => setEditMethod(e.target.value as "qris" | "bank_transfer" | "cash")}
+                className={inputClass}
+              >
+                <option value="cash">Tunai / Cash</option>
+                <option value="bank_transfer">Transfer Bank</option>
+                <option value="qris">QRIS</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Status Pembayaran</label>
+              <select
+                value={editStatus}
+                onChange={(e) =>
+                  setEditStatus(
+                    e.target.value as "pending_verification" | "cash_pending" | "verified" | "rejected"
+                  )
+                }
+                className={inputClass}
+              >
+                <option value="verified">Lunas (Terverifikasi)</option>
+                <option value="cash_pending">Menunggu Tunai di Kolam</option>
+                <option value="pending_verification">Menunggu Verifikasi Bukti</option>
+                <option value="rejected">Ditolak</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Catatan Admin (Opsional)</label>
+              <input
+                type="text"
+                placeholder="Misal: Murid lama sudah lunas sebelum website aktif"
+                value={editNote}
+                onChange={(e) => setEditNote(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+          </div>
         </Modal>
       )}
     </section>

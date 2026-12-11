@@ -37,7 +37,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { id, status, agreedSchedule, adminNotes, paymentStatus, paymentAdminNote } = body;
+    const { id, status, agreedSchedule, adminNotes, paymentStatus, paymentAdminNote, estimatedPrice, paymentMethod, selectedBankName } = body;
 
     if (!id || typeof id !== "string") {
       return NextResponse.json({ error: "ID pendaftaran tidak valid." }, { status: 400 });
@@ -69,6 +69,19 @@ export async function PATCH(request: NextRequest) {
 
     if (typeof paymentAdminNote === "string") {
       updates.paymentAdminNote = paymentAdminNote.trim();
+    }
+
+    if (typeof estimatedPrice === "number" && Number.isFinite(estimatedPrice) && estimatedPrice >= 0) {
+      updates.estimatedPrice = Math.round(estimatedPrice);
+      updates.priceDisplay = `Rp ${Math.round(estimatedPrice).toLocaleString("id-ID")} (4 Pertemuan)`;
+    }
+
+    if (typeof paymentMethod === "string" && ["qris", "bank_transfer", "cash"].includes(paymentMethod)) {
+      updates.paymentMethod = paymentMethod;
+    }
+
+    if (typeof selectedBankName === "string") {
+      updates.selectedBankName = selectedBankName.trim();
     }
 
     // Data sebelum perubahan (untuk audit log); kegagalan baca tidak menghentikan update

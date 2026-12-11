@@ -32,7 +32,7 @@ import {
 } from "@/types/academy"; import type { Location as AcademyLocation, ScheduleRequest, ScheduleRequestSlot, ScheduleRequestStatus } from "@/types/academy";
 
 /**
- * Service layer server-side BSC Academy (Fase 2) â€” Firebase Admin SDK.
+ * Service layer server-side BSC Academy (Fase 2) - Firebase Admin SDK.
  * Hanya dipanggil dari API route admin yang sudah lolos `verifyAdminRequest`.
  */
 
@@ -673,7 +673,7 @@ const sessionsCol = (db: Firestore) => db.collection(SESSION_COLLECTIONS.trainin
 const attendanceCol = (db: Firestore) => db.collection(SESSION_COLLECTIONS.attendance);
 const studentsCol = (db: Firestore) => db.collection(ACADEMY_COLLECTIONS.students);
 
-/** ID absensi deterministik: satu dokumen per (sesi, murid) â†’ idempoten. */
+/** ID absensi deterministik: satu dokumen per (sesi, murid) -> idempoten. */
 export const attendanceId = (sessionId: string, studentId: string) => `${sessionId}_${studentId}`;
 
 const SESSION_FIELDS = ["title", "date", "startTime", "endTime", "locationId", "coachId", "program", "studentIds", "status", "notes"];
@@ -899,10 +899,10 @@ export async function listAttendance(sessionId: string): Promise<{ session: Trai
 
 /**
  * Simpan absensi seluruh/sebagian peserta satu sesi dalam satu transaksi (idempoten):
- * - berubah menjadi `present` & belum dipotong â†’ kuota âˆ’1 (min 0), `sessionDeducted = true`
+ * - berubah menjadi `present` & belum dipotong -> kuota âˆ’1 (min 0), `sessionDeducted = true`
  *   (bila kuota sudah 0 tidak dipotong; dilaporkan di `quotaExhausted`)
- * - dikoreksi dari hadir ke `excused`/`absent` & sudah dipotong â†’ kuota +1, `sessionDeducted = false`
- * - status sama dengan sebelumnya â†’ kuota tidak berubah (simpan ulang aman)
+ * - dikoreksi dari hadir ke `excused`/`absent` & sudah dipotong -> kuota +1, `sessionDeducted = false`
+ * - status sama dengan sebelumnya -> kuota tidak berubah (simpan ulang aman)
  * Jadwal `scheduled` otomatis menjadi `completed`.
  */
 export async function saveAttendance(sessionId: string, body: unknown, actorEmail: string): Promise<SaveAttendanceResult> {
