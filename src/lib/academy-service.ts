@@ -1816,5 +1816,61 @@ export async function respondToAdminSessionFromPortal(
     updatedAt: updated.updatedAt,
   });
 
+  // Bila wali menolak jadwal admin sambil mengusulkan tanggal & jam pengganti,
+  // otomatis buat pengajuan jadwal baru (status: pending / Menunggu Persetujuan Admin)
+  if (
+    action === "reject" &&
+    proposedSchedule?.date &&
+    /^\d{4}-\d{2}-\d{2}$/.test(proposedSchedule.date) &&
+    proposedSchedule?.startTime &&
+    /^\d{2}:\d{2}$/.test(proposedSchedule.startTime)
+  ) {
+    const targetStuSnap = stuSnaps.find(
+      (st) => st.exists && (st.data() as Student).guardianId === guardian.id
+    );
+    if (targetStuSnap) {
+      const targetStu = { id: targetStuSnap.id, ...(targetStuSnap.data() as Omit<Student, "id">) };
+      const [h, m] = proposedSchedule.startTime.split(":").map(Number);
+      const endTotal = h * 60 + m + 60;
+      const computedEnd =
+        proposedSchedule.endTime && /^\d{2}:\d{2}$/.test(proposedSchedule.endTime)
+          ? proposedSchedule.endTime
+          : `${String(Math.floor(endTotal / 60) % 24).padStart(2, "0")}:${String(endTotal % 60).padStart(2, "0")}`;
+
+      let locName = "Kolam Renang";
+      if (session.locationId) {
+        const locSnap = await db.collection(ACADEMY_COLLECTIONS.locations).doc(session.locationId).get();
+        if (locSnap.exists) {
+          locName = (locSnap.data() as AcademyLocation).name || locName;
+        }
+      }
+
+      const ts = nowIso();
+      const reqRef = db.collection(SESSION_COLLECTIONS.scheduleRequests).doc();
+      const newReqDoc: ScheduleRequest = {
+        id: reqRef.id,
+        guardianId: guardian.id,
+        guardianName: guardian.fullName,
+        guardianPhone: guardian.phone,
+        studentId: targetStu.id,
+        studentName: targetStu.fullName,
+        slots: [
+          {
+            date: proposedSchedule.date,
+            startTime: proposedSchedule.startTime,
+            endTime: computedEnd,
+            locationId: session.locationId || "",
+            locationName: locName,
+            status: "pending",
+          },
+        ],
+        status: "pending",
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      await reqRef.set(newReqDoc);
+    }
+  }
+
   return updated;
 }

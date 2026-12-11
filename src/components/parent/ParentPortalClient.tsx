@@ -1183,30 +1183,30 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
       </main>
 
       {rescheduleModalSess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-xl space-y-4">
             <div className="space-y-1">
-              <h4 className="text-base font-extrabold text-slate-900">
+              <h4 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">
                 {rescheduleModalSess.isPendingAdmin
                   ? "Tolak & Ajukan Jadwal Pengganti ke Admin"
                   : "Pengajuan Reschedule Jadwal Latihan"}
               </h4>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Jadwal Semula: <strong>{rescheduleModalSess.title}</strong> — {formatDate(rescheduleModalSess.date)} ({rescheduleModalSess.startTime}-{rescheduleModalSess.endTime} WIB)
               </p>
             </div>
 
             {!rescheduleWaReady ? (
-              <div className="space-y-3 text-xs">
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-700">Kategori Alasan</label>
+              <div className="space-y-3.5 text-xs">
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-slate-700">Kategori Alasan</label>
                   <div className="grid grid-cols-2 gap-2">
                     {(["Sakit", "Izin Mendesak"] as const).map((cat) => (
                       <button
                         key={cat}
                         type="button"
                         onClick={() => setRescheduleCategory(cat)}
-                        className={`py-2 px-3 rounded-xl border font-bold transition ${
+                        className={`py-2.5 px-3 rounded-xl border font-bold transition ${
                           rescheduleCategory === cat
                             ? "bg-brand-600 text-white border-brand-600"
                             : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
@@ -1218,9 +1218,9 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-700">
-                    Alasan Konkret (Terkirim Langsung ke Portal Admin) <span className="text-rose-600">*</span>
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-slate-700">
+                    Alasan Konkret (Terkirim Langsung ke Portal Admin)
                   </label>
                   <textarea
                     rows={3}
@@ -1231,35 +1231,38 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         ? "Contoh: Ananda demam tinggi sejak tadi malam sehingga belum bisa latihan."
                         : "Contoh: Bentrok dengan agenda keluarga/sekolah pada jam tersebut."
                     }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
 
-                <div className="space-y-1.5 rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="font-extrabold text-slate-800">Usulan Jadwal Pengganti (Hari, Tanggal &amp; Jam):</p>
-                  <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-2.5 rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
+                  <p className="font-extrabold text-slate-800">Usulan Jadwal Pengganti (Hari, Tanggal &amp; Jam)</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-600">Hari &amp; Tanggal Pengganti *</label>
+                      <label className="block font-bold text-slate-600">Hari &amp; Tanggal Pengganti</label>
                       <input
                         type="date"
                         value={rescheduleAltDate}
                         onChange={(e) => setRescheduleAltDate(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                        className="w-full min-h-[42px] appearance-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-600">Jam Mulai (60 Menit) *</label>
+                      <label className="block font-bold text-slate-600">Jam Mulai (60 Menit)</label>
                       <input
                         type="time"
                         value={rescheduleAltTime}
                         onChange={(e) => setRescheduleAltTime(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                        className="w-full min-h-[42px] appearance-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
                       />
                     </div>
                   </div>
                   {rescheduleAltDate && rescheduleAltTime && (
-                    <p className="text-[11px] font-semibold text-brand-700 pt-0.5">
+                    <p className="text-[11px] font-semibold text-brand-700 leading-relaxed pt-0.5">
                       Usulan: {formatDate(rescheduleAltDate)} • Pukul {rescheduleAltTime} - {computeEndTime(rescheduleAltTime)} WIB
+                      <span className="block text-slate-500 font-normal">
+                        Otomatis masuk ke daftar Pengajuan Jadwal Latihan (Menunggu Persetujuan Admin).
+                      </span>
                     </p>
                   )}
                 </div>
