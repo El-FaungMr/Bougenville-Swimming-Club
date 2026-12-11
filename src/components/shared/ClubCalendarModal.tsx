@@ -8,6 +8,7 @@ export type ClubCalendarSessionItem = {
   timeText: string;
   placeText: string;
   source: string;
+  isPendingApproval?: boolean;
 };
 
 type CalHolidayInfo = {
@@ -324,12 +325,14 @@ export default function ClubCalendarModal({
   onClose,
   titleSubtitle,
   syncedItems,
+  allowPendingSessions = false,
   testId = "club-calendar-modal",
 }: {
   open: boolean;
   onClose: () => void;
   titleSubtitle: string;
   syncedItems: ClubCalendarSessionItem[];
+  allowPendingSessions?: boolean;
   testId?: string;
 }) {
   const now = new Date();
@@ -364,7 +367,12 @@ export default function ClubCalendarModal({
 
   const selectedSessions = byDateMap.get(selectedCalDate) || [];
   const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-`;
-  const monthGreenDatesCount = Array.from(byDateMap.keys()).filter((k) => k.startsWith(monthPrefix)).length;
+  const monthGreenDatesCount = Array.from(byDateMap.entries()).filter(
+    ([k, items]) => k.startsWith(monthPrefix) && items.some((it) => !it.isPendingApproval)
+  ).length;
+  const monthPendingDatesCount = Array.from(byDateMap.entries()).filter(
+    ([k, items]) => k.startsWith(monthPrefix) && items.length > 0 && items.every((it) => Boolean(it.isPendingApproval))
+  ).length;
 
   const shiftMonth = (delta: number) => {
     const target = new Date(calYear, calMonth + delta, 1);
@@ -461,14 +469,22 @@ export default function ClubCalendarModal({
                 <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
                 Hijau = Jadwal aktif / sinkron ({monthGreenDatesCount} hari)
               </span>
+              {allowPendingSessions && (
+                <span className="inline-flex items-center gap-1.5 text-amber-800">
+                  <span className="w-3 h-3 rounded-full bg-amber-400 inline-block" />
+                  Kuning = Menunggu persetujuan wali ({monthPendingDatesCount} hari)
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 text-rose-700">
                 <span className="w-3 h-3 rounded-full bg-rose-500 inline-block" />
                 Merah = Libur Nasional / Cuti Bersama
               </span>
             </div>
-            <span className="text-slate-500">
-              Menunggu persetujuan tidak masuk kalender
-            </span>
+            {!allowPendingSessions && (
+              <span className="text-slate-500">
+                Menunggu persetujuan tidak masuk kalender
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-7 gap-1 text-center">
@@ -481,10 +497,12 @@ export default function ClubCalendarModal({
               if (!c.day || !c.isoDate) {
                 return <div key={`empty-${idx}`} className="h-10 rounded-xl bg-transparent" />;
               }
-              const hasGreen = byDateMap.has(c.isoDate);
+              const dateItems = byDateMap.get(c.isoDate) || [];
+              const hasGreen = dateItems.some((it) => !it.isPendingApproval);
+              const hasPendingYellow = !hasGreen && dateItems.some((it) => Boolean(it.isPendingApproval));
               const dayInfo = getCalendarDayInfo(c.isoDate);
-              const isRed = !hasGreen && Boolean(dayInfo?.isRedDate);
-              const isIntlOnly = !hasGreen && Boolean(dayInfo && !dayInfo.isRedDate);
+              const isRed = !hasGreen && !hasPendingYellow && Boolean(dayInfo?.isRedDate);
+              const isIntlOnly = !hasGreen && !hasPendingYellow && Boolean(dayInfo && !dayInfo.isRedDate);
               const isSelected = selectedCalDate === c.isoDate;
               const isToday = todayIso === c.isoDate;
               return (
@@ -498,6 +516,10 @@ export default function ClubCalendarModal({
                       ? isSelected
                         ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 shadow-sm"
                         : "bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600 shadow-2xs"
+                      : hasPendingYellow
+                      ? isSelected
+                        ? "bg-amber-500 text-white border-amber-600 ring-2 ring-amber-300 shadow-sm"
+                        : "bg-amber-400 hover:bg-amber-500 text-amber-950 border-amber-500 shadow-2xs"
                       : isRed
                       ? isSelected
                         ? "bg-rose-600 text-white border-rose-700 ring-2 ring-rose-300 shadow-sm"
@@ -514,11 +536,13 @@ export default function ClubCalendarModal({
                   }`}
                 >
                   <span>{c.day}</span>
-                  {(hasGreen || isRed || isIntlOnly) && (
+                  {(hasGreen || hasPendingYellow || isRed || isIntlOnly) && (
                     <span
                       className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
                         hasGreen
                           ? isSelected ? "bg-white" : "bg-emerald-100"
+                          : hasPendingYellow
+                          ? isSelected ? "bg-white" : "bg-amber-900"
                           : isRed
                           ? isSelected ? "bg-white" : "bg-rose-100"
                           : "bg-amber-500"
@@ -575,20 +599,35 @@ export default function ClubCalendarModal({
               </p>
             ) : (
               <ul className="space-y-1.5">
-                {selectedSessions.map((si, i) => (
-                  <li
-                    key={`${si.date}-${i}`}
-                    className="bg-emerald-50/90 border border-emerald-200 rounded-xl px-3 py-2 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-1"
-                  >
-                    <div>
-                      <span className="font-bold">{si.label}</span>
-                      {si.placeText && <span className="text-emerald-800"> • {si.placeText}</span>}
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-700">
-                      {si.timeText ? `${si.timeText} • ` : ""}{si.source}
-                    </span>
-                  </li>
-                ))}
+                {selectedSessions.map((si, i) => {
+                  const isPending = Boolean(si.isPendingApproval);
+                  return (
+                    <li
+                      key={`${si.date}-${i}`}
+                      className={`rounded-xl px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1 border ${
+                        isPending
+                          ? "bg-amber-50/95 border-amber-300 text-amber-950"
+                          : "bg-emerald-50/90 border-emerald-200 text-emerald-950"
+                      }`}
+                    >
+                      <div>
+                        <span className="font-bold">{si.label}</span>
+                        {si.placeText && (
+                          <span className={isPending ? "text-amber-800" : "text-emerald-800"}>
+                            {" "}• {si.placeText}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`text-[11px] font-bold ${
+                          isPending ? "text-amber-700" : "text-emerald-700"
+                        }`}
+                      >
+                        {si.timeText ? `${si.timeText} • ` : ""}{si.source}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

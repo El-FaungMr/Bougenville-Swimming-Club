@@ -490,12 +490,18 @@ export default function AdminDashboardPage() {
       const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
       const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
 
+      const isPendingApproval = statusNorm === "pending_guardian";
       items.push({
         date: String(sess.date),
         label: `Latihan • ${studentName}`,
         timeText,
         placeText: placeParts.join(" • "),
-        source: statusNorm === "completed" ? "Sesi Selesai" : "Jadwal Terjadwal",
+        source: isPendingApproval
+          ? "Menunggu Persetujuan Wali"
+          : statusNorm === "completed"
+          ? "Sesi Selesai"
+          : "Jadwal Terjadwal",
+        isPendingApproval,
       });
     }
     return items;
@@ -1437,6 +1443,7 @@ export default function AdminDashboardPage() {
         onClose={() => setAdminCalendarOpen(false)}
         titleSubtitle="Semua Murid (Admin)"
         syncedItems={adminSyncedCalendarItems}
+        allowPendingSessions={true}
         testId="admin-calendar-modal"
       />
 
