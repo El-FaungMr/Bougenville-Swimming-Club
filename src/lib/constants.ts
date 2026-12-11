@@ -252,5 +252,4 @@ export function calculatePrivatePricing(ageInput: number, support: PrivateSuppor
   if (support.gentleAdaptation) selectedSupportLabels.push("Adaptasi Kenyamanan & Perhatian Medis Ringan (+Rp50.000)");
   if (support.intensiveSupport) selectedSupportLabels.push("Pendampingan Individual Intensif / Fokus & Ritme Khusus (+Rp100.000)");
   return { basePrice, ageGroupLabel, ageAdjustment, gentleAdaptationAmount, intensiveSupportAmount, totalPrice, formattedTotal: formatRupiah(totalPrice), selectedSupportLabels };
-};
 }

@@ -1427,7 +1427,7 @@ export default function AdminDashboardPage() {
           </div>
           <p className="text-xs text-slate-600 bg-brand-50 border border-brand-200 rounded-xl p-3">
             Sistem otomatis membuat/menghubungkan data wali berdasarkan nomor WhatsApp, menentukan program dari usia
-            (paket Private tetap Private), level dari kemampuan, kuota sesi dari paket (Reguler 3 â†’ 3, Reguler 4 â†’ 4,
+            (paket Private tetap Private), level dari kemampuan, kuota sesi dari paket (Reguler 4 → 4,
             Private â†’ 0), lalu mengubah status pendaftaran menjadi <strong>Diterima</strong>.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
