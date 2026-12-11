@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Edit, Loader2, Minus, Phone, Plus, PlusCircle, Search, Trash2, UserPlus } from "lucide-react";
+import { CheckCircle2, Edit, Loader2, Minus, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Trash2, UserPlus } from "lucide-react";
 import {
   GENDERS,
   STUDENT_LEVELS,
@@ -118,6 +118,82 @@ export default function StudentsTab({
   const [sessionBusy, setSessionBusy] = useState<string | null>(null);
   const [levelBusy, setLevelBusy] = useState<string | null>(null);
   const [studentProgressReports, setStudentProgressReports] = useState<ProgressReport[]>([]);
+  const [renewTarget, setRenewTarget] = useState<Student | null>(null);
+  const [renewMode, setRenewMode] = useState<"same" | "switch">("same");
+  const [renewProgram, setRenewProgram] = useState<"Private (1-on-1)" | "Reguler 4 Pertemuan">("Private (1-on-1)");
+  const [renewMethod, setRenewMethod] = useState<"qris" | "bank_transfer" | "cash">("cash");
+  const [renewPayStatus, setRenewPayStatus] = useState<"pending_verification" | "cash_pending" | "verified">("pending_verification");
+  const [renewNote, setRenewNote] = useState("");
+  const [renewSubmitting, setRenewSubmitting] = useState(false);
+  const [renewSuccessResult, setRenewSuccessResult] = useState<{
+    studentName: string;
+    guardianName: string;
+    guardianPhone: string;
+    newPortalToken: string;
+    program: string;
+    estimatedPrice: number;
+  } | null>(null);
+
+  const computeLatestPricePreview = (prog: string, age: number) => {
+    if (prog === "Reguler 4 Pertemuan") return 150000;
+    const a = Number.isFinite(age) && age >= 0 ? age : 6;
+    if (a < 4) return 300000;
+    if (a <= 11) return 250000;
+    if (a <= 17) return 350000;
+    return 450000;
+  };
+
+  const openRenewModal = (s: Student) => {
+    const defaultProg =
+      s.program === "Reguler 4 Pertemuan" ? "Reguler 4 Pertemuan" : "Private (1-on-1)";
+    setRenewTarget(s);
+    setRenewMode("same");
+    setRenewProgram(defaultProg);
+    setRenewMethod("cash");
+    setRenewPayStatus("cash_pending");
+    setRenewNote("");
+    setRenewSuccessResult(null);
+  };
+
+  const submitRenewal = async () => {
+    if (!renewTarget) return;
+    setRenewSubmitting(true);
+    try {
+      const selectedProg =
+        renewMode === "same"
+          ? renewTarget.program === "Reguler 4 Pertemuan"
+            ? "Reguler 4 Pertemuan"
+            : "Private (1-on-1)"
+          : renewProgram;
+
+      const res = await request<{
+        studentName: string;
+        guardianName: string;
+        guardianPhone: string;
+        newPortalToken: string;
+        program: string;
+        estimatedPrice: number;
+      }>("POST", `/api/admin/students/${renewTarget.id}/renew`, {
+        program: selectedProg,
+        paymentMethod: renewMethod,
+        paymentStatus: renewPayStatus,
+        adminNotes: renewNote,
+      });
+
+      if (!res.ok || !res.data) {
+        return notify("error", res.error || "Gagal memperpanjang paket murid.");
+      }
+
+      notify(
+        "success",
+        `Paket ${res.data.studentName} berhasil diperpanjang (+4 sesi) dan token wali baru diterbitkan.`
+      );
+      setRenewSuccessResult(res.data);
+      await reload("students", "guardians");
+    } finally {
+      setRenewSubmitting(false);
+    }
+  };
   const [loadingReports, setLoadingReports] = useState(false);
 
   useEffect(() => {
@@ -410,6 +486,16 @@ export default function StudentsTab({
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
+                  {s.remainingSessions <= 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openRenewModal(s)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition"
+                      data-testid="student-renew-package-button"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> Perpanjang Paket
+                    </button>
+                  )}
                   {g && (
                     <a href={waLink(g.phone)} target="_blank" rel="noopener noreferrer" className={btn.wa} data-testid="student-wa-link">
                       <Phone className="w-3.5 h-3.5" /> WA

@@ -99,6 +99,8 @@ export interface Guardian extends Timestamps {
   notes: string;
   /** Token akses unik untuk Parent Portal. */
   portalToken?: string;
+  /** Daftar seluruh token aktif (termasuk token periode sebelumnya agar link lama tetap bisa diakses). */
+  portalTokens?: string[];
   /** Status aktif akses Parent Portal. */
   portalEnabled?: boolean;
   /** Timestamp terakhir akses Parent Portal (ISO string). */

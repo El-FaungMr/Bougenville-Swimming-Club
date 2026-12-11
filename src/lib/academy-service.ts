@@ -1290,6 +1290,159 @@ export function maskPhone(phone: string): string {
   const end = national.slice(-4);
   return `${start}****${end}`;
 }
+export async function issueNewGuardianPortalTokenPreservingOld(
+  guardianId: string
+): Promise<{ portalToken: string; portalTokens: string[]; portalEnabled: boolean }> {
+  const db = requireDb();
+  const ref = db.collection(ACADEMY_COLLECTIONS.guardians).doc(guardianId);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new AcademyError(404, "Data wali tidak ditemukan.");
+  }
+  const data = snap.data() as Guardian;
+  const existingList = Array.isArray(data.portalTokens)
+    ? data.portalTokens.filter((t) => typeof t === "string" && t.trim().length > 0)
+    : [];
+  if (data.portalToken && data.portalToken.trim() && !existingList.includes(data.portalToken.trim())) {
+    existingList.push(data.portalToken.trim());
+  }
+
+  const newToken = crypto.randomBytes(16).toString("hex");
+  const updatedTokens = [...existingList, newToken];
+  const ts = nowIso();
+
+  await ref.update({
+    portalToken: newToken,
+    portalTokens: updatedTokens,
+    portalEnabled: true,
+    updatedAt: ts,
+  });
+
+  return {
+    portalToken: newToken,
+    portalTokens: updatedTokens,
+    portalEnabled: true,
+  };
+}
+
+export function calculateLatestPackagePrice(program: string, age: number): number {
+  if (program === "Reguler 4 Pertemuan" || program === "reguler-4") {
+    return 150000;
+  }
+  const safeAge = Number.isFinite(age) && age >= 0 ? age : 6;
+  if (safeAge < 4) return 300000;
+  if (safeAge <= 11) return 250000;
+  if (safeAge <= 17) return 350000;
+  return 450000;
+}
+
+export async function renewStudentPackage(input: {
+  studentId: string;
+  program: "Private (1-on-1)" | "Reguler 4 Pertemuan";
+  paymentMethod: "qris" | "bank_transfer" | "cash";
+  selectedBankName?: string;
+  paymentStatus?: "pending_verification" | "cash_pending" | "verified";
+  adminNotes?: string;
+}): Promise<{
+  studentId: string;
+  studentName: string;
+  guardianId: string;
+  guardianName: string;
+  guardianPhone: string;
+  newPortalToken: string;
+  program: "Private (1-on-1)" | "Reguler 4 Pertemuan";
+  estimatedPrice: number;
+  remainingSessions: number;
+  registrationId: string;
+}> {
+  const db = requireDb();
+  const studentRef = db.collection(ACADEMY_COLLECTIONS.students).doc(input.studentId);
+  const studentSnap = await studentRef.get();
+  if (!studentSnap.exists) {
+    throw new AcademyError(404, "Data murid tidak ditemukan.");
+  }
+  const student = studentSnap.data() as Student;
+  const currentRem = Number(student.remainingSessions || 0);
+  if (currentRem > 0) {
+    throw new AcademyError(
+      400,
+      `Sisa sesi murid masih ${currentRem} pertemuan. Tombol perpanjang paket hanya dapat digunakan setelah sesi habis (0).`
+    );
+  }
+
+  const guardianSnap = await db.collection(ACADEMY_COLLECTIONS.guardians).doc(student.guardianId).get();
+  if (!guardianSnap.exists) {
+    throw new AcademyError(404, "Data orang tua / wali murid tidak ditemukan.");
+  }
+  const guardian = guardianSnap.data() as Guardian;
+
+  const estimatedPrice = calculateLatestPackagePrice(input.program, Number(student.age || 6));
+  const addedSessions = 4;
+  const newRemainingSessions = currentRem + addedSessions;
+  const ts = nowIso();
+
+  const tokenResult = await issueNewGuardianPortalTokenPreservingOld(guardian.id);
+
+  await studentRef.update({
+    program: input.program,
+    status: "active",
+    remainingSessions: newRemainingSessions,
+    estimatedPrice,
+    updatedAt: ts,
+  });
+
+  const regCode = `BSC-RNW-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+  const programSlug = input.program === "Reguler 4 Pertemuan" ? "reguler-4" : "private";
+  const defaultPayStatus =
+    input.paymentStatus || (input.paymentMethod === "cash" ? "cash_pending" : "pending_verification");
+
+  const regPayload: Record<string, any> = {
+    id: regCode,
+    fullName: student.fullName,
+    nickname: student.nickname || "",
+    birthDate: student.birthDate || "",
+    age: Number(student.age || 0),
+    gender: student.gender || "unspecified",
+    parentName: guardian.fullName,
+    whatsapp: guardian.phone,
+    email: guardian.email || "",
+    address: guardian.address || "",
+    program: programSlug,
+    programLabel: input.program,
+    estimatedPrice,
+    priceDisplay: `Rp ${estimatedPrice.toLocaleString("id-ID")} (4 Pertemuan)`,
+    paymentMethod: input.paymentMethod,
+    selectedBankName: input.selectedBankName || "",
+    paymentStatus: defaultPayStatus,
+    ...(defaultPayStatus === "verified" ? { paymentVerifiedAt: ts } : {}),
+    status: "approved",
+    source: "renewal",
+    isRenewal: true,
+    studentId: student.id,
+    guardianId: guardian.id,
+    adminNotes:
+      (input.adminNotes || "").trim() ||
+      `Perpanjangan Paket 4 Pertemuan (${input.program}) via Admin - Token wali baru diterbitkan`,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  await db.collection("registrations").doc(regCode).set(regPayload);
+
+  return {
+    studentId: student.id,
+    studentName: student.fullName,
+    guardianId: guardian.id,
+    guardianName: guardian.fullName,
+    guardianPhone: guardian.phone,
+    newPortalToken: tokenResult.portalToken,
+    program: input.program,
+    estimatedPrice,
+    remainingSessions: newRemainingSessions,
+    registrationId: regCode,
+  };
+}
+
 export async function ensureGuardianPortalToken(guardianId: string): Promise<{ portalToken: string; portalEnabled: boolean }> {
   const db = requireDb();
   const ref = db.collection(ACADEMY_COLLECTIONS.guardians).doc(guardianId);
