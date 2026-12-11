@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -27,7 +27,7 @@ interface Props {
   registrations: RegistrationRecord[];
   getAuthToken: () => Promise<string | null>;
   onRefreshRegistrations: () => Promise<void>;
-  notify: (type: "success" | "error" | "info", message: string) => void;
+  notify: (type: "success" | "error", message: string) => void;
 }
 
 function formatIdr(amount: number): string {
@@ -285,7 +285,7 @@ export default function FinancePaymentsTab({
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
             <span className="text-xs font-bold text-slate-700 block">Rincian Metode Bayar (Lunas)</span>
             <span className="text-[11px] text-slate-600 mt-1 block">
-              QRIS: <strong>{formatIdr(monthlyStats.qrisTotal)}</strong> • Bank: <strong>{formatIdr(monthlyStats.bankTotal)}</strong>
+              QRIS: <strong>{formatIdr(monthlyStats.qrisTotal)}</strong> â€¢ Bank: <strong>{formatIdr(monthlyStats.bankTotal)}</strong>
             </span>
             <span className="text-[11px] text-slate-600 block">
               Tunai / Cash: <strong>{formatIdr(monthlyStats.cashTotal)}</strong>
@@ -519,14 +519,14 @@ export default function FinancePaymentsTab({
                         {rec.id}
                       </span>
                       <span className="font-extrabold text-sm text-slate-900">{rec.fullName}</span>
-                      <span className="text-xs font-bold text-slate-600">• {rec.programTitle}</span>
+                      <span className="text-xs font-bold text-slate-600">â€¢ {rec.programTitle}</span>
                       <span className="text-xs font-extrabold text-brand-800">{formatIdr(amount)}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span>Metode: <strong className="text-slate-700">{methodLabel}</strong></span>
-                      <span>• Wali: {rec.parentName}</span>
+                      <span>â€¢ Wali: {rec.parentName}</span>
                       <span>
-                        • Status:{" "}
+                        â€¢ Status:{" "}
                         {pStatus === "verified" ? (
                           <strong className="text-emerald-700">Lunas (Terverifikasi)</strong>
                         ) : pStatus === "cash_pending" ? (
@@ -580,7 +580,7 @@ export default function FinancePaymentsTab({
 
       {proofPreview && (
         <Modal
-          title={`Bukti Pembayaran — ${proofPreview.fullName} (${proofPreview.id})`}
+          title={`Bukti Pembayaran â€” ${proofPreview.fullName} (${proofPreview.id})`}
           onClose={() => setProofPreview(null)}
           footer={
             <>
