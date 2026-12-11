@@ -10,7 +10,7 @@ export interface RegistrationInput {
   gender?: "male" | "female";
   parentName: string;
   parentWhatsapp: string;
-  program: "reguler-3" | "reguler-4" | "private";
+  program: "reguler-4" | "private";
   swimmingLevel: "pemula" | "menengah" | "mahir";
   preferredSchedule: string;
   gentleAdaptation?: boolean;

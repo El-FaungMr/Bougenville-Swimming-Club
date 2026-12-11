@@ -361,7 +361,7 @@ export default function HomePage() {
               Geser ke kanan &rarr;
             </span>
           </div>
-          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-3 gap-4 sm:gap-6">
+          <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid-cols-2 max-w-4xl mx-auto gap-4 sm:gap-6">
             {PROGRAMS.map((program) => {
               const isPrivate = program.id === "private";
               return (

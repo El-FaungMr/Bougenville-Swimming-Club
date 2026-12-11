@@ -14,7 +14,7 @@ export const CLUB_INFO = {
 } as const;
 
 export interface ProgramItem {
-  id: "reguler-3" | "reguler-4" | "private";
+  id: "reguler-4" | "private";
   title: string;
   badge?: string;
   priceDisplay: string;
@@ -33,44 +33,23 @@ export interface ProgramItem {
 
 export const PROGRAMS: ProgramItem[] = [
   {
-    id: "reguler-3",
-    title: "Reguler 3 Pertemuan",
-    priceDisplay: "Rp160.000",
-    priceNote: "per paket (3x sesi)",
-    isCustomPrice: false,
-    exactPrice: 160000,
-    sessions: "3 Pertemuan",
-    duration: "60 menit per sesi latihan",
-    ratio: "Kelompok kecil terarah (maks. 3–5 anak)",
-    ticketPolicy: "Jasa kepelatihan resmi (tiket masuk kolam renang menyesuaikan lokasi)",
-    description: "Cocok untuk pengenalan dasar air, latihan rutin awal, serta penyesuaian teknik renang secara bertahap.",
-    features: [
-      "3 kali pertemuan latihan terstruktur",
-      "Durasi efektif 60 menit per sesi pertemuan",
-      "Kelompok kecil terarah agar perhatian pelatih tetap maksimal",
-      "Fokus water safety, adaptasi air & pernapasan dasar",
-      "Jadwal disepakati fleksibel via appointment admin",
-      "Biaya paket jasa kepelatihan (HTM kolam mengikuti lokasi)",
-    ],
-  },
-  {
     id: "reguler-4",
     title: "Reguler 4 Pertemuan",
     badge: "Paling Populer",
-    priceDisplay: "Rp200.000",
+    priceDisplay: "Rp150.000",
     priceNote: "per paket (4x sesi)",
     isCustomPrice: false,
-    exactPrice: 200000,
+    exactPrice: 150000,
     sessions: "4 Pertemuan",
     duration: "60 menit per sesi latihan",
     ratio: "Kelompok kecil terarah (maks. 3–5 anak)",
     ticketPolicy: "Jasa kepelatihan resmi (tiket masuk kolam renang menyesuaikan lokasi)",
-    description: "Paket ideal untuk membangun konsistensi latihan bulanan, menyempurnakan kayuhan, dan meningkatkan stamina.",
+    description: "Paket ideal untuk pengenalan dasar air, membangun konsistensi latihan bulanan, serta menyempurnakan teknik renang secara bertahap.",
     features: [
-      "4 kali pertemuan latihan terjadwal intensif",
+      "4 kali pertemuan latihan terjadwal terstruktur",
       "Durasi efektif 60 menit per sesi pertemuan",
-      "Kelompok kecil terarah agar pantauan teknik selalu optimal",
-      "Penyempurnaan kayuhan gaya dada/bebas & koordinasi gerak",
+      "Kelompok kecil terarah agar perhatian pelatih tetap optimal",
+      "Fokus water safety, adaptasi air, pernapasan & teknik gaya renang",
       "Evaluasi perkembangan renang anak secara berkala",
       "Biaya paket jasa kepelatihan (HTM kolam mengikuti lokasi)",
     ],
@@ -79,21 +58,21 @@ export const PROGRAMS: ProgramItem[] = [
     id: "private",
     title: "Private (1-on-1)",
     badge: "Eksklusif & Cepat Bisa",
-    priceDisplay: "Rp300.000 - Rp500.000",
-    priceNote: "harga final dikonfirmasi admin berdasarkan usia & kemampuan",
+    priceDisplay: "Rp250.000 - Rp450.000",
+    priceNote: "tarif dasar mulai Rp250.000 (dihitung sesuai usia & kebutuhan pendampingan)",
     isCustomPrice: true,
-    minPrice: 300000,
-    maxPrice: 500000,
+    minPrice: 250000,
+    maxPrice: 450000,
     sessions: "4 Pertemuan",
     duration: "60 menit intensif per sesi",
     ratio: "1 Atlet : 1 Pelatih Khusus",
     ticketPolicy: "Jasa kepelatihan privat (tiket masuk kolam renang menyesuaikan lokasi)",
-    description: "Pendampingan intensif satu pelatih satu murid. Sangat efektif untuk fobia air, akselerasi teknik, maupun kebutuhan terapi khusus.",
+    description: "Pendampingan intensif satu pelatih satu murid. Sangat efektif untuk fobia air, akselerasi teknik, maupun kebutuhan pendampingan khusus.",
     features: [
       "1 Pelatih eksklusif fokus penuh pada 1 murid",
       "Durasi 60 menit intensif personal per sesi pertemuan",
-      "Pendekatan psikologis ramah anak (sangat ideal untuk trauma air)",
-      "Estimasi harga Rp300.000–Rp350.000 dikonfirmasi admin sesuai usia & asesmen",
+      "Pendekatan psikologis ramah anak (sangat ideal untuk adaptasi awal di air)",
+      "Tarif dasar mulai Rp250.000 (usia 3–5 tahun menjadi Rp300.000 sesuai tingkat pendampingan)",
       "Penetapan waktu & hari latihan paling fleksibel",
       "Biaya paket jasa kepelatihan (HTM kolam mengikuti lokasi)",
     ],
@@ -249,7 +228,6 @@ export function getAgeCategoryFromAge(age: number): AutoAgeProgram {
 }
 
 export function getPackageDefaultSessions(programId: string): number {
-  if (programId === "reguler-3") return 3;
   if (programId === "reguler-4") return 4;
   return 4;
 }
@@ -257,13 +235,16 @@ export interface PrivateSupportSelection { gentleAdaptation: boolean; intensiveS
 export interface PrivatePricingBreakdown { basePrice: number; ageGroupLabel: string; ageAdjustment: number; gentleAdaptationAmount: number; intensiveSupportAmount: number; totalPrice: number; formattedTotal: string; selectedSupportLabels: string[]; }
 export function formatRupiah(amount: number): string { return "Rp" + Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 export function calculatePrivatePricing(ageInput: number, support: PrivateSupportSelection = { gentleAdaptation: false, intensiveSupport: false }): PrivatePricingBreakdown {
-  const age = Number.isFinite(ageInput) && ageInput > 0 ? Math.round(ageInput) : 7;
-  const basePrice = 300000;
-  let ageGroupLabel = "Dewasa (18 tahun ke atas)";
+  const hasValidAge = Number.isFinite(ageInput) && ageInput > 0;
+  const age = hasValidAge ? Math.round(ageInput) : 0;
+  const basePrice = 250000;
+  let ageGroupLabel = hasValidAge ? "Dewasa (18 tahun ke atas)" : "Tarif Dasar Awal (Isi tanggal lahir)";
   let ageAdjustment = 0;
-  if (age <= 5) { ageGroupLabel = "Usia Dini / Balita (5 tahun ke bawah)"; ageAdjustment = 50000; }
-  else if (age <= 12) { ageGroupLabel = "Anak (6-12 tahun)"; ageAdjustment = 35000; }
-  else if (age <= 17) { ageGroupLabel = "Remaja (13-17 tahun)"; ageAdjustment = 20000; }
+  if (hasValidAge) {
+    if (age <= 5) { ageGroupLabel = "Usia Dini / Balita (3-5 tahun)"; ageAdjustment = 50000; }
+    else if (age <= 12) { ageGroupLabel = "Anak (6-12 tahun)"; ageAdjustment = 35000; }
+    else if (age <= 17) { ageGroupLabel = "Remaja (13-17 tahun)"; ageAdjustment = 20000; }
+  }
   const gentleAdaptationAmount = support.gentleAdaptation ? 50000 : 0;
   const intensiveSupportAmount = support.intensiveSupport ? 100000 : 0;
   const totalPrice = basePrice + ageAdjustment + gentleAdaptationAmount + intensiveSupportAmount;
@@ -271,4 +252,5 @@ export function calculatePrivatePricing(ageInput: number, support: PrivateSuppor
   if (support.gentleAdaptation) selectedSupportLabels.push("Adaptasi Kenyamanan & Perhatian Medis Ringan (+Rp50.000)");
   if (support.intensiveSupport) selectedSupportLabels.push("Pendampingan Individual Intensif / Fokus & Ritme Khusus (+Rp100.000)");
   return { basePrice, ageGroupLabel, ageAdjustment, gentleAdaptationAmount, intensiveSupportAmount, totalPrice, formattedTotal: formatRupiah(totalPrice), selectedSupportLabels };
+};
 }

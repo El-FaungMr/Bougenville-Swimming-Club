@@ -15,7 +15,7 @@ import {
 export const metadata: Metadata = {
   title: "Program & Harga",
   description:
-    "Daftar program latihan renang dan biaya resmi Bougenville Swimming Club. Reguler 3 pertemuan Rp160.000, Reguler 4 pertemuan Rp200.000, dan Kelas Private Rp300.000-Rp350.000.",
+    "Daftar program latihan renang dan biaya resmi Bougenville Swimming Club. Reguler 4 pertemuan Rp150.000 dan Kelas Private 1-on-1 mulai Rp250.000.",
 };
 
 export default function ProgramPage() {
@@ -44,7 +44,7 @@ export default function ProgramPage() {
             Geser ke kanan &rarr;
           </span>
         </div>
-        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid md:grid-cols-3 gap-8">
+        <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory bsc-horizontal-track pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid-cols-2 max-w-4xl mx-auto gap-8">
           {PROGRAMS.map((program) => (
             <div
               key={program.id}
@@ -144,7 +144,7 @@ export default function ProgramPage() {
                   <strong>Sistem Penjadwalan:</strong> Tidak ada jadwal baku yang kaku. Seluruh hari dan jam latihan disepakati via appointment bersama admin klub untuk menyesuaikan ketersediaan waktu atlet serta fasilitas kolam.
                 </li>
                 <li>
-                  <strong>Harga Kelas Private (Rp300.000 - Rp500.000):</strong> Ditentukan langsung oleh admin klub setelah berkonsultasi mengenai usia atlet, latar belakang kondisi fisik, dan tingkat penguasaan air saat ini. Kami tidak menggunakan sistem otomatisasi harga tanpa kesepakatan transparan terlebih dahulu.
+                  <strong>Harga Kelas Private (Mulai Rp250.000 - Rp450.000):</strong> Tarif dasar dimulai dari Rp250.000 untuk 4 pertemuan, dengan penyesuaian otomatis berdasarkan kategori usia anak (misalnya usia 3–5 tahun menjadi Rp300.000 karena pendampingan keselamatan air lebih intensif) serta opsi pendampingan khusus sesuai kebutuhan.
                 </li>
                 <li>
                   <strong>Tiket Masuk Kolam Renang (HTM):</strong> Biaya paket merupakan jasa kepelatihan resmi profesional. Tiket masuk kolam renang dibayarkan sesuai tarif reguler kolam renang mitra yang disepakati di area Karawang (misal: Wonderland Galuh Mas atau kolam terdekat).
@@ -177,7 +177,7 @@ export default function ProgramPage() {
                 Bagaimana jika anak belum pernah masuk kolam dalam sama sekali?
               </h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Sangat disarankan mengambil paket <strong>Reguler 3 Pertemuan</strong> atau <strong>Private</strong>. Kami akan mendampingi di kolam dangkal terlebih dahulu hingga anak merasa aman dan percaya diri.
+                Sangat disarankan mengambil paket <strong>Reguler 4 Pertemuan</strong> atau <strong>Private (1-on-1)</strong>. Kami akan mendampingi di kolam dangkal terlebih dahulu hingga anak merasa aman dan percaya diri.
               </p>
             </div>
 

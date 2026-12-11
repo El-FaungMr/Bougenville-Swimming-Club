@@ -77,9 +77,9 @@ export default function RegistrationForm() {
     gender: undefined,
     parentName: "",
     parentWhatsapp: "",
-    program: (["reguler-3", "reguler-4", "private"].includes(initialProgram)
+    program: (["reguler-4", "private"].includes(initialProgram)
       ? initialProgram
-      : "reguler-4") as "reguler-3" | "reguler-4" | "private",
+      : "reguler-4") as "reguler-4" | "private",
     swimmingLevel: "pemula",
     preferredSchedule: "",
     notes: "",
@@ -95,10 +95,10 @@ export default function RegistrationForm() {
 
   useEffect(() => {
     const p = searchParams.get("program");
-    if (p && ["reguler-3", "reguler-4", "private"].includes(p)) {
+    if (p && ["reguler-4", "private"].includes(p)) {
       setFormData((prev) => ({
         ...prev,
-        program: p as "reguler-3" | "reguler-4" | "private",
+        program: p as "reguler-4" | "private",
       }));
     }
   }, [searchParams]);
@@ -117,7 +117,7 @@ export default function RegistrationForm() {
     });
   };
 
-  const selectedProgramObj = PROGRAMS.find((p) => p.id === formData.program) || PROGRAMS[1];
+  const selectedProgramObj = PROGRAMS.find((p) => p.id === formData.program) || PROGRAMS[0];
   const computedExactAge = formData.birthDate ? calculateExactAgeYears(formData.birthDate) : null;
   const isUnderMinimumAge = Boolean(
     (formData.birthDate && computedExactAge !== null && computedExactAge < 3) ||
@@ -129,7 +129,7 @@ export default function RegistrationForm() {
   const isPrivateProgram = formData.program === "private" || formData.serviceType === "private";
   const autoAgeGroup = getAgeGroupLabel(Number(formData.age) || null, formData.birthDate);
   const initialAssessmentStatus = "Menunggu Asesmen Pelatih";
-  const privatePricing = calculatePrivatePricing(Number(formData.age) || 7, {
+  const privatePricing = calculatePrivatePricing(formData.birthDate ? Number(formData.age) : 0, {
     gentleAdaptation,
     intensiveSupport,
   });
@@ -607,13 +607,13 @@ export default function RegistrationForm() {
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
               Pilihan Paket Latihan <span className="text-rose-500">*</span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {PROGRAMS.map((prog) => {
                 const isSelected = formData.program === prog.id;
                 const cardPrice =
                   prog.id === "private" ? privatePricing.formattedTotal : prog.priceDisplay;
                 const cardSubtitle =
-                  prog.id === "private" ? "4 Pertemuan - Otomatis" : prog.sessions;
+                  prog.id === "private" ? (formData.birthDate ? "4 Pertemuan - Otomatis" : "4 Pertemuan - Mulai Rp250.000") : prog.sessions;
                 return (
                   <button
                     key={prog.id}
@@ -645,7 +645,7 @@ export default function RegistrationForm() {
                     Kalkulator Otomatis Private 1-on-1 (4 Pertemuan - Di Luar Tiket Kolam)
                   </p>
                   <p className="text-xs text-slate-600">
-                    Tarif dasar mulai <strong>Rp300.000</strong>. Penyesuaian usia dihitung otomatis (usia lebih kecil mendapat pendampingan keselamatan air lebih intensif), dan pilihan pendampingan dapat dipilih sesuai kenyamanan belajar anak.
+                    Tarif dasar mulai <strong>Rp250.000</strong>. Penyesuaian usia dihitung otomatis setelah tanggal lahir diisi (misalnya usia 3–5 tahun menjadi Rp300.000 karena pendampingan keselamatan air lebih intensif), dan pilihan pendampingan dapat dipilih sesuai kenyamanan belajar anak.
                   </p>
                 </div>
               </div>

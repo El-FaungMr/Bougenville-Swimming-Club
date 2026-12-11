@@ -245,7 +245,6 @@ export default function AktivasiWaliPage() {
                 <label className="block text-xs font-semibold text-slate-700">Program / Paket</label>
                 <select value={s.program} onChange={e => updateS(i, "program", e.target.value)} className="w-full p-2 border rounded text-sm">
                   <option value="Private (1-on-1)">Private (1-on-1)</option>
-                  <option value="Reguler 3 Pertemuan">Reguler 3 Pertemuan</option>
                   <option value="Reguler 4 Pertemuan">Reguler 4 Pertemuan</option>
                 </select>
               </div>

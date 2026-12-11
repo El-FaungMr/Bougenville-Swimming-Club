@@ -247,7 +247,7 @@ export async function POST(request: NextRequest) {
       const serverTimestamp = new Date().toISOString();
 
       const computedPrivatePricing = selectedProgram.id === "private"
-      ? calculatePrivatePricing(Number(body.age) || 7, {
+      ? calculatePrivatePricing(Number(body.age) || 0, {
           gentleAdaptation: gentleAdaptation === true,
           intensiveSupport: intensiveSupport === true,
         })

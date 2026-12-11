@@ -17,7 +17,6 @@ import {
 
 const SERVICE_PROGRAM_OPTIONS = [
   "Private (1-on-1)",
-  "Reguler 3 Pertemuan",
   "Reguler 4 Pertemuan",
 ] as const;
 

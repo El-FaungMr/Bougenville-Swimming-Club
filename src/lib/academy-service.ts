@@ -491,7 +491,6 @@ export async function deleteEntity<E extends AcademyEntity>(
 export function programFromRegistration(regProgram: string, _age?: number): StudentProgram {
   const norm = (regProgram || "").trim().toLowerCase();
   if (norm.includes("private")) return "Private (1-on-1)";
-  if (norm.includes("3")) return "Reguler 3 Pertemuan";
   return "Reguler 4 Pertemuan";
 }
 
@@ -501,7 +500,7 @@ const LEVEL_MAP: Record<string, StudentLevel> = {
   mahir: "Advanced / Achievement Program",
 };
 
-const SESSIONS_BY_PACKAGE: Record<string, number> = { "reguler-3": 3, "reguler-4": 4, private: 4 };
+const SESSIONS_BY_PACKAGE: Record<string, number> = { "reguler-4": 4, private: 4 };
 
 export interface ConvertOptions {
   nickname?: string;
