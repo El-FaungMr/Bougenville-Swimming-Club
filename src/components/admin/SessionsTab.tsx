@@ -9,6 +9,7 @@ import {
   Clock,
   Edit,
   Loader2,
+  Lock,
   MapPin,
   MessageCircle,
   PlusCircle,
@@ -19,7 +20,6 @@ import {
 } from "lucide-react";
 import {
   PROGRESS_SKILLS,
-  SESSION_PROGRAMS,
   SESSION_STATUSES,
   type AttendanceRecord,
   type AttendanceStatus,
@@ -96,6 +96,31 @@ function getMaxParticipantsForProgram(program: string): number {
   if (program.toLowerCase().includes("private")) return 1;
   if (program.toLowerCase().includes("reguler")) return 4;
   return 10;
+}
+
+type OfficialProgram = "Reguler 4 Pertemuan" | "Private (1-on-1)";
+const OFFICIAL_PROGRAMS: readonly OfficialProgram[] = [
+  "Reguler 4 Pertemuan",
+  "Private (1-on-1)",
+];
+
+function normalizeStudentProgram(program?: string | null): OfficialProgram {
+  return (program || "").trim().toLowerCase().includes("private")
+    ? "Private (1-on-1)"
+    : "Reguler 4 Pertemuan";
+}
+
+function matchesProgramFilter(studentProgram: string | undefined, filterProgram: string): boolean {
+  if (filterProgram === "all") return true;
+  const normFilter = filterProgram.toLowerCase();
+  const normStudent = (studentProgram || "").trim().toLowerCase();
+  if (normFilter.includes("private")) {
+    return normStudent.includes("private");
+  }
+  if (normFilter.includes("reguler")) {
+    return normStudent.includes("reguler");
+  }
+  return normStudent === normFilter;
 }
 
 function getAgeBracketLabel(age: number): string {
@@ -238,6 +263,7 @@ export default function SessionsTab({
   const [pickerLevel, setPickerLevel] = useState<string>("all");
   const [pickerAgeGroup, setPickerAgeGroup] = useState<string>("all");
   const [pickerProgram, setPickerProgram] = useState("all");
+  const [lockedProgramFilter, setLockedProgramFilter] = useState<OfficialProgram | null>(null);
   const [deleting, setDeleting] = useState<TrainingSession | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -347,9 +373,12 @@ export default function SessionsTab({
 
   const pickable = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase();
+    const effectiveProgramFilter = lockedProgramFilter ?? pickerProgram;
     return students.filter((s) => {
       if (s.status !== "active" && !form?.studentIds.includes(s.id)) return false;
-      if (pickerProgram !== "all" && s.program !== pickerProgram) return false;
+      if (effectiveProgramFilter !== "all" && !matchesProgramFilter(s.program, effectiveProgramFilter)) {
+        return false;
+      }
       if ((groupMode === "level" || groupMode === "both") && pickerLevel !== "all") {
         if ((s.level || "Belum Ditentukan") !== pickerLevel) return false;
       }
@@ -359,32 +388,54 @@ export default function SessionsTab({
       if (!q) return true;
       return s.fullName.toLowerCase().includes(q);
     });
-  }, [students, pickerQuery, pickerProgram, groupMode, pickerLevel, pickerAgeGroup, form?.studentIds]);
+  }, [students, pickerQuery, pickerProgram, lockedProgramFilter, groupMode, pickerLevel, pickerAgeGroup, form?.studentIds]);
 
   const openForm = (target: "new" | TrainingSession, presetStudentId?: string) => {
     setFormError(null);
     setPickerQuery("");
-    setPickerProgram("all");
     setGroupMode("level");
     setPickerLevel("all");
     setPickerAgeGroup("all");
     if (target === "new") {
       const presetStudent = presetStudentId ? studentById.get(presetStudentId) : undefined;
-      const defaultProgram = presetStudent?.program || "Reguler 4 Pertemuan";
-      setEditing("new");
-      setForm({
-        title: "",
-        date: todayLocal(),
-        startTime: "08:00",
-        endTime: addMinutesToTime("08:00", getDurationForProgram(defaultProgram)),
-        locationId: locations.find((l) => l.isActive)?.id || "",
-        coachId: coaches.find((c) => c.isActive)?.id || "",
-        program: defaultProgram as TrainingSession["program"],
-        status: "pending_guardian",
-        notes: "",
-        studentIds: presetStudentId && (studentById.get(presetStudentId)?.remainingSessions ?? 0) > 0 ? [presetStudentId] : [],
-      });
+      if (presetStudent) {
+        const lockedProgram = normalizeStudentProgram(presetStudent.program);
+        setLockedProgramFilter(lockedProgram);
+        setPickerProgram(lockedProgram);
+        setEditing("new");
+        setForm({
+          title: "",
+          date: todayLocal(),
+          startTime: "08:00",
+          endTime: addMinutesToTime("08:00", getDurationForProgram(lockedProgram)),
+          locationId: locations.find((l) => l.isActive)?.id || "",
+          coachId: coaches.find((c) => c.isActive)?.id || "",
+          program: lockedProgram as TrainingSession["program"],
+          status: "pending_guardian",
+          notes: "",
+          studentIds: (presetStudent.remainingSessions ?? 0) > 0 ? [presetStudent.id] : [],
+        });
+      } else {
+        const defaultProgram: OfficialProgram = "Reguler 4 Pertemuan";
+        setLockedProgramFilter(null);
+        setPickerProgram("all");
+        setEditing("new");
+        setForm({
+          title: "",
+          date: todayLocal(),
+          startTime: "08:00",
+          endTime: addMinutesToTime("08:00", getDurationForProgram(defaultProgram)),
+          locationId: locations.find((l) => l.isActive)?.id || "",
+          coachId: coaches.find((c) => c.isActive)?.id || "",
+          program: defaultProgram as TrainingSession["program"],
+          status: "pending_guardian",
+          notes: "",
+          studentIds: [],
+        });
+      }
     } else {
+      setLockedProgramFilter(null);
+      setPickerProgram("all");
       setEditing(target);
       setForm({
         title: target.title,
@@ -393,7 +444,7 @@ export default function SessionsTab({
         endTime: target.endTime,
         locationId: target.locationId,
         coachId: target.coachId,
-        program: target.program,
+        program: normalizeStudentProgram(target.program),
         status: target.status,
         notes: target.notes || "",
         studentIds: [...target.studentIds],
@@ -431,6 +482,7 @@ export default function SessionsTab({
     setSaving(false);
     if (!res.ok) return setFormError(res.error || "Gagal menyimpan jadwal.");
     setEditing(null);
+    setLockedProgramFilter(null);
     notify("success", isNew ? "Jadwal latihan dibuat." : "Perubahan jadwal disimpan.");
     if (isNew && res.data && res.data.studentIds.length > 0) {
       setFollowUpSession(res.data);
@@ -876,11 +928,24 @@ return (
       {editing && form && (
         <Modal
           title={editing === "new" ? "Buat Jadwal Latihan" : `Edit Jadwal — ${editing.title}`}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            setEditing(null);
+            setLockedProgramFilter(null);
+          }}
           testId="session-form-modal"
           footer={
             <>
-              <button type="button" className={btn.secondary} onClick={() => setEditing(null)} disabled={saving}>Batal</button>
+              <button
+                type="button"
+                className={btn.secondary}
+                onClick={() => {
+                  setEditing(null);
+                  setLockedProgramFilter(null);
+                }}
+                disabled={saving}
+              >
+                Batal
+              </button>
               <button type="button" className={btn.primary} onClick={save} disabled={saving} data-testid="session-form-submit-button">
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />} Simpan
               </button>
@@ -921,9 +986,11 @@ return (
             </Field>
             <Field label="Program" required>
               <select
-                className={inputClass}
+                className={`${inputClass} ${lockedProgramFilter ? "bg-slate-100 text-slate-700 cursor-not-allowed" : ""}`}
                 value={form.program}
+                disabled={Boolean(lockedProgramFilter)}
                 onChange={(e) => {
+                  if (lockedProgramFilter) return;
                   const nextProgram = e.target.value as TrainingSession["program"];
                   const maxCap = getMaxParticipantsForProgram(nextProgram);
                   setForm((prev) => {
@@ -941,9 +1008,9 @@ return (
                 }}
                 data-testid="session-form-program-select"
               >
-                {SESSION_PROGRAMS.map((p) => (
+                {(lockedProgramFilter ? [lockedProgramFilter] : OFFICIAL_PROGRAMS).map((p) => (
                   <option key={p} value={p}>
-                    {p} {p.toLowerCase().includes("reguler") ? "(90 Menit • Maks. 4 Murid)" : p.toLowerCase().includes("private") ? "(60 Menit • 1 Murid)" : ""}
+                    {p} {p.toLowerCase().includes("reguler") ? "(90 Menit • Maks. 4 Murid)" : "(60 Menit • 1 Murid)"}
                   </option>
                 ))}
               </select>
@@ -1025,15 +1092,39 @@ return (
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
+            {lockedProgramFilter && (
+              <div
+                className="rounded-xl bg-brand-50/80 border border-brand-200 px-3 py-2 text-[11px] font-semibold text-brand-800 flex items-center gap-2"
+                data-testid="session-form-program-context-notice"
+              >
+                <Lock className="w-3.5 h-3.5 shrink-0 text-brand-600" />
+                <span>
+                  Daftar peserta difilter khusus program <strong>{lockedProgramFilter}</strong> sesuai kartu siswa yang dipilih.
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input className={`${inputClass} pl-9`} placeholder="Cari murid..." value={pickerQuery} onChange={(e) => setPickerQuery(e.target.value)} data-testid="session-form-student-search" />
               </div>
-              <select className={inputClass} value={pickerProgram} onChange={(e) => setPickerProgram(e.target.value)} data-testid="session-form-student-program-filter">
-                <option value="all">Semua Program</option>
-                {SESSION_PROGRAMS.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
+              {lockedProgramFilter ? (
+                <div
+                  className="flex items-center gap-2 rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"
+                  data-testid="session-form-student-program-locked"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                  <span className="truncate">Khusus: {lockedProgramFilter}</span>
+                </div>
+              ) : (
+                <select className={inputClass} value={pickerProgram} onChange={(e) => setPickerProgram(e.target.value)} data-testid="session-form-student-program-filter">
+                  <option value="all">Semua Program</option>
+                  {OFFICIAL_PROGRAMS.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              )}
             </div>
             <ul className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-100">
               {pickable.length === 0 && <li className="p-3 text-xs text-slate-500 text-center">Tidak ada murid aktif yang cocok.</li>}
