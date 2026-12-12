@@ -58,7 +58,7 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
   <title>Invoice ${escapeHtml(inv.invoiceNumber)} - ${escapeHtml(inv.fullName)} - Bougenville Swimming Club</title>
   <style>
     * { box-sizing: border-box; }
-    html, body { width: 680px; max-width: 680px; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 16px 18px; background: #ffffff; line-height: 1.42; }
+    html, body { width: 595px; max-width: 595px; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 12px 14px; background: #ffffff; line-height: 1.42; }
     table { border-collapse: collapse; }
     .label { font-size: 9.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; }
     .value { font-size: 13.5px; font-weight: 800; color: #0f172a; margin-top: 3px; }
@@ -78,7 +78,7 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
         <div style="font-size:16.5px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1.25;">Bougenville Swimming Club Karawang</div>
         <div style="font-size:10.5px;color:#64748b;margin-top:3px;line-height:1.35;">Akademi &amp; Kursus Renang Profesional Karawang, Jawa Barat<br/>Bukti Pembayaran &amp; Invoice Resmi Administrasi Akademi</div>
       </td>
-      <td style="width:165px;text-align:right;vertical-align:top;padding-bottom:12px;">
+      <td style="width:155px;text-align:right;vertical-align:top;padding-bottom:12px;">
         <span style="display:inline-block;background:${statusBadgeBg};color:${statusBadgeColor};font-weight:900;font-size:10px;padding:5px 11px;border-radius:999px;border:1.5px solid ${statusBadgeBorder};letter-spacing:0.3px;">${statusBadgeText}</span>
         <div style="font-size:10.5px;font-weight:800;color:#0f172a;margin-top:6px;">${escapeHtml(inv.invoiceNumber)}</div>
       </td>
@@ -134,7 +134,7 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
   <table style="width:100%;margin-top:14px;">
     <tr>
       <td style="vertical-align:top;"></td>
-      <td style="width:280px;background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;padding:12px 14px;">
+      <td style="width:255px;background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;padding:12px 14px;">
         <table style="width:100%;font-size:11.5px;color:#334155;">
           <tr>
             <td style="padding-bottom:5px;">Subtotal Paket</td>
@@ -163,7 +163,7 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
       <td style="vertical-align:bottom;font-size:10px;color:#64748b;padding-right:16px;line-height:1.45;">
         Dokumen ini diterbitkan secara otomatis oleh Sistem Administrasi Keuangan <strong>Bougenville Swimming Club Karawang</strong> dan sah sebagai bukti pembayaran resmi tanpa memerlukan tanda tangan basah.
       </td>
-      <td style="width:225px;text-align:center;vertical-align:bottom;">
+      <td style="width:210px;text-align:center;vertical-align:bottom;">
         <div style="font-size:10.5px;margin-bottom:2px;">Karawang, ${escapeHtml(formattedPaidDate)}</div>
         <img src="/signatureFAHD.png" alt="Tanda Tangan Head Coach" width="135" height="50" style="width:135px;height:50px;object-fit:contain;display:block;margin:2px auto;" onerror="this.style.display='none'" />
         <div style="border-bottom:1.5px solid #0f172a;margin-bottom:4px;"></div>

@@ -54,7 +54,7 @@ function buildReportHtml(
 
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>Laporan Perkembangan - ${escapeHtml(student.fullName)} - Bougenville Swimming Club</title><style>
     * { box-sizing: border-box; }
-    html, body { width: 680px; max-width: 680px; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 14px 16px; background: #ffffff; line-height: 1.4; }
+    html, body { width: 595px; max-width: 595px; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 12px 14px; background: #ffffff; line-height: 1.4; }
     table { border-collapse: collapse; }
     .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #0369a1; margin-bottom: 5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; letter-spacing: 0.3px; }
     .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
@@ -162,8 +162,8 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
   iframe.style.position = "fixed";
   iframe.style.top = "0";
   iframe.style.left = "0";
-  iframe.style.width = "680px";
-  iframe.setAttribute("width", "680");
+  iframe.style.width = "595px";
+  iframe.setAttribute("width", "595");
   iframe.style.height = "1040px";
   iframe.style.border = "none";
   iframe.style.background = "#ffffff";
@@ -215,7 +215,7 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
     await html2pdfLib()
       .from(doc.body)
       .set({
-        margin: [8, 8, 8, 8],
+        margin: [10, 10, 10, 10],
         filename,
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: {
@@ -227,8 +227,8 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
           y: 0,
           scrollX: 0,
           scrollY: 0,
-          width: 680,
-          windowWidth: 680,
+          width: 595,
+          windowWidth: 595,
           windowHeight: contentHeight,
         },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
