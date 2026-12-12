@@ -63,7 +63,11 @@ export async function PATCH(request: NextRequest) {
     if (typeof paymentStatus === "string" && ["pending_verification", "cash_pending", "verified", "rejected"].includes(paymentStatus)) {
       updates.paymentStatus = paymentStatus;
       if (paymentStatus === "verified") {
-        updates.paymentVerifiedAt = new Date().toISOString();
+        const now = new Date();
+        updates.paymentVerifiedAt = now.toISOString();
+        const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
+        const suffix = id.replace(/[^a-zA-Z0-9]/g, "").slice(-4).toUpperCase() || Math.floor(1000 + Math.random() * 9000);
+        updates.invoiceNumber = `INV/BSC/${ym}/${suffix}`;
       }
     }
 

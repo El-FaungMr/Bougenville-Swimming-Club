@@ -15,6 +15,8 @@ import {
   Wallet,
   XCircle,
   Edit,
+  FileDown,
+  Send,
 } from "lucide-react";
 import type { RegistrationRecord } from "@/lib/types";
 import {
@@ -55,6 +57,50 @@ export default function FinancePaymentsTab({
   );
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [proofPreview, setProofPreview] = useState<RegistrationRecord | null>(null);
+
+  const buildInvoicePayloadFromRec = (rec: RegistrationRecord, forcePaid = false): InvoiceDocumentData => {
+    const amount =
+      typeof rec.estimatedPrice === "number" && rec.estimatedPrice > 0
+        ? rec.estimatedPrice
+        : rec.program === "reguler-4"
+        ? 150000
+        : 250000;
+    const createdDate = ((rec as any).paymentVerifiedAt || rec.createdAt || new Date().toISOString()).slice(0, 10);
+    const ym = createdDate.replace(/-/g, "").slice(0, 6) || "202612";
+    const suffix = String(rec.id || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4).toUpperCase() || "0001";
+    const invoiceNumber = (rec as any).invoiceNumber || `INV/BSC/${ym}/${suffix}`;
+    const isPaid = forcePaid || rec.paymentStatus === "verified";
+    return {
+      id: rec.id,
+      invoiceNumber,
+      isPaid,
+      fullName: rec.fullName,
+      parentName: rec.parentName || "Orang Tua / Wali",
+      whatsapp: rec.whatsapp,
+      program: rec.program,
+      programLabel:
+        (rec as any).programLabel ||
+        (rec.program === "reguler-4"
+          ? "Reguler 4 Pertemuan (90 Menit)"
+          : "Private (1-on-1) - 4 Pertemuan (60 Menit)"),
+      amount,
+      paymentMethod: rec.paymentMethod,
+      selectedBankName: rec.selectedBankName,
+      paidAt: (rec as any).paymentVerifiedAt || new Date().toISOString(),
+      createdAt: rec.createdAt,
+      isRenewal: Boolean((rec as any).isRenewal),
+      notes: rec.paymentAdminNote || rec.adminNotes || "",
+    };
+  };
+
+  const buildInvoiceWhatsAppUrl = (rec: RegistrationRecord) => {
+    const inv = buildInvoicePayloadFromRec(rec, true);
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://bougenville-swimming-club.vercel.app";
+    const invoiceUrl = `${origin}/invoice/${encodeURIComponent(rec.id)}`;
+    const msg = `Halo Ayah/Bunda ${inv.parentName}, pembayaran paket latihan renang ananda *${inv.fullName}* (${inv.programLabel}) sebesar *Rp ${inv.amount.toLocaleString("id-ID")}* telah kami verifikasi *LUNAS*.\n\nNo. Invoice: *${inv.invoiceNumber}*\nUnduh Invoice Resmi (PDF bertanda tangan Head Coach): ${invoiceUrl}\n\nTerima kasih telah mempercayakan latihan renang di Bougenville Swimming Club Karawang.`;
+    return waLink(rec.whatsapp || "", msg);
+  };
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [editingRecord, setEditingRecord] = useState<RegistrationRecord | null>(null);
   const [editAmount, setEditAmount] = useState<number>(350000);
@@ -254,7 +300,7 @@ export default function FinancePaymentsTab({
       notify(
         "success",
         nextStatus === "verified"
-          ? `Pembayaran ${rec.fullName} dikonfirmasi LUNAS.`
+          ? `Pembayaran ${rec.fullName} dikonfirmasi LUNAS & Invoice PDF otomatis diterbitkan.`
           : `Bukti pembayaran ${rec.fullName} ditolak.`
       );
       setProofPreview(null);
