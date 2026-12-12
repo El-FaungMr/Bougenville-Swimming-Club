@@ -45,6 +45,7 @@ import {
   Waves,
   FileText,
   Wallet,
+  Lock,
 } from "lucide-react";
 
 type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions" | "progress-reports" | "finance";
@@ -90,6 +91,7 @@ const formatRegistrationJalurKelas = (rec: RegistrationRecord & { skillLevelChoi
 };
 
 const canConvert = (r: RegistrationRecord) => r.status !== "Diterima" && !r.convertedStudentId;
+const isPaymentVerified = (r: RegistrationRecord) => r.paymentStatus === "verified";
 
 export default function AdminDashboardPage() {
   // 1. Sesi login (wajib Firebase Auth "" tidak ada fallback lokal), alur Fase 0
@@ -404,6 +406,13 @@ export default function AdminDashboardPage() {
 
   // 7. Konversi pendaftar menjadi murid aktif (Fase 2 API: POST /api/admin/registrations/[id]/convert)
   const openConvert = (record: RegistrationRecord) => {
+    if (!isPaymentVerified(record)) {
+      notify(
+        "error",
+        "Pembayaran pendaftar belum diverifikasi Lunas. Silakan verifikasi pembayaran terlebih dahulu di menu Keuangan & Bayar."
+      );
+      return;
+    }
     setConvertTarget(record);
     setConvertNickname("");
     setConvertError(null);
@@ -944,23 +953,55 @@ export default function AdminDashboardPage() {
                           </span>
                         </td>
                         <td className="py-4 px-6">
-                          <span
-                            className={`inline-block px-2.5 py-1 rounded-full font-bold text-[11px] ${
-                              rec.status === "Baru"
-                                ? "bg-blue-100 text-blue-800"
-                                : rec.status === "Dihubungi"
-                                ? "bg-amber-100 text-amber-800"
-                                : rec.status === "Terjadwal"
-                                ? "bg-purple-100 text-purple-800"
-                                : rec.status === "Selesai"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : rec.status === "Diterima"
-                                ? "bg-teal-100 text-teal-800"
-                                : "bg-slate-200 text-slate-700"
-                            }`}
-                          >
-                            {rec.status}
-                          </span>
+                          <div className="flex flex-col items-start gap-1.5">
+                            <span
+                              className={`inline-block px-2.5 py-1 rounded-full font-bold text-[11px] ${
+                                rec.status === "Baru"
+                                  ? "bg-blue-100 text-blue-800"
+                                  : rec.status === "Dihubungi"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : rec.status === "Terjadwal"
+                                  ? "bg-purple-100 text-purple-800"
+                                  : rec.status === "Selesai"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : rec.status === "Diterima"
+                                  ? "bg-teal-100 text-teal-800"
+                                  : "bg-slate-200 text-slate-700"
+                              }`}
+                            >
+                              {rec.status}
+                            </span>
+                            {isPaymentVerified(rec) ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold"
+                                data-testid={`registration-payment-verified-badge-${rec.id}`}
+                              >
+                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                <span>Pembayaran Terverifikasi Lunas</span>
+                              </span>
+                            ) : (
+                              canConvert(rec) && (
+                                <div className="flex flex-col items-start gap-1">
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold leading-snug max-w-[230px]"
+                                    data-testid={`registration-payment-locked-badge-${rec.id}`}
+                                  >
+                                    <Lock className="w-3 h-3 shrink-0 text-amber-600" />
+                                    <span>Belum bisa diterima — Verifikasi pembayaran dulu di menu Keuangan &amp; Bayar</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => selectAdminTab("finance")}
+                                    className="inline-flex items-center gap-1 text-[10px] font-extrabold text-brand-700 hover:text-brand-800 hover:underline"
+                                    data-testid={`registration-goto-finance-${rec.id}`}
+                                  >
+                                    <Wallet className="w-3 h-3" />
+                                    <span>Buka Keuangan &amp; Bayar</span>
+                                  </button>
+                                </div>
+                              )
+                            )}
+                          </div>
                         </td>
                         <td className="py-4 px-6 text-right space-x-2">
                           <a
@@ -976,12 +1017,27 @@ export default function AdminDashboardPage() {
 
                           {canConvert(rec) && (
                             <button
+                              type="button"
+                              disabled={!isPaymentVerified(rec)}
                               onClick={() => openConvert(rec)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition font-bold text-xs shadow-sm"
+                              title={
+                                isPaymentVerified(rec)
+                                  ? "Terima & jadikan murid aktif"
+                                  : "Terkunci: Verifikasi pembayaran Lunas terlebih dahulu di menu Keuangan & Bayar"
+                              }
+                              className={
+                                isPaymentVerified(rec)
+                                  ? "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition font-bold text-xs shadow-sm"
+                                  : "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed font-bold text-xs"
+                              }
                               data-testid={`registration-convert-button-${rec.id}`}
                             >
-                              <UserCheck className="w-3.5 h-3.5" />
-                              <span>Terima & Jadi Murid</span>
+                              {isPaymentVerified(rec) ? (
+                                <UserCheck className="w-3.5 h-3.5" />
+                              ) : (
+                                <Lock className="w-3.5 h-3.5" />
+                              )}
+                              <span>Terima Jadi Murid</span>
                             </button>
                           )}
 
@@ -1068,14 +1124,60 @@ export default function AdminDashboardPage() {
                       )}
                     </div>
 
+                    {isPaymentVerified(rec) ? (
+                      <div
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold"
+                        data-testid={`registration-payment-verified-mobile-badge-${rec.id}`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Pembayaran Terverifikasi Lunas</span>
+                      </div>
+                    ) : (
+                      canConvert(rec) && (
+                        <div
+                          className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 flex flex-col gap-1.5"
+                          data-testid={`registration-payment-locked-mobile-badge-${rec.id}`}
+                        >
+                          <p className="text-[11px] font-bold text-amber-800 flex items-start gap-1.5">
+                            <Lock className="w-3.5 h-3.5 shrink-0 text-amber-600 mt-0.5" />
+                            <span>Belum bisa diterima — Verifikasi pembayaran dulu di menu Keuangan &amp; Bayar</span>
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => selectAdminTab("finance")}
+                            className="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-brand-50 text-brand-700 border border-amber-200 text-[11px] font-extrabold transition"
+                            data-testid={`registration-goto-finance-mobile-${rec.id}`}
+                          >
+                            <Wallet className="w-3 h-3" />
+                            <span>Buka Keuangan &amp; Bayar</span>
+                          </button>
+                        </div>
+                      )
+                    )}
+
                     {canConvert(rec) && (
                       <button
+                        type="button"
+                        disabled={!isPaymentVerified(rec)}
                         onClick={() => openConvert(rec)}
-                        className="w-full min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
+                        title={
+                          isPaymentVerified(rec)
+                            ? "Terima & jadikan murid aktif"
+                            : "Terkunci: Verifikasi pembayaran Lunas terlebih dahulu di menu Keuangan & Bayar"
+                        }
+                        className={
+                          isPaymentVerified(rec)
+                            ? "w-full min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
+                            : "w-full min-h-[44px] rounded-xl bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed font-bold text-sm flex items-center justify-center gap-2"
+                        }
                         data-testid={`registration-convert-mobile-button-${rec.id}`}
                       >
-                        <UserCheck className="w-4 h-4" />
-                        <span>Terima & Jadi Murid</span>
+                        {isPaymentVerified(rec) ? (
+                          <UserCheck className="w-4 h-4" />
+                        ) : (
+                          <Lock className="w-4 h-4" />
+                        )}
+                        <span>Terima Jadi Murid</span>
                       </button>
                     )}
 
@@ -1371,11 +1473,11 @@ export default function AdminDashboardPage() {
                 type="button"
                 className={`${btn.primary} bg-teal-600 hover:bg-teal-700`}
                 onClick={handleConvert}
-                disabled={convertLoading}
+                disabled={convertLoading || !isPaymentVerified(convertTarget)}
                 data-testid="convert-submit-button"
               >
                 {convertLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
-                Terima & Jadi Murid
+                Terima Jadi Murid
               </button>
             </>
           }

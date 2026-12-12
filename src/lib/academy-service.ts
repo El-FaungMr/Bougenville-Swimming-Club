@@ -552,6 +552,12 @@ export async function convertRegistrationToStudent(
         `Pendaftaran ini sudah dikonversi menjadi murid (ID murid: ${reg.convertedStudentId}).`
       );
     }
+    if (reg.paymentStatus !== "verified") {
+      throw new AcademyError(
+        400,
+        "Pembayaran pendaftar belum diverifikasi Lunas. Silakan verifikasi pembayaran terlebih dahulu di menu Keuangan & Bayar."
+      );
+    }
 
     const phone = normalizePhone(reg.parentWhatsapp);
     if (phone.length < 10 || phone.length > 15) {
