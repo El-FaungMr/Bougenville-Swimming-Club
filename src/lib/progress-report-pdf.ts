@@ -85,27 +85,71 @@ function buildReportHtml(
   </body></html>`;
 }
 
-export async function downloadProgressReportPdf(
-  student: Student | { fullName: string; program: string; level: string; remainingSessions: number },
-  report: ProgressReport & { completedSessions?: CompletedSessionSummary[] },
-  guardian?: Guardian | { fullName: string; portalToken?: string },
-  coach?: Coach | { fullName: string },
-  completedSessions: CompletedSessionSummary[] = []
-) {
-  const safeName = student.fullName.replace(/[^a-zA-Z0-9]/g, "_");
-  const rawDate = report.sessionDate || (report.createdAt ? report.createdAt.slice(0, 10) : "2026-12-08");
-  const filename = `Rapor_Selesai_BSC_${safeName}_${rawDate}.pdf`;
-  const container = document.createElement("div");
-  container.style.position = "fixed";
-  container.style.left = "-9999px";
-  container.style.top = "0";
-  container.style.width = "794px";
-  container.style.background = "#ffffff";
-  container.innerHTML = buildReportHtml(student, report, guardian, coach, completedSessions);
-  document.body.appendChild(container);
-  const imgs = Array.from(container.querySelectorAll("img"));
-  await Promise.all(imgs.map((img) => img.complete ? Promise.resolve() : new Promise<void>((res) => { img.onload = () => res(); img.onerror = () => res(); })));
+export async function renderHtmlToPdf(fullHtml: string, filename: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+
+  const overlay = document.createElement("div");
+  overlay.style.position = "fixed";
+  overlay.style.inset = "0";
+  overlay.style.zIndex = "999999";
+  overlay.style.background = "rgba(15, 23, 42, 0.72)";
+  overlay.style.display = "flex";
+  overlay.style.flexDirection = "column";
+  overlay.style.alignItems = "center";
+  overlay.style.justifyContent = "center";
+  overlay.style.overflow = "auto";
+  overlay.style.padding = "16px";
+
+  const statusPill = document.createElement("div");
+  statusPill.textContent = "Sedang menyiapkan dokumen PDF...";
+  statusPill.style.background = "#0f172a";
+  statusPill.style.color = "#ffffff";
+  statusPill.style.padding = "10px 18px";
+  statusPill.style.borderRadius = "999px";
+  statusPill.style.fontFamily = "Arial, sans-serif";
+  statusPill.style.fontSize = "13px";
+  statusPill.style.fontWeight = "700";
+  statusPill.style.marginBottom = "12px";
+  statusPill.style.boxShadow = "0 10px 25px rgba(0,0,0,0.3)";
+  overlay.appendChild(statusPill);
+
+  const iframe = document.createElement("iframe");
+  iframe.style.width = "794px";
+  iframe.style.minHeight = "1122px";
+  iframe.style.border = "none";
+  iframe.style.background = "#ffffff";
+  iframe.style.borderRadius = "8px";
+  iframe.style.boxShadow = "0 20px 40px rgba(0,0,0,0.35)";
+  overlay.appendChild(iframe);
+
+  document.body.appendChild(overlay);
+
   try {
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) return false;
+    doc.open();
+    doc.write(fullHtml);
+    doc.close();
+
+    // Tunggu seluruh gambar (logo & tanda tangan) selesai dimuat
+    const imgs = Array.from(doc.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map((img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((res) => {
+              img.onload = () => res();
+              img.onerror = () => res();
+            })
+      )
+    );
+
+    // Beri jeda singkat agar font & layout grid/flex ter-render penuh
+    await new Promise((r) => setTimeout(r, 250));
+
+    const contentHeight = Math.max(doc.body.scrollHeight, 1050);
+    iframe.style.height = contentHeight + "px";
+
     const win = window as any;
     let html2pdfLib = win.html2pdf;
     if (!html2pdfLib) {
@@ -118,15 +162,51 @@ export async function downloadProgressReportPdf(
       });
       html2pdfLib = (window as any).html2pdf;
     }
-    if (html2pdfLib) {
-      await html2pdfLib().from(container).set({ margin: [8, 8, 8, 8], filename, image: { type: "jpeg", quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: { unit: "mm", format: "a4", orientation: "portrait" } }).save();
-    } else {
-      printProgressReportPdf(student, report, guardian, coach, completedSessions);
-    }
+
+    if (!html2pdfLib) return false;
+
+    await html2pdfLib()
+      .from(doc.body)
+      .set({
+        margin: [6, 6, 6, 6],
+        filename,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          backgroundColor: "#ffffff",
+          scrollX: 0,
+          scrollY: 0,
+          windowWidth: 794,
+          windowHeight: contentHeight,
+        },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      })
+      .save();
+
+    return true;
+  } finally {
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+  }
+}
+
+export async function downloadProgressReportPdf(
+  student: Student | { fullName: string; program: string; level: string; remainingSessions: number },
+  report: ProgressReport & { completedSessions?: CompletedSessionSummary[] },
+  guardian?: Guardian | { fullName: string; portalToken?: string },
+  coach?: Coach | { fullName: string },
+  completedSessions: CompletedSessionSummary[] = []
+) {
+  const safeName = student.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+  const rawDate = report.sessionDate || (report.createdAt ? report.createdAt.slice(0, 10) : "2026-12-08");
+  const filename = `Rapor_Selesai_BSC_${safeName}_${rawDate}.pdf`;
+  const html = buildReportHtml(student, report, guardian, coach, completedSessions);
+  try {
+    const ok = await renderHtmlToPdf(html, filename);
+    if (!ok) printProgressReportPdf(student, report, guardian, coach, completedSessions);
   } catch {
     printProgressReportPdf(student, report, guardian, coach, completedSessions);
-  } finally {
-    if (container.parentNode) container.parentNode.removeChild(container);
   }
 }
 

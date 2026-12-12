@@ -1,4 +1,4 @@
-import { formatIndonesianDate } from "./progress-report-pdf";
+import { formatIndonesianDate, renderHtmlToPdf } from "./progress-report-pdf";
 
 export interface InvoiceDocumentData {
   id: string;
@@ -184,60 +184,12 @@ export async function downloadInvoicePdf(inv: InvoiceDocumentData) {
   const safeName = inv.fullName.replace(/[^a-zA-Z0-9]/g, "_");
   const rawDate = (inv.paidAt || inv.createdAt || new Date().toISOString()).slice(0, 10);
   const filename = `Invoice_BSC_${safeName}_${rawDate}.pdf`;
-
-  const container = document.createElement("div");
-  container.style.position = "fixed";
-  container.style.left = "-9999px";
-  container.style.top = "0";
-  container.style.width = "794px";
-  container.style.background = "#ffffff";
-  container.innerHTML = buildInvoiceHtml(inv);
-  document.body.appendChild(container);
-
-  const imgs = Array.from(container.querySelectorAll("img"));
-  await Promise.all(
-    imgs.map((img) =>
-      img.complete
-        ? Promise.resolve()
-        : new Promise<void>((res) => {
-            img.onload = () => res();
-            img.onerror = () => res();
-          })
-    )
-  );
-
+  const html = buildInvoiceHtml(inv);
   try {
-    const win = window as any;
-    let html2pdfLib = win.html2pdf;
-    if (!html2pdfLib) {
-      await new Promise<void>((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error("Gagal memuat html2pdf"));
-        document.head.appendChild(script);
-      });
-      html2pdfLib = (window as any).html2pdf;
-    }
-
-    if (html2pdfLib) {
-      await html2pdfLib()
-        .from(container)
-        .set({
-          margin: [8, 8, 8, 8],
-          filename,
-          image: { type: "jpeg", quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, logging: false },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        })
-        .save();
-    } else {
-      printInvoicePdf(inv);
-    }
+    const ok = await renderHtmlToPdf(html, filename);
+    if (!ok) printInvoicePdf(inv);
   } catch {
     printInvoicePdf(inv);
-  } finally {
-    if (container.parentNode) container.parentNode.removeChild(container);
   }
 }
 
