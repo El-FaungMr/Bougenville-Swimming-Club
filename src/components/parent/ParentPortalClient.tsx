@@ -548,6 +548,57 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                     </div>
                   );
                 })()}
+
+                {(() => {
+                  const inv = (currentStudent as any).activeInvoice;
+                  if (!inv) return null;
+                  return (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                            Invoice Paket Aktif
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-100">
+                            {inv.invoiceNumber}
+                          </span>
+                          {inv.isPaid ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Lunas
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">
+                              Menunggu Verifikasi Admin
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 mt-1">
+                          {inv.programLabel} &bull;{" "}
+                          <strong className="text-slate-900">
+                            Rp {Number(inv.amount || 0).toLocaleString("id-ID")}
+                          </strong>
+                        </p>
+                      </div>
+
+                      {inv.isPaid ? (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => downloadInvoicePdf(inv)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs transition"
+                            data-testid="portal-download-invoice-pdf"
+                          >
+                            <FileText className="w-3.5 h-3.5" /> Unduh Invoice PDF
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-amber-700 shrink-0">
+                          Invoice dapat diunduh setelah pembayaran diverifikasi admin
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {currentStudent.remainingSessions === 1 && (

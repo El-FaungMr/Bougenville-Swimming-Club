@@ -102,7 +102,7 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
         <div class="value">${escapeHtml(formattedPaidDate)}</div>
         <div class="sub-value">
           Metode Bayar: <strong>${escapeHtml(methodLabel)}</strong><br/>
-          Jenis Transaksi: <strong>${inv.isRenewal ? "Perpanjangan Paket Latihan" : "Pendaftaran Paket Latihan"}</strong>
+          Jenis Transaksi: <strong>Pendaftaran Paket Latihan</strong>
         </div>
       </td>
     </tr>
@@ -291,7 +291,7 @@ export async function downloadInvoicePdf(inv: InvoiceDocumentData) {
     const methodLines = doc.splitTextToSize(`Metode Bayar: ${methodLabel}`, cardW - 8);
     doc.text(methodLines, rX, y + 17.8);
     doc.text(
-      `Jenis: ${inv.isRenewal ? "Perpanjangan Paket Latihan" : "Pendaftaran Paket Latihan"}`,
+      `Jenis: Pendaftaran Paket Latihan`,
       rX,
       y + (methodLines.length > 1 ? 26.8 : 22.8)
     );

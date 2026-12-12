@@ -1390,10 +1390,13 @@ export async function renewStudentPackage(input: {
     status: "active",
     remainingSessions: newRemainingSessions,
     estimatedPrice,
+    activeRegistrationId: regCode,
     updatedAt: ts,
   });
 
-  const regCode = `BSC-RNW-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+  const datePart = ts.slice(0, 10).replace(/-/g, "");
+  const randPart = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const regCode = `BSC-${datePart}-${randPart}`;
   const programSlug = input.program === "Reguler 4 Pertemuan" ? "reguler-4" : "private";
   const defaultPayStatus =
     input.paymentStatus || (input.paymentMethod === "cash" ? "cash_pending" : "pending_verification");
@@ -1594,6 +1597,95 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
 
       const progressReports = await listProgressReports({ studentId: student.id });
 
+      // Ambil hanya 1 invoice terbaru yang sesuai dengan paket aktif murid saat ini
+      let activeInvoice: {
+        id: string;
+        invoiceNumber: string;
+        isPaid: boolean;
+        paymentStatus: string;
+        fullName: string;
+        parentName: string;
+        whatsapp: string;
+        program: string;
+        programLabel: string;
+        amount: number;
+        paymentMethod: string;
+        selectedBankName: string;
+        paidAt: string;
+        createdAt: string;
+      } | null = null;
+
+      try {
+        const activeRegId = (student as any).activeRegistrationId || (student as any).registrationId || "";
+        let matchedReg: any = null;
+
+        if (activeRegId) {
+          const regDoc = await db.collection("registrations").doc(String(activeRegId)).get();
+          if (regDoc.exists) {
+            matchedReg = { id: regDoc.id, ...regDoc.data() };
+          }
+        }
+
+        if (!matchedReg) {
+          const byStudentSnap = await db
+            .collection("registrations")
+            .where("studentId", "==", student.id)
+            .get();
+          const byStudentList = byStudentSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as any[];
+          byStudentList.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+          if (byStudentList.length > 0) {
+            matchedReg = byStudentList[0];
+          }
+        }
+
+        if (!matchedReg && guardian.phone) {
+          const byWaSnap = await db
+            .collection("registrations")
+            .where("whatsapp", "==", guardian.phone)
+            .get();
+          const byWaList = (byWaSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as any[]).filter(
+            (r) => String(r.fullName || "").trim().toLowerCase() === String(student.fullName || "").trim().toLowerCase()
+          );
+          byWaList.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+          if (byWaList.length > 0) {
+            matchedReg = byWaList[0];
+          }
+        }
+
+        if (matchedReg) {
+          const pStatus =
+            matchedReg.paymentStatus ||
+            (matchedReg.paymentMethod === "cash" ? "cash_pending" : "pending_verification");
+          const isPaid = pStatus === "verified";
+          const ym = String(matchedReg.createdAt || ts).slice(0, 7).replace("-", "");
+          const suffix = String(matchedReg.id || "").split("-").pop() || "001";
+          const amount =
+            typeof matchedReg.estimatedPrice === "number" && matchedReg.estimatedPrice > 0
+              ? matchedReg.estimatedPrice
+              : matchedReg.program === "reguler-4"
+              ? 150000
+              : 250000;
+          activeInvoice = {
+            id: matchedReg.id,
+            invoiceNumber: `INV/BSC/${ym}/${suffix}`,
+            isPaid,
+            paymentStatus: pStatus,
+            fullName: matchedReg.fullName || student.fullName,
+            parentName: matchedReg.parentName || guardian.fullName,
+            whatsapp: matchedReg.whatsapp || guardian.phone || "",
+            program: matchedReg.program || (String(student.program || "").toLowerCase().includes("reguler") ? "reguler-4" : "private"),
+            programLabel: matchedReg.programLabel || student.program,
+            amount,
+            paymentMethod: matchedReg.paymentMethod || "cash",
+            selectedBankName: matchedReg.selectedBankName || "",
+            paidAt: matchedReg.paymentVerifiedAt || matchedReg.updatedAt || matchedReg.createdAt || ts,
+            createdAt: matchedReg.createdAt || ts,
+          };
+        }
+      } catch (e) {
+        console.error("Failed resolving active invoice for student:", student.id, e);
+      }
+
       return {
         id: student.id,
         fullName: student.fullName,
@@ -1633,6 +1725,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         level: student.level,
         status: student.status,
         remainingSessions: student.remainingSessions,
+        activeInvoice,
         preferredPool: student.preferredPool,
         upcomingSessions: studentUpcoming,
           pendingGuardianSessions: studentPendingGuardian,
