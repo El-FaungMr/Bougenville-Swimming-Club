@@ -1286,10 +1286,14 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
     }
   }
 
+  const reportRegistrationId = snap.exists
+    ? (snap.data() as ProgressReport).registrationId
+    : student?.activeCycleRegistrationId || student?.activeRegistrationId;
   const data: ProgressReport = {
     id,
     sessionId,
     studentId,
+    ...(reportRegistrationId ? { registrationId: reportRegistrationId } : {}),
     coachId,
     sessionDate: sessionDate || ts.slice(0, 10),
     focusSkill,
@@ -1443,7 +1447,14 @@ async function findGuardianDocByPortalToken(db: Firestore, portalToken: string) 
 }
 
 export async function issueNewGuardianPortalTokenPreservingOld(
-  guardianId: string
+  guardianId: string,
+  nextCycle?: {
+    studentId: string;
+    registrationId: string;
+    cycleStartedAt: string;
+    remainingSessions: number;
+    program: string;
+  }
 ): Promise<{ portalToken: string; portalTokens: string[]; portalEnabled: boolean }> {
   const db = requireDb();
   const ref = db.collection(ACADEMY_COLLECTIONS.guardians).doc(guardianId);
@@ -1459,13 +1470,62 @@ export async function issueNewGuardianPortalTokenPreservingOld(
     existingList.push(data.portalToken.trim());
   }
 
+  const ts = nowIso();
+  const studentsSnap = await db
+    .collection(ACADEMY_COLLECTIONS.students)
+    .where("guardianId", "==", guardianId)
+    .get();
+  const currentStudentCycles: NonNullable<Guardian["portalTokenCycles"]>[string]["studentCycles"] = {};
+  for (const studentDoc of studentsSnap.docs) {
+    const student = studentDoc.data() as Student;
+    const registrationId =
+      student.activeCycleRegistrationId ||
+      student.activeRegistrationId ||
+      student.sourceRegistrationId ||
+      "";
+    let cycleStartedAt = student.cycleStartedAt || "";
+    if (!cycleStartedAt && registrationId) {
+      const registrationDoc = await db.collection("registrations").doc(registrationId).get();
+      cycleStartedAt = String(registrationDoc.data()?.createdAt || "");
+    }
+    currentStudentCycles[studentDoc.id] = {
+      cycleStartedAt: cycleStartedAt || student.createdAt || ts,
+      registrationId,
+      remainingSessions: Number(student.remainingSessions || 0),
+      program: student.program || "",
+    };
+  }
+
   const newToken = crypto.randomBytes(16).toString("hex");
   const updatedTokens = [...existingList, newToken];
-  const ts = nowIso();
+  const existingCycles =
+    data.portalTokenCycles && typeof data.portalTokenCycles === "object"
+      ? data.portalTokenCycles
+      : {};
+  const updatedCycles: NonNullable<Guardian["portalTokenCycles"]> = { ...existingCycles };
+  existingList.forEach((token) => {
+    updatedCycles[token] = {
+      studentCycles: {
+        ...currentStudentCycles,
+        ...(existingCycles[token]?.studentCycles || {}),
+      },
+    };
+  });
+  const newStudentCycles = { ...currentStudentCycles };
+  if (nextCycle) {
+    newStudentCycles[nextCycle.studentId] = {
+      cycleStartedAt: nextCycle.cycleStartedAt,
+      registrationId: nextCycle.registrationId,
+      remainingSessions: nextCycle.remainingSessions,
+      program: nextCycle.program,
+    };
+  }
+  updatedCycles[newToken] = { studentCycles: newStudentCycles };
 
   await ref.update({
     portalToken: newToken,
     portalTokens: updatedTokens,
+    portalTokenCycles: updatedCycles,
     portalEnabled: true,
     updatedAt: ts,
   });
@@ -1551,11 +1611,16 @@ export async function renewStudentPackage(input: {
   const addedSessions = 4;
   const ts = nowIso();
 
-  const tokenResult = await issueNewGuardianPortalTokenPreservingOld(guardian.id);
-
   const datePart = ts.slice(0, 10).replace(/-/g, "");
   const randPart = crypto.randomBytes(2).toString("hex").toUpperCase();
   const regCode = `BSC-${datePart}-${randPart}`;
+  const tokenResult = await issueNewGuardianPortalTokenPreservingOld(guardian.id, {
+    studentId: student.id,
+    registrationId: regCode,
+    cycleStartedAt: ts,
+    remainingSessions: addedSessions,
+    program: input.program,
+  });
   const programSlug = input.program === "Reguler 4 Pertemuan" ? "reguler-4" : "private";
   const defaultPayStatus = input.paymentMethod === "cash" ? "cash_pending" : "pending_verification";
 
@@ -1581,9 +1646,9 @@ export async function renewStudentPackage(input: {
     status: "approved",
     source: "renewal",
     isRenewal: true,
+    renewalQuotaPreallocated: true,
     studentId: student.id,
     guardianId: guardian.id,
-    pendingRenewalSessions: addedSessions,
     adminNotes:
       (input.adminNotes || "").trim() ||
       `Perpanjangan Paket 4 Pertemuan (${input.program}) via Admin - Token wali baru diterbitkan`,
@@ -1604,10 +1669,13 @@ export async function renewStudentPackage(input: {
     tx.update(studentRef, {
       program: input.program,
       status: "active",
-      remainingSessions: 0,
-      pendingRenewalSessions: addedSessions,
+      remainingSessions: addedSessions,
+      totalSessions: Number(currentStudent.totalSessions || 0) + addedSessions,
+      pendingRenewalSessions: 0,
       activePaymentStatus: defaultPayStatus,
       activeRegistrationId: regCode,
+      activeCycleRegistrationId: regCode,
+      cycleStartedAt: ts,
       estimatedPrice,
       packagePrice: estimatedPrice,
       updatedAt: ts,
@@ -1624,7 +1692,7 @@ export async function renewStudentPackage(input: {
     newPortalToken: tokenResult.portalToken,
     program: input.program,
     estimatedPrice,
-    remainingSessions: 0,
+    remainingSessions: addedSessions,
     registrationId: regCode,
   };
 }
@@ -1655,7 +1723,9 @@ export async function verifyRenewalPayment(
 
     const student = studentSnap.data() as Student;
     const shouldCreditSessions =
-      registration.paymentStatus !== "verified" && !registration.renewalActivatedAt;
+      registration.paymentStatus !== "verified" &&
+      !registration.renewalActivatedAt &&
+      registration.renewalQuotaPreallocated !== true;
     if (
       shouldCreditSessions &&
       student.activeRegistrationId &&
@@ -1736,6 +1806,9 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
   }
 
   const guardian = gDoc.data() as Guardian;
+  const resolvedToken = portalToken.trim();
+  const tokenStudentCycles = guardian.portalTokenCycles?.[resolvedToken]?.studentCycles || {};
+  const isArchivedPortal = resolvedToken !== guardian.portalToken;
 
   if (guardian.portalEnabled === false) {
     throw new AcademyError(403, "Akses Portal Orang Tua telah dinonaktifkan oleh administrator.");
@@ -1813,14 +1886,14 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
       };
     });
 
-  const attendanceSnap = studentIds.length > 0
-    ? await db
-        .collection(SESSION_COLLECTIONS.attendance)
-        .where("studentId", "in", studentIds.slice(0, 10))
-        .get()
-    : { docs: [] };
-
-  const allAttendance = attendanceSnap.docs.map((d) => d.data() as AttendanceRecord);
+  const attendanceSnaps = await Promise.all(
+    studentIds.map((studentId) =>
+      db.collection(SESSION_COLLECTIONS.attendance).where("studentId", "==", studentId).get()
+    )
+  );
+  const allAttendance = attendanceSnaps.flatMap((snap) =>
+    snap.docs.map((doc) => doc.data() as AttendanceRecord)
+  );
 
   const activeLocations = locationsSnap.docs
     .map((d) => d.data() as AcademyLocation)
@@ -1832,14 +1905,52 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     .where("guardianId", "==", guardian.id)
     .get();
 
-  const scheduleRequests = scheduleReqsSnap.docs
+  const allScheduleRequests = scheduleReqsSnap.docs
     .map((d) => d.data() as ScheduleRequest)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const scheduleRequests = allScheduleRequests.filter((request) => {
+    const snapshot = tokenStudentCycles[request.studentId];
+    const student = studentsData.find((item) => item.id === request.studentId);
+    const cycleStartedAt =
+      snapshot?.cycleStartedAt || student?.cycleStartedAt || student?.createdAt || "";
+    const registrationId =
+      snapshot?.registrationId ||
+      student?.activeCycleRegistrationId ||
+      student?.activeRegistrationId ||
+      student?.sourceRegistrationId ||
+      "";
+    return (
+      !cycleStartedAt ||
+      request.registrationId === registrationId ||
+      request.createdAt >= cycleStartedAt
+    );
+  });
 
   const studentsOverview = await Promise.all(
     studentsData.map(async (student) => {
+      const cycleSnapshot = tokenStudentCycles[student.id];
+      const cycleStartedAt =
+        cycleSnapshot?.cycleStartedAt || student.cycleStartedAt || student.createdAt || "";
+      const cycleStartDate = cycleStartedAt.slice(0, 10);
+      const cycleRegistrationId =
+        cycleSnapshot?.registrationId ||
+        student.activeCycleRegistrationId ||
+        student.activeRegistrationId ||
+        student.sourceRegistrationId ||
+        "";
+      const cycleProgram = cycleSnapshot?.program || student.program;
+      const cycleRemainingSessions =
+        typeof cycleSnapshot?.remainingSessions === "number"
+          ? cycleSnapshot.remainingSessions
+          : student.remainingSessions;
+      const sessionIsInCycle = (session: TrainingSession) =>
+        !cycleStartedAt ||
+        (session.createdAt
+          ? session.createdAt >= cycleStartedAt
+          : session.date >= cycleStartDate);
+
       const studentPendingGuardian = allScheduledSessions
-        .filter((s) => s.status === "pending_guardian" && s.studentIds.includes(student.id))
+        .filter((s) => s.status === "pending_guardian" && s.studentIds.includes(student.id) && sessionIsInCycle(s))
         .map((s) => ({
           id: s.id,
           title: s.title,
@@ -1851,7 +1962,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         }));
 
       const studentUpcoming = allScheduledSessions
-        .filter((s) => s.status === "scheduled" && s.studentIds.includes(student.id) && s.date >= todayStr)
+        .filter((s) => s.status === "scheduled" && s.studentIds.includes(student.id) && s.date >= todayStr && sessionIsInCycle(s))
         .slice(0, 5)
         .map((s) => ({
           id: s.id,
@@ -1865,6 +1976,15 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
 
       const studentAttendance = allAttendance
         .filter((a) => a.studentId === student.id)
+        .filter((attendance) => {
+          if (!cycleStartedAt) return true;
+          const session = sessionsMap.get(attendance.sessionId);
+          const sessionDate = session?.date || "";
+          const attendanceDate = attendance.updatedAt || "";
+          return sessionDate
+            ? sessionDate >= cycleStartDate
+            : attendanceDate >= cycleStartedAt;
+        })
         .map((a) => {
           const sess = sessionsMap.get(a.sessionId);
           return {
@@ -1882,17 +2002,18 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, 10);
 
-      const progressReports = await listProgressReports({ studentId: student.id });
+      const progressReports = (await listProgressReports({ studentId: student.id })).filter(
+        (report) =>
+          !cycleStartedAt ||
+          report.registrationId === cycleRegistrationId ||
+          report.createdAt >= cycleStartedAt
+      );
 
       // Ambil hanya 1 invoice terbaru yang sesuai dengan paket aktif murid saat ini
       let activeInvoice: ParentPortalActiveInvoice | null = null;
 
       try {
-        const activeRegId =
-          (student as any).activeRegistrationId ||
-          (student as any).registrationId ||
-          student.sourceRegistrationId ||
-          "";
+        const activeRegId = cycleRegistrationId;
         let matchedReg: any = null;
 
         if (activeRegId) {
@@ -1902,7 +2023,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
           }
         }
 
-        if (!matchedReg) {
+        if (!matchedReg && (!isArchivedPortal || !cycleSnapshot)) {
           const byStudentSnap = await db
             .collection("registrations")
             .where("studentId", "==", student.id)
@@ -1914,7 +2035,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
           }
         }
 
-        if (!matchedReg && guardian.phone) {
+        if (!matchedReg && (!isArchivedPortal || !cycleSnapshot) && guardian.phone) {
           const byWaSnap = await db
             .collection("registrations")
             .where("whatsapp", "==", guardian.phone)
@@ -1997,10 +2118,12 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
           }
           return undefined;
         })(),
-        program: student.program,
+        program: cycleProgram,
         level: student.level,
         status: student.status,
-        remainingSessions: student.remainingSessions,
+        remainingSessions: cycleRemainingSessions,
+        cycleStartedAt,
+        isArchivedCycle: isArchivedPortal,
         activeInvoice,
         preferredPool: student.preferredPool,
         upcomingSessions: studentUpcoming,
@@ -2049,6 +2172,9 @@ export async function createScheduleRequestFromPortal(
   const guardian = gDoc.data() as Guardian;
   if (guardian.portalEnabled === false) {
     throw new AcademyError(403, "Akses portal nonaktif.");
+  }
+  if (portalToken.trim() !== guardian.portalToken) {
+    throw new AcademyError(403, "Link Portal Wali ini adalah arsip siklus sebelumnya dan tidak dapat digunakan untuk mengajukan jadwal baru.");
   }
 
   if (!input.studentId) {
@@ -2184,6 +2310,7 @@ export async function createScheduleRequestFromPortal(
     guardianName: guardian.fullName,
     guardianPhone: guardian.phone,
     studentId: student.id,
+    registrationId: student.activeCycleRegistrationId || student.activeRegistrationId,
     studentName: student.fullName,
     slots: formattedSlots,
     status: "pending",

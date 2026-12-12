@@ -101,6 +101,15 @@ export interface Guardian extends Timestamps {
   portalToken?: string;
   /** Daftar seluruh token aktif (termasuk token periode sebelumnya agar link lama tetap bisa diakses). */
   portalTokens?: string[];
+  /** Siklus siswa yang ditampilkan saat tautan portal tertentu dibuka. */
+  portalTokenCycles?: Record<string, {
+    studentCycles: Record<string, {
+      cycleStartedAt: string;
+      registrationId: string;
+      remainingSessions: number;
+      program: string;
+    }>;
+  }>;
   /** Status aktif akses Parent Portal. */
   portalEnabled?: boolean;
   /** Timestamp terakhir akses Parent Portal (ISO string). */
@@ -184,6 +193,8 @@ export interface Student extends Timestamps {
   pendingRenewalSessions?: number;
   activePaymentStatus?: "pending_verification" | "cash_pending" | "verified" | "rejected";
   activeRegistrationId?: string;
+  activeCycleRegistrationId?: string;
+  cycleStartedAt?: string;
   packagePrice?: number;
   coachId?: string;
   medicalNotes?: string;
@@ -315,6 +326,7 @@ export interface ProgressReport extends Timestamps {
   id: string;
   sessionId: string;
   studentId: string;
+  registrationId?: string;
   coachId: string;
   sessionDate: string; // YYYY-MM-DD
   focusSkill: string;
@@ -346,6 +358,7 @@ export interface ScheduleRequest extends Timestamps {
   guardianName: string;
   guardianPhone: string;
   studentId: string;
+  registrationId?: string;
   studentName: string;
   slots: ScheduleRequestSlot[];
   status: ScheduleRequestStatus;
@@ -405,6 +418,8 @@ export interface ParentPortalOverview {
     level: string;
     status: StudentStatus;
     remainingSessions: number;
+    cycleStartedAt?: string;
+    isArchivedCycle?: boolean;
     activeInvoice?: ParentPortalActiveInvoice | null;
     coachId?: string;
     preferredPool?: string;

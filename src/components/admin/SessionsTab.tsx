@@ -358,6 +358,12 @@ export default function SessionsTab({
     (paymentStatusByStudentId.get(student.id) ?? student.activePaymentStatus) === "verified";
   const canScheduleStudent = (student: Student) =>
     isPaymentVerified(student) && Number(student.remainingSessions || 0) > 0;
+  const sessionIsInStudentCycle = (session: TrainingSession, student: Student) => {
+    if (!student.cycleStartedAt) return true;
+    return session.createdAt
+      ? session.createdAt >= student.cycleStartedAt
+      : session.date >= student.cycleStartedAt.slice(0, 10);
+  };
 
   const filtered = useMemo(() => {
     return sessions
@@ -849,6 +855,7 @@ export default function SessionsTab({
                 (s) =>
                   Array.isArray(s.studentIds) &&
                   s.studentIds.includes(st.id) &&
+                  sessionIsInStudentCycle(s, st) &&
                   (statusFilter === "all" || s.status === statusFilter)
               );
               if (statusFilter === "all") return true;
@@ -872,6 +879,7 @@ export default function SessionsTab({
                       (s) =>
                         Array.isArray(s.studentIds) &&
                         s.studentIds.includes(st.id) &&
+                        sessionIsInStudentCycle(s, st) &&
                         (statusFilter === "all" || s.status === statusFilter)
                     )
                     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));

@@ -250,7 +250,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
 
   const openRequestForm = () => {
     if (!overview || !currentStudent) return;
-    if (currentStudent.activeInvoice?.isPaid === false) return;
+    if (currentStudent.isArchivedCycle || currentStudent.activeInvoice?.isPaid === false) return;
     const defaultLoc =
       overview.locations.find(
         (l) => currentStudent.preferredPool && l.name.toLowerCase().includes(currentStudent.preferredPool.toLowerCase())
@@ -453,11 +453,21 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
   const reservedSessionsCount = pendingSlotsCount + pendingGuardianCount + upcomingScheduledCount;
   const availableToBook = Math.max(0, currentStudent.remainingSessions - reservedSessionsCount);
           const isRegulerProgram = String(currentStudent.program || "").toLowerCase().includes("reguler");
-          const renewalPaymentPending = currentStudent.activeInvoice?.isPaid === false;
+  const archivedCycle = currentStudent.isArchivedCycle === true;
+  const renewalPaymentPending = !archivedCycle && currentStudent.activeInvoice?.isPaid === false;
+  const sessionsUsedThisCycle = Math.min(
+    4,
+    currentStudent.recentAttendance.filter((attendance) => attendance.sessionDeducted).length
+  );
           const trulyExhausted = currentStudent.remainingSessions <= 0 && (isRegulerProgram ? true : pendingSlotsCount === 0) && upcomingCount === 0;
 
           return (
           <div className="space-y-6" data-testid="student-portal-detail">
+            {archivedCycle && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-100 p-4 text-xs font-semibold text-slate-700" data-testid="portal-archived-cycle-notice">
+                Tautan ini menampilkan arsip paket sebelumnya. Untuk informasi siklus dan pengajuan jadwal terbaru, gunakan link Portal Wali yang baru.
+              </div>
+            )}
             {/* Kartu Status Kuota & Level */}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-col gap-3.5 border-b border-slate-100 pb-4">
@@ -509,6 +519,9 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                       >
                         {currentStudent.remainingSessions}{" "}
                         <span className="text-xs font-normal text-slate-500">sesi</span>
+                      </p>
+                      <p className="text-[10px] font-semibold text-slate-500 mt-0.5" data-testid="portal-cycle-session-usage">
+                        {sessionsUsedThisCycle}/4 pertemuan terpakai
                       </p>
                       {pendingSlotsCount > 0 && (
                         <p className="text-[11px] font-bold text-amber-700 mt-0.5">
@@ -686,14 +699,18 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
             </div>
 
             {/* Pengajuan Jadwal Mandiri & Status Pengajuan (Hanya Paket Private) */}
-            {!isRegulerProgram && (currentStudent.remainingSessions > 0 || recentStudentReqs.length > 0 || (currentStudent.pendingGuardianSessions?.length ?? 0) > 0 || renewalPaymentPending) && (
+            {!isRegulerProgram && (currentStudent.remainingSessions > 0 || recentStudentReqs.length > 0 || (currentStudent.pendingGuardianSessions?.length ?? 0) > 0 || renewalPaymentPending || archivedCycle) && (
               <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-brand-600" /> Pengajuan Jadwal Latihan
                     </h3>
-                    {renewalPaymentPending ? (
+                    {archivedCycle ? (
+                      <p className="text-xs font-semibold text-slate-700 mt-1 rounded-xl border border-slate-200 bg-slate-100 p-3">
+                        Riwayat pengajuan dan kuota di halaman ini hanya untuk paket sebelumnya. Pengajuan jadwal baru dinonaktifkan pada link arsip.
+                      </p>
+                    ) : renewalPaymentPending ? (
                       <p className="text-xs font-semibold text-amber-800 mt-1 rounded-xl border border-amber-200 bg-amber-50 p-3" data-testid="portal-renewal-payment-pending">
                         Paket baru Anda sedang menunggu verifikasi pembayaran oleh Admin. Pengajuan jadwal latihan akan otomatis terbuka setelah pembayaran dikonfirmasi Lunas.
                       </p>
@@ -711,7 +728,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                       )}
                     </p>}
                   </div>
-                  {!renewalPaymentPending && !reqOpen && availableToBook > 0 && (
+                  {!archivedCycle && !renewalPaymentPending && !reqOpen && availableToBook > 0 && (
                     <button
                       type="button"
                       onClick={openRequestForm}
@@ -861,7 +878,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   );
                 })()}
 
-                {reqOpen && !renewalPaymentPending && (
+                {reqOpen && !archivedCycle && !renewalPaymentPending && (
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold text-slate-800">

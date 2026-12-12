@@ -46,6 +46,7 @@ export interface RegistrationRecord extends RegistrationInput {
   studentId?: string;
   guardianId?: string;
   isRenewal?: boolean;
+  renewalQuotaPreallocated?: boolean;
   pendingRenewalSessions?: number;
   renewalSessionsAdded?: number;
   renewalActivatedAt?: string;
