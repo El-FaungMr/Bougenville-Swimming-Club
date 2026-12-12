@@ -253,3 +253,19 @@ export function calculatePrivatePricing(ageInput: number, support: PrivateSuppor
   if (support.intensiveSupport) selectedSupportLabels.push("Pendampingan Individual Intensif / Fokus & Ritme Khusus (+Rp100.000)");
   return { basePrice, ageGroupLabel, ageAdjustment, gentleAdaptationAmount, intensiveSupportAmount, totalPrice, formattedTotal: formatRupiah(totalPrice), selectedSupportLabels };
 }
+
+export const REFERRAL_SOURCE_OPTIONS = [
+  "Instagram",
+  "TikTok",
+  "WhatsApp / Status WA",
+  "Facebook",
+  "Google",
+  "Rekomendasi Orang Tua / Guru / Teman",
+] as const;
+
+export function formatReferralSummary(source?: string | null, detail?: string | null): string {
+  const src = (source || "").trim();
+  const det = (detail || "").trim();
+  if (src && det) return `${src} (${det})`;
+  return src || det;
+}

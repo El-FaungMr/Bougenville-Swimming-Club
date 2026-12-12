@@ -148,6 +148,8 @@ export async function POST(request: NextRequest) {
       paymentMethod,
       selectedBankName,
       paymentProofUrl,
+      referralSource,
+      referralDetail,
     } = body;
 
     // 2. Validasi Input Server-Side
@@ -319,6 +321,8 @@ export async function POST(request: NextRequest) {
         selectedBankName: typeof selectedBankName === "string" ? selectedBankName.trim() : "",
         paymentProofUrl: resolvedProof,
         paymentStatus: resolvedPaymentStatus,
+        referralSource: typeof referralSource === "string" ? referralSource.trim().slice(0, 120) : "",
+        referralDetail: typeof referralDetail === "string" ? referralDetail.trim().slice(0, 200) : "",
       };
 
       // 5. Simpan ke Database

@@ -25,6 +25,8 @@ export interface RegistrationInput {
   paymentMethod?: "qris" | "bank_transfer" | "cash";
   selectedBankName?: string;
   paymentProofUrl?: string;
+  referralSource?: string;
+  referralDetail?: string;
 }
 
 export interface RegistrationRecord extends RegistrationInput {

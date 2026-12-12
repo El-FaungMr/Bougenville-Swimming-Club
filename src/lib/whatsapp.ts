@@ -1,4 +1,4 @@
-import { CLUB_INFO, SWIMMING_LEVELS } from "./constants";
+import { CLUB_INFO, SWIMMING_LEVELS, formatReferralSummary } from "./constants";
 import { RegistrationRecord } from "./types";
 
 export function buildRegistrationWhatsAppUrl(record: {
@@ -14,6 +14,8 @@ export function buildRegistrationWhatsAppUrl(record: {
   gentleAdaptation?: boolean;
   intensiveSupport?: boolean;
   notes?: string;
+  referralSource?: string;
+  referralDetail?: string;
 }): string {
   const levelObj = SWIMMING_LEVELS.find((l) => l.id === record.swimmingLevel);
   const levelText = levelObj ? levelObj.label : record.swimmingLevel;
@@ -43,6 +45,11 @@ export function buildRegistrationWhatsAppUrl(record: {
 
   if (record.notes && record.notes.trim()) {
     lines.push(`*Catatan Pelatih:* ${record.notes.trim()}`);
+  }
+
+  const referralSummary = formatReferralSummary(record.referralSource, record.referralDetail);
+  if (referralSummary) {
+    lines.push(`*Sumber Info:* ${referralSummary}`);
   }
 
   lines.push("");

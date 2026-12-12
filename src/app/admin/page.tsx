@@ -14,7 +14,7 @@ import ProgressReportsTab from "@/components/admin/ProgressReportsTab";
 import FinancePaymentsTab from "@/components/admin/FinancePaymentsTab";
 import ClubCalendarModal, { type ClubCalendarSessionItem } from "@/components/shared/ClubCalendarModal";
 import { btn, Field, FormError, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
-import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO } from "@/lib/constants";
+import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO, formatReferralSummary } from "@/lib/constants";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
 import {
   Users,
@@ -951,6 +951,15 @@ export default function AdminDashboardPage() {
                           <span className="text-[11px] text-slate-500">
                             {formatAdminPriceSync(rec)}
                           </span>
+                          {formatReferralSummary(rec.referralSource, rec.referralDetail) && (
+                            <span
+                              className="block text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5 mt-1 w-fit max-w-[210px] truncate"
+                              title={formatReferralSummary(rec.referralSource, rec.referralDetail)}
+                              data-testid={`registration-referral-badge-${rec.id}`}
+                            >
+                              Info: {formatReferralSummary(rec.referralSource, rec.referralDetail)}
+                            </span>
+                          )}
                         </td>
                         <td className="py-4 px-6">
                           <div className="flex flex-col items-start gap-1.5">
@@ -1120,6 +1129,11 @@ export default function AdminDashboardPage() {
                       {rec.agreedSchedule && (
                         <p className="text-emerald-700 font-semibold">
                           <strong>Jadwal Sah:</strong> {rec.agreedSchedule}
+                        </p>
+                      )}
+                      {formatReferralSummary(rec.referralSource, rec.referralDetail) && (
+                        <p className="text-indigo-700 font-semibold" data-testid={`registration-referral-mobile-${rec.id}`}>
+                          <strong>Sumber Info:</strong> {formatReferralSummary(rec.referralSource, rec.referralDetail)}
                         </p>
                       )}
                     </div>
@@ -1314,6 +1328,11 @@ export default function AdminDashboardPage() {
                 {selectedRecord.notes && (
                   <p className="text-slate-600 italic">
                     Catatan untuk Pelatih & Pendampingan: &ldquo;{selectedRecord.notes}&rdquo;
+                  </p>
+                )}
+                {formatReferralSummary(selectedRecord.referralSource, selectedRecord.referralDetail) && (
+                  <p className="text-indigo-700">
+                    Sumber Info / Referral: <strong>{formatReferralSummary(selectedRecord.referralSource, selectedRecord.referralDetail)}</strong>
                   </p>
                 )}
               </div>

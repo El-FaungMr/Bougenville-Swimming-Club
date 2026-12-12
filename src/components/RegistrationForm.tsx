@@ -7,6 +7,7 @@ import {
   PROGRAMS,
   SWIMMING_LEVELS,
   CLUB_INFO,
+  REFERRAL_SOURCE_OPTIONS,
   calculatePrivatePricing,
   formatRupiah,
 } from "@/lib/constants";
@@ -85,6 +86,8 @@ export default function RegistrationForm() {
     preferredSchedule: "",
     notes: "",
     agreePrivacy: false,
+    referralSource: "",
+    referralDetail: "",
   });
 
   const [gentleAdaptation, setGentleAdaptation] = useState(false);
@@ -282,6 +285,8 @@ export default function RegistrationForm() {
         adminNotes: "",
         agreedSchedule: "",
         createdAt: new Date().toISOString(),
+        referralSource: (formData.referralSource || "").trim(),
+        referralDetail: (formData.referralDetail || "").trim(),
       };
 
       let isSaved = false;
@@ -1040,6 +1045,55 @@ export default function RegistrationForm() {
               </p>
             </div>
           )}
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3" data-testid="registration-referral-section">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+              Tahu info Bougenville Swimming Club dari mana? (Opsional)
+            </label>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Boleh dikosongkan. Membantu kami mengetahui saluran informasi yang paling bermanfaat bagi orang tua.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {REFERRAL_SOURCE_OPTIONS.map((option) => {
+              const selected = formData.referralSource === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      referralSource: prev.referralSource === option ? "" : option,
+                    }))
+                  }
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    selected
+                      ? "bg-brand-600 text-white border-brand-600 shadow-xs"
+                      : "bg-white text-slate-700 border-slate-300 hover:border-brand-400 hover:bg-brand-50/50"
+                  }`}
+                  data-testid={`referral-option-${option}`}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="text"
+            id="referralDetail"
+            placeholder="Tulis nama orang tua siswa, Bapak/Ibu guru, atau sumber lainnya jika ada..."
+            value={formData.referralDetail || ""}
+            onChange={(e) =>
+              setFormData((prev) => ({ ...prev, referralDetail: e.target.value }))
+            }
+            maxLength={200}
+            className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
+            data-testid="referral-detail-input"
+          />
         </div>
 
         <div className="pt-2">

@@ -22,6 +22,7 @@ import {
   Send,
 } from "lucide-react";
 import type { RegistrationRecord } from "@/lib/types";
+import { formatReferralSummary } from "@/lib/constants";
 import {
   DEFAULT_PAYMENT_SETTINGS,
   type BankAccountSetting,
@@ -662,6 +663,14 @@ export default function FinancePaymentsTab({
                           <strong className="text-blue-700">Menunggu Verifikasi Bukti</strong>
                         )}
                       </span>
+                      {formatReferralSummary(rec.referralSource, rec.referralDetail) && (
+                        <span
+                          className="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold"
+                          data-testid={`finance-referral-badge-${rec.id}`}
+                        >
+                          Info: {formatReferralSummary(rec.referralSource, rec.referralDetail)}
+                        </span>
+                      )}
                     </div>
                   </div>
 
