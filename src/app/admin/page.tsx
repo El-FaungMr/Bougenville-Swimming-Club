@@ -665,51 +665,6 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Navigasi Tab Horizontal untuk Tablet/Laptop/MacBook (md ke atas) */}
-      <nav className="hidden md:block bg-white/95 backdrop-blur border-b border-slate-200 sticky top-16 z-40" aria-label="Menu dashboard">
-        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
-          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2" role="tablist">
-            {TABS.map((t) => {
-              const Icon = t.icon;
-              const active = activeTab === t.id;
-              const count =
-                t.id === "registrations"
-                  ? registrations.length
-                  : t.id === "students"
-                  ? academy.state.students.items.length
-                  : t.id === "guardians"
-                  ? academy.state.guardians.items.length
-                  : t.id === "staff"
-                  ? academy.state.coaches.items.length + academy.state.locations.items.length
-                  : t.id === "sessions"
-                  ? sessionsState.sessions.length
-                  : t.id === "progress-reports"
-                  ? activeReportsCount
-                  : 0;
-
-  return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => selectAdminTab(t.id)}
-                  className={`flex-shrink-0 inline-flex items-center gap-2 min-h-[44px] px-3.5 sm:px-4 rounded-xl text-sm font-bold transition-colors ${
-                    active ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:bg-brand-50 hover:text-brand-700"
-                  }`}
-                  data-testid={`admin-tab-${t.id}`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span className="sm:hidden">{t.short}</span>
-                  <span className="hidden sm:inline">{t.label}</span>
-                  <span className={`text-[11px] px-1.5 py-0.5 rounded-md ${active ? "bg-white/20" : "bg-slate-100 text-slate-500"}`}>{count}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-1 space-y-5">
         {activeTab === "students" && (
           <StudentsTab

@@ -666,6 +666,27 @@ export default function FinancePaymentsTab({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {(pStatus === "verified" || rec.status === "Diterima") && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => downloadInvoicePdf(buildInvoicePayloadFromRec(rec, true))}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition"
+                        >
+                          <FileDown className="w-3.5 h-3.5" /> Unduh Invoice PDF
+                        </button>
+                        {(rec as any).whatsapp && (
+                          <a
+                            href={buildInvoiceWhatsAppUrl(rec)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                          >
+                            <Send className="w-3.5 h-3.5" /> Kirim Invoice ke WA
+                          </a>
+                        )}
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => openEditModal(rec)}
