@@ -58,6 +58,9 @@ function addOneHour(timeStr: string): string {
   return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+const SCHEDULE_CONFLICT_MESSAGE =
+  "Jadwal bentrok pada tanggal dan jam tersebut karena sudah ada sesi latihan. Silakan cek kalender untuk memilih jam lain.";
+
 function todayStrLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -289,6 +292,16 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
       if (!s.startTime) return setReqError(`Jam mulai Sesi ${i + 1} wajib diisi.`);
       if (!s.locationId) return setReqError(`Lokasi kolam Sesi ${i + 1} wajib dipilih.`);
     }
+    const hasConflict = reqSlots.some((slot) => {
+      const endTime = addOneHour(slot.startTime);
+      return (overview?.clubCalendarSlots || []).some(
+        (existing) =>
+          existing.date === slot.date &&
+          slot.startTime < existing.endTime &&
+          endTime > existing.startTime
+      );
+    });
+    if (hasConflict) return setReqError(SCHEDULE_CONFLICT_MESSAGE);
     setReqSubmitting(true);
     try {
       const res = await fetch(`/api/portal/schedule-requests?token=${encodeURIComponent(token)}`, {
@@ -312,6 +325,15 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
 
   const { guardian, students } = overview;
   const currentStudent = students.find((s) => s.id === activeStudentId) || students[0];
+  const hasScheduleRequestConflict = reqSlots.some((slot) => {
+    const endTime = addOneHour(slot.startTime);
+    return overview.clubCalendarSlots.some(
+      (existing) =>
+        existing.date === slot.date &&
+        slot.startTime < existing.endTime &&
+        endTime > existing.startTime
+    );
+  });
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-12">
@@ -855,6 +877,11 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         {reqError}
                       </div>
                     )}
+                    {hasScheduleRequestConflict && (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+                        {SCHEDULE_CONFLICT_MESSAGE}
+                      </div>
+                    )}
 
                     <div className="space-y-3">
                       {reqSlots.map((slot, idx) => {
@@ -950,7 +977,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                       <button
                         type="button"
                         onClick={submitScheduleRequest}
-                        disabled={reqSubmitting}
+                        disabled={reqSubmitting || hasScheduleRequestConflict}
                         className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm disabled:opacity-60"
                       >
                         {reqSubmitting ? "Menyimpan..." : `Kirim Pengajuan (${reqSlots.length} Sesi)`}
@@ -1426,62 +1453,6 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
           ];
           const dayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
-          type CalSessionItem = {
-            date: string;
-            label: string;
-            timeText?: string;
-            placeText?: string;
-            source: "Terjadwal" | "Riwayat Sinkron";
-          };
-
-          const syncedItems: CalSessionItem[] = [];
-          const upcomingList = Array.isArray(currentStudent.upcomingSessions) ? currentStudent.upcomingSessions : [];
-          for (const item of upcomingList) {
-            const rec = item as unknown as Record<string, unknown>;
-            const rawDate = String(rec.date || rec.sessionDate || rec.scheduledDate || "").slice(0, 10);
-            const rawStatus = String(rec.status || "").toLowerCase();
-            const isPendingApproval =
-              rawStatus.includes("pending") ||
-              rawStatus.includes("waiting") ||
-              rawStatus.includes("menunggu") ||
-              rawStatus.includes("cancel") ||
-              rawStatus.includes("batal");
-            if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) && !isPendingApproval) {
-              const startT = String(rec.startTime || rec.time || "");
-              const endT = String(rec.endTime || "");
-              const locT = String(rec.poolName || rec.location || rec.venue || "");
-              syncedItems.push({
-                date: rawDate,
-                label: String(rec.title || rec.notes || `Sesi Latihan ${currentStudent.fullName}`),
-                timeText: startT ? (endT ? `${startT} - ${endT}` : startT) : undefined,
-                placeText: locT || undefined,
-                source: "Terjadwal",
-              });
-            }
-          }
-
-          const attendanceList = Array.isArray(currentStudent.recentAttendance) ? currentStudent.recentAttendance : [];
-          for (const att of attendanceList) {
-            const rec = att as unknown as Record<string, unknown>;
-            const rawDate = String(rec.date || rec.sessionDate || "").slice(0, 10);
-            const rawStatus = String(rec.status || "").toLowerCase();
-            const isPendingOrAbsent =
-              rawStatus.includes("pending") ||
-              rawStatus.includes("waiting") ||
-              rawStatus.includes("menunggu");
-            if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) && !isPendingOrAbsent) {
-              const already = syncedItems.some((x) => x.date === rawDate && x.source === "Terjadwal");
-              if (!already) {
-                syncedItems.push({
-                  date: rawDate,
-                  label: String(rec.notes || `Sesi Latihan (${rec.status || "Tercatat"})`),
-                  placeText: rec.poolName ? String(rec.poolName) : undefined,
-                  source: "Riwayat Sinkron",
-                });
-              }
-            }
-          }
-
           type CalHolidayInfo = {
             kind: "Nasional" | "Internasional";
             title: string;
@@ -1783,11 +1754,11 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
             if (fixedHolidays[mmdd]) return fixedHolidays[mmdd];
             return null;
           };
-          const byDateMap = new Map<string, CalSessionItem[]>();
-          for (const sItem of syncedItems) {
-            const arr = byDateMap.get(sItem.date) || [];
-            arr.push(sItem);
-            byDateMap.set(sItem.date, arr);
+          const byDateMap = new Map<string, typeof overview.clubCalendarSlots>();
+          for (const slot of overview.clubCalendarSlots) {
+            const arr = byDateMap.get(slot.date) || [];
+            arr.push(slot);
+            byDateMap.set(slot.date, arr);
           }
 
           const firstDayOfMonth = new Date(calYear, calMonth, 1).getDay();
@@ -1804,7 +1775,12 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
           const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
           const selectedSessions = byDateMap.get(selectedCalDate) || [];
           const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-`;
-          const monthGreenDatesCount = Array.from(byDateMap.keys()).filter((k) => k.startsWith(monthPrefix)).length;
+          const monthGreenDatesCount = Array.from(byDateMap.entries()).filter(
+            ([date, slots]) => date.startsWith(monthPrefix) && slots.some((slot) => slot.isOwnStudent)
+          ).length;
+          const monthOccupiedDatesCount = Array.from(byDateMap.entries()).filter(
+            ([date, slots]) => date.startsWith(monthPrefix) && slots.every((slot) => !slot.isOwnStudent)
+          ).length;
 
           const shiftMonth = (delta: number) => {
             const target = new Date(calYear, calMonth + delta, 1);
@@ -1899,7 +1875,11 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                     <div className="flex flex-wrap items-center gap-3 font-semibold">
                       <span className="inline-flex items-center gap-1.5 text-emerald-800">
                         <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
-                        Hijau = Jadwal sinkron admin ({monthGreenDatesCount} hari)
+                        Hijau = Jadwal ananda ({monthGreenDatesCount} hari)
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-amber-800">
+                        <span className="w-3 h-3 rounded-full bg-amber-400 inline-block" />
+                        Kuning = Slot terisi ({monthOccupiedDatesCount} hari)
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-rose-700">
                         <span className="w-3 h-3 rounded-full bg-rose-500 inline-block" />
@@ -1921,10 +1901,12 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                       if (!c.day || !c.isoDate) {
                         return <div key={`empty-${idx}`} className="h-10 rounded-xl bg-transparent" />;
                       }
-                      const hasGreen = byDateMap.has(c.isoDate);
+                      const daySlots = byDateMap.get(c.isoDate) || [];
+                      const hasGreen = daySlots.some((slot) => slot.isOwnStudent);
+                      const hasOccupied = daySlots.length > 0 && !hasGreen;
                       const dayInfo = getCalendarDayInfo(c.isoDate);
-                      const isRed = !hasGreen && Boolean(dayInfo?.isRedDate);
-                      const isIntlOnly = !hasGreen && Boolean(dayInfo && !dayInfo.isRedDate);
+                      const isRed = !hasGreen && !hasOccupied && Boolean(dayInfo?.isRedDate);
+                      const isIntlOnly = !hasGreen && !hasOccupied && Boolean(dayInfo && !dayInfo.isRedDate);
                       const isSelected = selectedCalDate === c.isoDate;
                       const isToday = todayIso === c.isoDate;
                       return (
@@ -1942,6 +1924,10 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                               ? isSelected
                                 ? "bg-rose-600 text-white border-rose-700 ring-2 ring-rose-300 shadow-sm"
                                 : "bg-rose-500 hover:bg-rose-600 text-white border-rose-600 shadow-2xs"
+                                : hasOccupied
+                                ? isSelected
+                                  ? "bg-amber-500 text-white border-amber-600 ring-2 ring-amber-300 shadow-sm"
+                                  : "bg-amber-400 hover:bg-amber-500 text-amber-950 border-amber-500 shadow-2xs"
                               : isIntlOnly
                               ? isSelected
                                 ? "bg-amber-100 text-amber-950 border-amber-500 ring-2 ring-amber-200"
@@ -1954,11 +1940,13 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                           }`}
                         >
                           <span>{c.day}</span>
-                          {(hasGreen || isRed || isIntlOnly) && (
+                          {(hasGreen || hasOccupied || isRed || isIntlOnly) && (
                             <span
                               className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
                                 hasGreen
                                   ? isSelected ? "bg-white" : "bg-emerald-100"
+                                  : hasOccupied
+                                  ? isSelected ? "bg-white" : "bg-amber-900"
                                   : isRed
                                   ? isSelected ? "bg-white" : "bg-rose-100"
                                   : "bg-amber-500"
@@ -2011,21 +1999,33 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                     })()}
                     {selectedSessions.length === 0 ? (
                       <p className="text-xs text-slate-500">
-                        Tidak ada jadwal resmi/tersinkron admin pada tanggal ini (jadwal yang masih menunggu persetujuan belum masuk ke kalender).
+                        Tidak ada sesi latihan klub pada tanggal ini.
                       </p>
                     ) : (
                       <ul className="space-y-1.5">
-                        {selectedSessions.map((si, i) => (
+                        {selectedSessions.map((slot) => (
                           <li
-                            key={`${si.date}-${i}`}
-                            className="bg-emerald-50/90 border border-emerald-200 rounded-xl px-3 py-2 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-1"
+                            key={slot.id}
+                            className={`rounded-xl px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1 border ${
+                              slot.isOwnStudent
+                                ? "bg-emerald-50/90 border-emerald-200 text-emerald-950"
+                                : "bg-amber-50/90 border-amber-200 text-amber-950"
+                            }`}
                           >
-                            <div>
-                              <span className="font-bold">{si.label}</span>
-                              {si.placeText && <span className="text-emerald-800"> • {si.placeText}</span>}
-                            </div>
-                            <span className="text-[11px] font-bold text-emerald-700">
-                              {si.timeText ? `${si.timeText} • ` : ""}{si.source}
+                            {slot.isOwnStudent ? (
+                              <div>
+                                <span className="font-bold">{slot.studentNames.join(", ")}</span>
+                                {slot.program && <span className="text-emerald-800"> • {slot.program}</span>}
+                                {slot.locationName && <span className="text-emerald-800"> • {slot.locationName}</span>}
+                              </div>
+                            ) : (
+                              <span className="font-bold">Slot Terisi</span>
+                            )}
+                            <span className={`text-[11px] font-bold ${slot.isOwnStudent ? "text-emerald-700" : "text-amber-800"}`}>
+                              {slot.startTime} - {slot.endTime}
+                              {slot.isOwnStudent
+                                ? ` • ${slot.status === "pending_guardian" ? "Menunggu Persetujuan Wali" : "Terjadwal"}`
+                                : " • Sudah Ada Jadwal (Slot Terisi)"}
                             </span>
                           </li>
                         ))}

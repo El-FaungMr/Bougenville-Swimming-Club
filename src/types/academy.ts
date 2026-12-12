@@ -378,6 +378,19 @@ export interface ParentPortalOverview {
     address: string;
   }>;
   scheduleRequests: ScheduleRequest[];
+  clubCalendarSlots: Array<{
+    id: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    status: SessionStatus;
+    isOwnStudent: boolean;
+    studentNames: string[];
+    title?: string;
+    program?: string;
+    locationName?: string;
+    coachName?: string;
+  }>;
   students: Array<{
     id: string;
     fullName: string;

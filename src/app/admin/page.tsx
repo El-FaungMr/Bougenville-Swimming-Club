@@ -489,31 +489,34 @@ export default function AdminDashboardPage() {
     for (const sess of list) {
       if (!sess) continue;
       const statusNorm = String(sess.status || "").toLowerCase();
-      if (statusNorm === "pending" || statusNorm === "cancelled" || statusNorm === "rejected") continue;
+      if (!["scheduled", "pending_guardian", "completed"].includes(statusNorm)) continue;
       if (!sess.date) continue;
 
       const sIds = Array.isArray(sess.studentIds) ? sess.studentIds : [];
-      const studentNames = sIds
-        .map((id) => studentMap.get(id)?.fullName)
-        .filter((n): n is string => Boolean(n));
-      const studentName = studentNames.length > 0 ? studentNames.join(", ") : "Murid";
+      const activeStudents = sIds
+        .map((id) => studentMap.get(id))
+        .filter((student): student is NonNullable<typeof student> => Boolean(student));
+      if (activeStudents.length === 0) continue;
       const loc = locationMap.get(sess.locationId);
       const coach = coachMap.get(sess.coachId);
       const timeText = [sess.startTime, sess.endTime].filter(Boolean).join(" - ");
       const placeParts = [loc?.name, coach ? `Pelatih ${coach.fullName}` : ""].filter(Boolean);
 
       const isPendingApproval = statusNorm === "pending_guardian";
-      items.push({
-        date: String(sess.date),
-        label: `Latihan | ${studentName}`,
-        timeText,
-        placeText: placeParts.join(" | "),
-        source: isPendingApproval
-          ? "Menunggu Persetujuan Wali"
-          : statusNorm === "completed"
-          ? "Sesi Selesai"
-          : "Jadwal Terjadwal",
-        isPendingApproval,
+      activeStudents.forEach((student) => {
+        items.push({
+          date: String(sess.date),
+          label: `Latihan | ${student.fullName}`,
+          programText: student.program,
+          timeText,
+          placeText: placeParts.join(" | "),
+          source: isPendingApproval
+            ? "Menunggu Persetujuan Wali"
+            : statusNorm === "completed"
+            ? "Sesi Selesai"
+            : "Jadwal Terjadwal",
+          isPendingApproval,
+        });
       });
     }
     return items;

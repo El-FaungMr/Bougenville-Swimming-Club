@@ -5,6 +5,7 @@ import { useState, useMemo } from "react";
 export type ClubCalendarSessionItem = {
   date: string; // YYYY-MM-DD
   label: string;
+  programText?: string;
   timeText: string;
   placeText: string;
   source: string;
@@ -612,6 +613,11 @@ export default function ClubCalendarModal({
                     >
                       <div>
                         <span className="font-bold">{si.label}</span>
+                        {si.programText && (
+                          <span className="mt-1 inline-flex rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold border border-current/20">
+                            {si.programText}
+                          </span>
+                        )}
                         {si.placeText && (
                           <span className={isPending ? "text-amber-800" : "text-emerald-800"}>
                             {" "}• {si.placeText}

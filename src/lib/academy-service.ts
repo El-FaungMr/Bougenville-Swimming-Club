@@ -480,6 +480,59 @@ export async function deleteEntity<E extends AcademyEntity>(
     }
   }
 
+  if (entity === "students") {
+    const [sessionsSnap, studentAttendanceSnap] = await Promise.all([
+      sessionsCol(db).where("studentIds", "array-contains", id).get(),
+      attendanceCol(db).where("studentId", "==", id).get(),
+    ]);
+    const orphanSessionIds = sessionsSnap.docs
+      .filter((sessionDoc) => {
+        const session = sessionDoc.data() as TrainingSession;
+        return session.studentIds.filter((studentId) => studentId !== id).length === 0;
+      })
+      .map((sessionDoc) => sessionDoc.id);
+    const orphanAttendanceSnaps = await Promise.all(
+      orphanSessionIds.map((sessionId) => attendanceCol(db).where("sessionId", "==", sessionId).get())
+    );
+
+    type StudentDeleteWrite =
+      | { type: "delete"; ref: DocumentReference }
+      | { type: "update"; ref: DocumentReference; studentIds: string[]; updatedAt: string };
+    const writes: StudentDeleteWrite[] = [];
+    for (const sessionDoc of sessionsSnap.docs) {
+      const session = sessionDoc.data() as TrainingSession;
+      const remainingStudentIds = session.studentIds.filter((studentId) => studentId !== id);
+      if (remainingStudentIds.length === 0) {
+        writes.push({ type: "delete", ref: sessionDoc.ref });
+      } else {
+        writes.push({
+          type: "update",
+          ref: sessionDoc.ref,
+          studentIds: remainingStudentIds,
+          updatedAt: nowIso(),
+        });
+      }
+    }
+
+    const attendanceRefs = new Map<string, DocumentReference>();
+    studentAttendanceSnap.docs.forEach((attendanceDoc) => attendanceRefs.set(attendanceDoc.id, attendanceDoc.ref));
+    orphanAttendanceSnaps.forEach((attendanceSnap) =>
+      attendanceSnap.docs.forEach((attendanceDoc) => attendanceRefs.set(attendanceDoc.id, attendanceDoc.ref))
+    );
+    attendanceRefs.forEach((attendanceRef) => writes.push({ type: "delete", ref: attendanceRef }));
+    writes.push({ type: "delete", ref });
+
+    for (let offset = 0; offset < writes.length; offset += 450) {
+      const batch = db.batch();
+      writes.slice(offset, offset + 450).forEach((write) => {
+        if (write.type === "delete") batch.delete(write.ref);
+        else batch.update(write.ref, { studentIds: write.studentIds, updatedAt: write.updatedAt });
+      });
+      await batch.commit();
+    }
+    return snap.data() as AcademyEntityMap[E];
+  }
+
   await ref.delete();
   return snap.data() as AcademyEntityMap[E];
 }
@@ -866,11 +919,12 @@ export async function updateSession(
     if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
     const before = snap.data() as TrainingSession;
     const removed = before.studentIds.filter((x) => !merged.studentIds.includes(x));
+    const sessionAttendance = merged.status === "cancelled" && before.status !== "cancelled"
+      ? await tx.get(attendanceCol(db).where("sessionId", "==", id))
+      : null;
 
     if (merged.status === "cancelled" && before.status !== "cancelled") {
-      const kept = merged.studentIds.map((sid) => attendanceCol(db).doc(attendanceId(id, sid)));
-      const keptSnaps = kept.length ? await tx.getAll(...kept) : [];
-      if (keptSnaps.some((a) => a.exists && (a.data() as AttendanceRecord).sessionDeducted)) {
+      if (sessionAttendance?.docs.some((attendanceDoc) => (attendanceDoc.data() as AttendanceRecord).sessionDeducted)) {
         throw new AcademyError(
           409,
           "Sesi tidak dapat dibatalkan karena absensinya sudah memotong kuota murid. Koreksi absensi ke Izin/Alpha terlebih dahulu."
@@ -878,7 +932,20 @@ export async function updateSession(
       }
     }
 
-    const balanceChanges = await refundAndDeleteAttendance(tx, db, id, removed, "session.participant_removed");
+    const isCancelling = merged.status === "cancelled" && before.status !== "cancelled";
+    const balanceChanges = await refundAndDeleteAttendance(
+      tx,
+      db,
+      id,
+      isCancelling ? before.studentIds : removed,
+      isCancelling ? "session.deleted" : "session.participant_removed"
+    );
+    if (sessionAttendance) {
+      const trackedIds = new Set(before.studentIds.map((studentId) => attendanceId(id, studentId)));
+      sessionAttendance.docs.forEach((attendanceDoc) => {
+        if (!trackedIds.has(attendanceDoc.id)) tx.delete(attendanceDoc.ref);
+      });
+    }
     const after: TrainingSession = { ...before, ...merged, id, createdAt: before.createdAt, updatedAt: nowIso() };
     tx.set(ref, after);
     return { before, after, balanceChanges };
@@ -892,7 +959,12 @@ export async function deleteSession(id: string): Promise<{ session: TrainingSess
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
     const session = snap.data() as TrainingSession;
+    const sessionAttendance = await tx.get(attendanceCol(db).where("sessionId", "==", id));
     const balanceChanges = await refundAndDeleteAttendance(tx, db, id, session.studentIds, "session.deleted");
+    const trackedIds = new Set(session.studentIds.map((studentId) => attendanceId(id, studentId)));
+    sessionAttendance.docs.forEach((attendanceDoc) => {
+      if (!trackedIds.has(attendanceDoc.id)) tx.delete(attendanceDoc.ref);
+    });
     tx.delete(ref);
     return { session, balanceChanges };
   });
@@ -1532,6 +1604,11 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
 
   const studentsData = studentsSnap.docs.map((d) => d.data() as Student);
   const studentIds = studentsData.map((s) => s.id);
+  const activeStudentsSnap = await db.collection(ACADEMY_COLLECTIONS.students).where("status", "==", "active").get();
+  const activeStudents = new Map(activeStudentsSnap.docs.map((d) => [d.id, d.data() as Student]));
+  const ownActiveStudentIds = new Set(
+    studentsData.filter((student) => student.status === "active").map((student) => student.id)
+  );
 
   const todayStr = ts.slice(0, 10);
 
@@ -1548,8 +1625,46 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
   allSessionsSnap.docs.forEach((d) => sessionsMap.set(d.id, d.data() as TrainingSession));
 
   const allScheduledSessions = Array.from(sessionsMap.values())
-    .filter((s) => s.status === "scheduled" || s.status === "pending_guardian")
+    .filter(
+      (s) =>
+        (s.status === "scheduled" || s.status === "pending_guardian") &&
+        s.studentIds.some((studentId) => activeStudents.has(studentId))
+    )
     .sort((a, b) => a.date.localeCompare(b.date));
+  const monthStart = `${todayStr.slice(0, 7)}-01`;
+  const clubCalendarSlots: ParentPortalOverview["clubCalendarSlots"] = allScheduledSessions
+    .filter((session) => session.date >= monthStart)
+    .map((session) => {
+      const ownStudentIds = session.studentIds.filter((studentId) => ownActiveStudentIds.has(studentId));
+      const isOwnStudent = ownStudentIds.length > 0;
+      if (!isOwnStudent) {
+        return {
+          id: session.id,
+          date: session.date,
+          startTime: session.startTime,
+          endTime: session.endTime,
+          status: session.status,
+          isOwnStudent: false,
+          studentNames: [],
+          title: "Slot Terisi",
+        };
+      }
+      return {
+        id: session.id,
+        date: session.date,
+        startTime: session.startTime,
+        endTime: session.endTime,
+        status: session.status,
+        isOwnStudent: true,
+        studentNames: ownStudentIds.map((studentId) => activeStudents.get(studentId)!.fullName),
+        title: session.title,
+        program: Array.from(
+          new Set(ownStudentIds.map((studentId) => activeStudents.get(studentId)!.program))
+        ).join(", "),
+        locationName: locationMap.get(session.locationId) || "Kolam Renang",
+        coachName: coachMap.get(session.coachId) || "Tim Pelatih",
+      };
+    });
 
   const attendanceSnap = studentIds.length > 0
     ? await db
@@ -1758,6 +1873,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     },
     locations: activeLocations,
     scheduleRequests,
+    clubCalendarSlots,
     students: studentsOverview,
   };
 }
@@ -1848,6 +1964,11 @@ export async function createScheduleRequestFromPortal(
     throw new AcademyError(400, `Pengajuan maksimal ${availableToBook} sesi sesuai sisa kuota yang belum dijadwalkan.`);
   }
 
+  const activeStudentsSnap = await studentsCol(db).where("status", "==", "active").get();
+  const activeStudentIds = new Set(activeStudentsSnap.docs.map((studentDoc) => studentDoc.id));
+  const overlapMessage =
+    "Jadwal bentrok pada tanggal dan jam tersebut karena sudah ada sesi latihan. Silakan cek kalender untuk memilih jam lain.";
+
   const dates = new Set<string>();
   const activeLocationsSnap = await db.collection(ACADEMY_COLLECTIONS.locations).get();
   const locationMap = new Map<string, string>();
@@ -1868,15 +1989,30 @@ export async function createScheduleRequestFromPortal(
     }
     dates.add(slot.date);
 
-    if (!slot.startTime || !/^\d{2}:\d{2}$/.test(slot.startTime)) {
+    if (!slot.startTime || !TIME_RE.test(slot.startTime)) {
       throw new AcademyError(400, `Jam mulai sesi ${i + 1} wajib diisi (format HH:mm).`);
     }
 
     const [h, m] = slot.startTime.split(":").map(Number);
     const endTotal = h * 60 + m + 60;
-    const endH = Math.floor(endTotal / 60) % 24;
+    if (endTotal >= 24 * 60) {
+      throw new AcademyError(400, `Jam mulai sesi ${i + 1} harus sebelum pukul 23:00.`);
+    }
+    const endH = Math.floor(endTotal / 60);
     const endM = endTotal % 60;
     const endTime = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
+
+    const dateSessionsSnap = await sessionsCol(db).where("date", "==", slot.date).get();
+    const hasOverlap = dateSessionsSnap.docs.some((sessionDoc) => {
+      const session = sessionDoc.data() as TrainingSession;
+      return (
+        (session.status === "scheduled" || session.status === "pending_guardian") &&
+        session.studentIds.some((studentId) => activeStudentIds.has(studentId)) &&
+        slot.startTime < session.endTime &&
+        endTime > session.startTime
+      );
+    });
+    if (hasOverlap) throw new AcademyError(409, overlapMessage);
 
     if (!slot.locationId || !locationMap.has(slot.locationId)) {
       throw new AcademyError(400, `Pilih lokasi kolam renang yang valid untuk sesi ${i + 1}.`);
@@ -2065,19 +2201,27 @@ export async function respondToAdminSessionFromPortal(
       ? `[DITERIMA WALI: Bapak/Ibu ${guardian.fullName} menyetujui jadwal ini]`
       : `[RESCHEDULE WALI: Bapak/Ibu ${guardian.fullName} - ${(reason || "").trim()}${proposalText}]`;
 
-  const nextNotes = session.notes ? `${session.notes} | ${responseTag}` : responseTag;
+  const updated = await db.runTransaction(async (tx) => {
+    const currentSnap = await tx.get(sRef);
+    if (!currentSnap.exists) throw new AcademyError(404, "Jadwal latihan tidak ditemukan.");
+    const current = { id: currentSnap.id, ...(currentSnap.data() as Omit<TrainingSession, "id">) };
+    if (current.status !== "pending_guardian" && current.status !== "scheduled") {
+      throw new AcademyError(409, "Jadwal ini sudah diproses atau dibatalkan sebelumnya.");
+    }
 
-  const updated: TrainingSession = {
-    ...session,
-    status: nextStatus,
-    notes: nextNotes,
-    updatedAt: nowIso(),
-  };
+    if (action === "reject") {
+      const sessionAttendance = await tx.get(attendanceCol(db).where("sessionId", "==", sessionId));
+      await refundAndDeleteAttendance(tx, db, sessionId, current.studentIds, "session.deleted");
+      const trackedIds = new Set(current.studentIds.map((studentId) => attendanceId(sessionId, studentId)));
+      sessionAttendance.docs.forEach((attendanceDoc) => {
+        if (!trackedIds.has(attendanceDoc.id)) tx.delete(attendanceDoc.ref);
+      });
+    }
 
-  await sRef.update({
-    status: nextStatus,
-    notes: nextNotes,
-    updatedAt: updated.updatedAt,
+    const nextNotes = current.notes ? `${current.notes} | ${responseTag}` : responseTag;
+    const updatedAt = nowIso();
+    tx.update(sRef, { status: nextStatus, notes: nextNotes, updatedAt });
+    return { ...current, status: nextStatus, notes: nextNotes, updatedAt };
   });
 
   // Bila wali menolak jadwal admin sambil mengusulkan tanggal & jam pengganti,

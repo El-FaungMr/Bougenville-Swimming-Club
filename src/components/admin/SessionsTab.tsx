@@ -352,8 +352,15 @@ export default function SessionsTab({
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
 
   const filtered = useMemo(() => {
-    return sessions.filter((s) => statusFilter === "all" || s.status === statusFilter);
-  }, [sessions, statusFilter]);
+    return sessions
+      .filter((session) => ["scheduled", "pending_guardian", "completed"].includes(session.status))
+      .map((session) => ({
+        ...session,
+        studentIds: session.studentIds.filter((studentId) => studentById.has(studentId)),
+      }))
+      .filter((session) => session.studentIds.length > 0)
+      .filter((session) => statusFilter === "all" || session.status === statusFilter);
+  }, [sessions, statusFilter, studentById]);
 
   const today = todayLocal();
   const upcoming = useMemo(
@@ -830,7 +837,7 @@ export default function SessionsTab({
                 (st.nickname || "").toLowerCase().includes(q) ||
                 (gd?.fullName || "").toLowerCase().includes(q);
               if (!matchQ) return false;
-              const stSessions = sessions.filter(
+              const stSessions = filtered.filter(
                 (s) =>
                   Array.isArray(s.studentIds) &&
                   s.studentIds.includes(st.id) &&
@@ -852,7 +859,7 @@ export default function SessionsTab({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {visibleStudents.map((st) => {
                   const gd = guardianById.get(st.guardianId);
-                  const studentSessions = sessions
+                  const studentSessions = filtered
                     .filter(
                       (s) =>
                         Array.isArray(s.studentIds) &&
