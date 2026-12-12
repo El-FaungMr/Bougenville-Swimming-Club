@@ -132,142 +132,38 @@ function buildReportHtml(
   </body></html>`;
 }
 
-async function inlineImagesAsDataUrls(root: HTMLElement): Promise<void> {
-  const imgs = Array.from(root.querySelectorAll("img"));
-  await Promise.all(
-    imgs.map(async (img) => {
-      const src = img.getAttribute("src") || "";
-      if (!src || src.startsWith("data:")) return;
-      try {
-        const res = await fetch(src, { cache: "force-cache" });
-        if (!res.ok) return;
-        const blob = await res.blob();
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(String(reader.result || ""));
-          reader.onerror = () => reject(new Error("read failed"));
-          reader.readAsDataURL(blob);
-        });
-        if (dataUrl) img.src = dataUrl;
-      } catch {
-        // biarkan fallback src asli jika gagal
-      }
-    })
-  );
-  await Promise.all(
-    imgs.map((img) =>
-      img.complete
-        ? Promise.resolve()
-        : new Promise<void>((res) => {
-            img.onload = () => res();
-            img.onerror = () => res();
-          })
-    )
-  );
+export async function loadJsPdfConstructor(): Promise<any> {
+  if (typeof window === "undefined") return null;
+  const win = window as any;
+  if (win.jspdf?.jsPDF) return win.jspdf.jsPDF;
+  if (win.jsPDF) return win.jsPDF;
+
+  await new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Gagal memuat library jsPDF"));
+    document.head.appendChild(script);
+  });
+
+  return (window as any).jspdf?.jsPDF || (window as any).jsPDF || null;
 }
 
-export async function renderHtmlToPdf(fullHtml: string, filename: string): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-
-  const prevScrollX = window.scrollX;
-  const prevScrollY = window.scrollY;
-
-  const overlay = document.createElement("div");
-  overlay.style.position = "fixed";
-  overlay.style.inset = "0";
-  overlay.style.zIndex = "999999";
-  overlay.style.background = "rgba(15, 23, 42, 0.82)";
-  overlay.style.display = "flex";
-  overlay.style.alignItems = "center";
-  overlay.style.justifyContent = "center";
-
-  const statusPill = document.createElement("div");
-  statusPill.textContent = "Sedang membuat PDF resmi, mohon tunggu...";
-  statusPill.style.background = "#0f172a";
-  statusPill.style.color = "#ffffff";
-  statusPill.style.padding = "13px 22px";
-  statusPill.style.borderRadius = "999px";
-  statusPill.style.fontFamily = "Arial, sans-serif";
-  statusPill.style.fontSize = "13px";
-  statusPill.style.fontWeight = "700";
-  statusPill.style.boxShadow = "0 12px 30px rgba(0,0,0,0.45)";
-  overlay.appendChild(statusPill);
-
-  // Ekstrak <style> dan isi <body> dari fullHtml agar dirender langsung di host lebar tetap 760px
-  const styleMatch = fullHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
-  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-  const cssText = styleMatch ? styleMatch[1] : "";
-  const bodyHtml = bodyMatch ? bodyMatch[1] : fullHtml;
-
-  const host = document.createElement("div");
-  host.style.position = "absolute";
-  host.style.top = "0";
-  host.style.left = "0";
-  host.style.width = "760px";
-  host.style.minWidth = "760px";
-  host.style.maxWidth = "760px";
-  host.style.background = "#ffffff";
-  host.style.color = "#1e293b";
-  host.style.padding = "20px 24px";
-  host.style.boxSizing = "border-box";
-  host.style.fontFamily = "Arial, Helvetica, sans-serif";
-  host.style.zIndex = "999998";
-  host.innerHTML = `<style>${cssText.replace(/html,\s*body/g, ".pdf-root-scope")}</style><div class="pdf-root-scope" style="width:100%;box-sizing:border-box;">${bodyHtml}</div>`;
-
-  document.body.appendChild(host);
-  document.body.appendChild(overlay);
-
+export async function fetchImageDataUrl(url: string): Promise<{ dataUrl: string; format: "JPEG" | "PNG" } | null> {
   try {
-    window.scrollTo(0, 0);
-    await inlineImagesAsDataUrls(host);
-    await new Promise((r) => setTimeout(r, 200));
-
-    const contentHeight = Math.max(host.scrollHeight, 1020);
-
-    const win = window as any;
-    let html2pdfLib = win.html2pdf;
-    if (!html2pdfLib) {
-      await new Promise<void>((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error("Gagal memuat html2pdf"));
-        document.head.appendChild(script);
-      });
-      html2pdfLib = (window as any).html2pdf;
-    }
-
-    if (!html2pdfLib) return false;
-
-    await html2pdfLib()
-      .from(host)
-      .set({
-        margin: [6, 6, 6, 6],
-        filename,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          allowTaint: true,
-          logging: false,
-          backgroundColor: "#ffffff",
-          x: 0,
-          y: 0,
-          scrollX: 0,
-          scrollY: 0,
-          width: 760,
-          windowWidth: 1200,
-          windowHeight: contentHeight + 100,
-        },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      })
-      .save();
-
-    return true;
-  } finally {
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    if (host.parentNode) host.parentNode.removeChild(host);
-    window.scrollTo(prevScrollX, prevScrollY);
+    const res = await fetch(url, { cache: "force-cache" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const format: "JPEG" | "PNG" = blob.type.includes("png") ? "PNG" : "JPEG";
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("read failed"));
+      reader.readAsDataURL(blob);
+    });
+    return dataUrl ? { dataUrl, format } : null;
+  } catch {
+    return null;
   }
 }
 
@@ -281,10 +177,206 @@ export async function downloadProgressReportPdf(
   const safeName = student.fullName.replace(/[^a-zA-Z0-9]/g, "_");
   const rawDate = report.sessionDate || (report.createdAt ? report.createdAt.slice(0, 10) : "2026-12-08");
   const filename = `Rapor_Selesai_BSC_${safeName}_${rawDate}.pdf`;
-  const html = buildReportHtml(student, report, guardian, coach, completedSessions);
+
   try {
-    const ok = await renderHtmlToPdf(html, filename);
-    if (!ok) printProgressReportPdf(student, report, guardian, coach, completedSessions);
+    const JsPDF = await loadJsPdfConstructor();
+    if (!JsPDF) {
+      printProgressReportPdf(student, report, guardian, coach, completedSessions);
+      return;
+    }
+
+    const doc = new JsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const pageW = 210;
+    const margin = 14;
+    const contentW = pageW - margin * 2;
+    let y = 14;
+
+    const [logoImg, signImg] = await Promise.all([
+      fetchImageDataUrl("/logo.jpeg"),
+      fetchImageDataUrl("/signatureFAHD.png"),
+    ]);
+
+    // Header Kop Klub
+    if (logoImg) {
+      doc.addImage(logoImg.dataUrl, logoImg.format, margin, y, 15, 15);
+    }
+    const textStartX = logoImg ? margin + 18 : margin;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text("BOUGENVILLE SWIMMING CLUB KARAWANG", textStartX, y + 5.5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Kolam Renang Resmi & Pusat Pelatihan Renang Profesional", textStartX, y + 10);
+    doc.text("Karawang, Jawa Barat • Laporan Perkembangan Resmi", textStartX, y + 14);
+
+    // Badge Kanan
+    doc.setFillColor(224, 242, 254);
+    doc.setDrawColor(186, 230, 253);
+    doc.roundedRect(pageW - margin - 34, y + 1, 34, 7, 3.5, 3.5, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(3, 105, 161);
+    doc.text("LAPORAN SELESAI", pageW - margin - 17, y + 5.6, { align: "center" });
+
+    y += 18;
+    doc.setDrawColor(2, 132, 199);
+    doc.setLineWidth(0.8);
+    doc.line(margin, y, pageW - margin, y);
+    y += 5;
+
+    // Dua Kartu Identitas
+    const formattedDate = formatIndonesianDate(rawDate);
+    const colGap = 4;
+    const colW = (contentW - colGap) / 2;
+
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, y, colW, 24, 2.5, 2.5, "FD");
+    doc.roundedRect(margin + colW + colGap, y, colW, 24, 2.5, 2.5, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text("DATA MURID / ATLET", margin + 3.5, y + 5);
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(student.fullName || "-"), margin + 3.5, y + 10.5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Program: ${student.program} • Level: ${report.levelNote || student.level}`, margin + 3.5, y + 15.5);
+    doc.text(`Sisa Kuota: ${student.remainingSessions ?? 0} Sesi`, margin + 3.5, y + 20);
+
+    const rightX = margin + colW + colGap + 3.5;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text("INFORMASI LAPORAN & WALI", rightX, y + 5);
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Tanggal: ${formattedDate}`, rightX, y + 10.5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Orang Tua/Wali: ${guardian?.fullName || "-"}`, rightX, y + 15.5);
+    doc.text(`Pelatih Utama: ${coach?.fullName || "Fahd Maulana Malik Akbar"}`, rightX, y + 20);
+
+    y += 28;
+
+    // Tabel Rekap Sesi
+    const sessionsList = completedSessions.length > 0 ? completedSessions : (report.completedSessions || []);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(3, 105, 161);
+    doc.text(`REKAPITULASI SESI LATIHAN DILAKSANAKAN (${sessionsList.length} SESI)`, margin, y + 3.5);
+    y += 5.5;
+
+    doc.setFillColor(241, 245, 249);
+    doc.rect(margin, y, contentW, 6.5, "F");
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text("No", margin + 2, y + 4.5);
+    doc.text("Hari & Tanggal", margin + 12, y + 4.5);
+    doc.text("Waktu", margin + 68, y + 4.5);
+    doc.text("Kolam", margin + 104, y + 4.5);
+    doc.text("Pelatih", margin + 144, y + 4.5);
+    y += 6.5;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    if (sessionsList.length > 0) {
+      sessionsList.slice(0, 8).forEach((s, idx) => {
+        const waktu = s.startTime && s.endTime ? `${s.startTime}-${s.endTime}` : (s.startTime || "-");
+        doc.setDrawColor(226, 232, 240);
+        doc.line(margin, y + 6, pageW - margin, y + 6);
+        doc.text(String(idx + 1), margin + 2, y + 4.2);
+        doc.text(formatIndonesianDate(s.date).slice(0, 28), margin + 12, y + 4.2);
+        doc.text(waktu, margin + 68, y + 4.2);
+        doc.text(String(s.locationName || "Kolam Renang").slice(0, 20), margin + 104, y + 4.2);
+        doc.text(String(s.coachName || coach?.fullName || "Fahd Maulana").slice(0, 20), margin + 144, y + 4.2);
+        y += 6;
+      });
+    } else {
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Tanggal Sesi: ${formattedDate} • Pelatih: ${coach?.fullName || "Fahd Maulana Malik Akbar"}`, margin + 2, y + 4.5);
+      y += 6.5;
+    }
+
+    y += 4;
+
+    const drawTextSection = (title: string, bodyText: string, highlight = false) => {
+      const lines = doc.splitTextToSize(bodyText || "-", contentW - 7);
+      const boxH = Math.max(13, lines.length * 4.3 + 8.5);
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(margin, y, contentW, boxH, 2.5, 2.5, "FD");
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(3, 105, 161);
+      doc.text(title.toUpperCase(), margin + 3.5, y + 4.8);
+
+      doc.setFont("helvetica", highlight ? "bold" : "normal");
+      doc.setFontSize(highlight ? 10 : 8.8);
+      doc.setTextColor(highlight ? 3 : 51, highlight ? 105 : 65, highlight ? 161 : 85);
+      doc.text(lines, margin + 3.5, y + 9.5);
+      y += boxH + 3.5;
+    };
+
+    drawTextSection("Fokus Keterampilan Latihan (Focus Skill)", report.focusSkill || "-", true);
+    drawTextSection("Evaluasi & Catatan Pelatih", report.coachFeedback || "Seluruh rangkaian sesi latihan telah diselesaikan dengan baik.");
+    drawTextSection("Ringkasan untuk Orang Tua / Wali", report.parentSummary || "Ananda telah menyelesaikan seluruh sesi latihan paket dengan baik.");
+
+    // Tautan Verifikasi
+    const raporUrl = `${window.location.origin}/rapor/${encodeURIComponent(report.id)}`;
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(margin, y, contentW, 8, 2, 2, "F");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Verifikasi Rapor Digital: ${raporUrl}`, margin + 3, y + 5.2);
+    y += 12;
+
+    // Footer & Tanda Tangan Head Coach
+    const footerY = Math.max(y, 245);
+    const todayFormatted = formatIndonesianDate(new Date().toISOString().slice(0, 10));
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Dokumen resmi dari Sistem Akademik", margin, footerY + 6);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(15, 23, 42);
+    doc.text("Bougenville Swimming Club Karawang", margin, footerY + 10.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(100, 116, 139);
+    doc.text(`ID Dokumen: ${report.id}`, margin, footerY + 15);
+
+    const signCenterX = pageW - margin - 32;
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text(`Karawang, ${todayFormatted}`, signCenterX, footerY + 2, { align: "center" });
+
+    if (signImg) {
+      doc.addImage(signImg.dataUrl, signImg.format, signCenterX - 18, footerY + 3.5, 36, 13.5);
+    }
+
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(0.4);
+    doc.line(signCenterX - 28, footerY + 18.5, signCenterX + 28, footerY + 18.5);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Fahd Maulana Malik Akbar", signCenterX, footerY + 23, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Head Coach Bougenville Swimming Club", signCenterX, footerY + 27, { align: "center" });
+
+    doc.save(filename);
   } catch {
     printProgressReportPdf(student, report, guardian, coach, completedSessions);
   }
