@@ -246,6 +246,7 @@ export interface ConvertRegistrationResult {
 /** Jadwal sesi latihan (koleksi `trainingSessions`). */
 export interface TrainingSession extends Timestamps {
   id: string;
+  registrationId?: string;
   title: string;
   date: string; // YYYY-MM-DD
   startTime: string; // HH:mm
@@ -266,6 +267,8 @@ export type TrainingSessionInput = Omit<TrainingSession, ServerManaged>;
  */
 export interface AttendanceRecord {
   id: string;
+  createdAt?: string;
+  registrationId?: string;
   sessionId: string;
   studentId: string;
   status: AttendanceStatus;
@@ -419,6 +422,7 @@ export interface ParentPortalOverview {
     status: StudentStatus;
     remainingSessions: number;
     cycleStartedAt?: string;
+    activeRegistrationId?: string;
     isArchivedCycle?: boolean;
     activeInvoice?: ParentPortalActiveInvoice | null;
     coachId?: string;

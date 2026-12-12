@@ -3,7 +3,7 @@ import { getAgeCategoryFromAge } from "@/lib/constants";
 
 import Link from "next/link";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Trash2,
   AlertTriangle,
@@ -111,6 +111,8 @@ function formatJalurKelasDisplay(raw?: string | null): string {
 
 export default function ParentPortalClient({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
+  const [overviewToken, setOverviewToken] = useState<string | null>(null);
+  const overviewRequestVersion = useRef(0);
   const [dismissedSlots, setDismissedSlots] = useState<string[]>([]);
   const [respondingSessionId, setRespondingSessionId] = useState<string | null>(null);
   const [acceptedAdminSession, setAcceptedAdminSession] = useState<{ title: string; date: string; startTime: string; endTime: string; locationName: string; coachName: string } | null>(null);
@@ -146,9 +148,13 @@ export default function ParentPortalClient({ token }: { token: string }) {
   };
 
   useEffect(() => {
+    setDismissedSlots([]);
     try {
       const saved = window.localStorage.getItem(`bsc_dismissed_slots_${token}`);
-      if (saved) setDismissedSlots(JSON.parse(saved));
+      const parsed: unknown = saved ? JSON.parse(saved) : [];
+      if (Array.isArray(parsed)) {
+        setDismissedSlots(parsed.filter((value): value is string => typeof value === "string"));
+      }
     } catch {}
   }, [token]);
 
@@ -182,40 +188,69 @@ export default function ParentPortalClient({ token }: { token: string }) {
   const [reqError, setReqError] = useState<string | null>(null);
   const [submittedReq, setSubmittedReq] = useState<ScheduleRequest | null>(null);
 
-  const fetchOverview = async (silent = false) => {
+  const fetchOverview = async (silent = false, requestVersion?: number) => {
+    const version = requestVersion ?? ++overviewRequestVersion.current;
+    const requestToken = token;
     if (silent) { setRefreshing(true); } else { setLoading(true); }
     setError(null);
     try {
-      const res = await fetch(`/api/portal/overview?token=${encodeURIComponent(token)}&_t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(`/api/portal/overview?token=${encodeURIComponent(requestToken)}&_t=${Date.now()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Gagal memuat Portal Orang Tua.");
       }
-      setOverview(json.data); setLastSyncedAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
+      if (version !== overviewRequestVersion.current) return;
+      setOverview(json.data);
+      setOverviewToken(requestToken);
+      setLastSyncedAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
       if (json.data?.students?.length > 0) {
         setActiveStudentId(json.data.students[0].id);
+      } else {
+        setActiveStudentId(null);
       }
     } catch (err: any) {
+      if (version !== overviewRequestVersion.current) return;
       setError(err.message || "Terjadi kesalahan.");
     } finally {
-      setLoading(false); setRefreshing(false);
+      if (version === overviewRequestVersion.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
+    const version = ++overviewRequestVersion.current;
+    setOverview(null);
+    setOverviewToken(null);
+    setActiveStudentId(null);
+    setAcceptedAdminSession(null);
+    setRescheduleModalSess(null);
+    setRescheduleWaReady(null);
+    setSubmittedReq(null);
+    setReqSlots([]);
+    setReqOpen(false);
+    setReqError(null);
+    setRespondingSessionId(null);
+    setError(null);
     if (token) {
-      fetchOverview(false);
+      setLoading(true);
+      fetchOverview(false, version);
       const onSync = () => { if (document.visibilityState === "visible") fetchOverview(true); };
       window.addEventListener("focus", onSync);
       document.addEventListener("visibilitychange", onSync);
-return () => { window.removeEventListener("focus", onSync); document.removeEventListener("visibilitychange", onSync); };
+      return () => {
+        window.removeEventListener("focus", onSync);
+        document.removeEventListener("visibilitychange", onSync);
+        if (overviewRequestVersion.current === version) overviewRequestVersion.current++;
+      };
     } else {
       setError("Token akses portal tidak ditemukan.");
       setLoading(false); setRefreshing(false);
     }
   }, [token]);
 
-  if (loading) {
+  if (loading || (!error && overviewToken !== token)) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-slate-600">
         <RefreshCcw className="w-8 h-8 animate-spin text-brand-600 mb-3" />
@@ -224,7 +259,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
     );
   }
 
-  if (error || !overview) {
+  if (error || !overview || overviewToken !== token) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6">
         <div className="bg-white rounded-3xl border border-slate-200 p-8 max-w-md w-full text-center space-y-4 shadow-sm">
@@ -1198,7 +1233,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
 
               {currentStudent.recentAttendance.length === 0 ? (
                 <p className="text-xs text-slate-500 text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                  Belum ada catatan kehadiran latihan.
+                  Belum ada riwayat absensi pada siklus paket ini.
                 </p>
               ) : (
                 <div className="divide-y divide-slate-100">

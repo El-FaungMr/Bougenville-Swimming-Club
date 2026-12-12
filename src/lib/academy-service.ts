@@ -8,6 +8,7 @@ import {
   normalizeProgressReport,
   normalizeTrainingSession,
   safeDateString,
+  safeString,
 } from "./academy-normalize";
 import {
   ACADEMY_COLLECTIONS,
@@ -914,7 +915,29 @@ export async function createSession(body: unknown): Promise<TrainingSession> {
   const isRegulerSession = String(data.program || "").toLowerCase().includes("reguler");
   const finalStatus = isRegulerSession && data.status === "pending_guardian" ? "scheduled" : data.status;
   const ts = nowIso();
-  const session: TrainingSession = { ...data, status: finalStatus, id: ref.id, createdAt: ts, updatedAt: ts };
+  const sessionStudents = await Promise.all(
+    data.studentIds.map((studentId) => studentsCol(db).doc(studentId).get())
+  );
+  const studentRegistrationIds = sessionStudents.map((studentSnap) => {
+    const student = studentSnap.exists
+      ? normalizeAcademyEntity("students", { ...studentSnap.data(), id: studentSnap.id })
+      : null;
+    return student?.activeCycleRegistrationId || student?.activeRegistrationId || "";
+  });
+  const sharedRegistrationId =
+    studentRegistrationIds.length > 0 &&
+    Boolean(studentRegistrationIds[0]) &&
+    studentRegistrationIds.every((registrationId) => registrationId === studentRegistrationIds[0])
+      ? studentRegistrationIds[0]
+      : "";
+  const session: TrainingSession = {
+    ...data,
+    status: finalStatus,
+    registrationId: sharedRegistrationId,
+    id: ref.id,
+    createdAt: ts,
+    updatedAt: ts,
+  };
   await ref.set(session);
   return session;
 }
@@ -1148,6 +1171,16 @@ export async function saveAttendance(sessionId: string, body: unknown, actorEmai
 
       const rec: AttendanceRecord = {
         id: attRefs[i].id,
+        createdAt: prev?.createdAt || ts,
+        registrationId: prev?.registrationId || (
+          stu.exists
+            ? String(
+                (stu.data() as Student).activeCycleRegistrationId ||
+                (stu.data() as Student).activeRegistrationId ||
+                ""
+              )
+            : ""
+        ),
         sessionId,
         studentId: p.studentId,
         status: p.status,
@@ -1306,7 +1339,7 @@ export async function saveProgressReport(body: unknown): Promise<ProgressReport>
     id,
     sessionId,
     studentId,
-    ...(reportRegistrationId ? { registrationId: reportRegistrationId } : {}),
+    registrationId: reportRegistrationId || "",
     coachId,
     sessionDate: sessionDate || ts.slice(0, 10),
     focusSkill,
@@ -1806,6 +1839,77 @@ export async function ensureGuardianPortalToken(guardianId: string): Promise<{ p
   return { portalToken, portalEnabled: true };
 }
 
+function objectRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function fullIsoMillis(value: unknown): number | null {
+  const raw = typeof value === "string" ? value : "";
+  if (!raw.includes("T")) return null;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function isInCurrentCycle(
+  value: unknown,
+  effectiveCycleStartedAt: string,
+  effectiveRegistrationId: string,
+  relatedSession?: TrainingSession
+): boolean {
+  const record = objectRecord(value);
+  const cycleStart = safeDateString(effectiveCycleStartedAt);
+  const cycleStartDate = safeDateString(cycleStart, true);
+  const cycleStartMillis = fullIsoMillis(cycleStart) ?? Date.parse(cycleStart);
+  const recordRegistrationId = String(
+    record.registrationId ?? record.cycleRegistrationId ?? ""
+  );
+
+  if (relatedSession) {
+    const sessionRegistrationId = String(relatedSession.registrationId ?? "");
+    if (effectiveRegistrationId && sessionRegistrationId) {
+      return sessionRegistrationId === effectiveRegistrationId;
+    }
+    const sessionCreatedAt = fullIsoMillis(relatedSession.createdAt);
+    if (sessionCreatedAt !== null && Number.isFinite(cycleStartMillis)) {
+      return sessionCreatedAt >= cycleStartMillis;
+    }
+    const sessionDate = safeDateString(relatedSession.date, true);
+    if (sessionDate && cycleStartDate) {
+      if (sessionDate !== cycleStartDate) return sessionDate > cycleStartDate;
+      return false;
+    }
+  }
+
+  if (effectiveRegistrationId && recordRegistrationId) {
+    return recordRegistrationId === effectiveRegistrationId;
+  }
+
+  if (Number.isFinite(cycleStartMillis)) {
+    for (const field of ["createdAt", "updatedAt", "submittedAt"]) {
+      const recordMillis = fullIsoMillis(record[field]);
+      if (recordMillis !== null) return recordMillis >= cycleStartMillis;
+    }
+  }
+
+  const dateOnlyFields = ["sessionDate", "requestedDate", "date"];
+  for (const field of dateOnlyFields) {
+    const date = safeDateString(record[field], true);
+    if (date) return !cycleStartDate || date >= cycleStartDate;
+  }
+
+  if (Array.isArray(record.slots)) {
+    const dates = record.slots
+      .map((slot) => safeDateString(objectRecord(slot).date, true))
+      .filter(Boolean)
+      .sort();
+    if (dates.length > 0) return !cycleStartDate || dates[0] >= cycleStartDate;
+  }
+
+  return !cycleStart && !effectiveRegistrationId;
+}
+
 export async function getParentPortalOverview(portalToken: string): Promise<ParentPortalOverview> {
   const db = requireDb();
   if (!portalToken || typeof portalToken !== "string" || !portalToken.trim()) {
@@ -1856,6 +1960,54 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     studentsData.filter((student) => student.status === "active").map((student) => student.id)
   );
 
+  const registrationSnapsByStudent = await Promise.all(
+    studentIds.map((studentId) => Promise.all([
+      db.collection("registrations").where("studentId", "==", studentId).get(),
+      db.collection("registrations").where("convertedStudentId", "==", studentId).get(),
+    ]))
+  );
+  const registrationsByStudentId = new Map<string, Array<Record<string, unknown>>>();
+  registrationSnapsByStudent.forEach((snaps, index) => {
+    const recordsById = new Map<string, Record<string, unknown>>();
+    for (const snap of snaps) {
+      snap.docs.forEach((doc) => recordsById.set(doc.id, {
+      ...doc.data(),
+      id: doc.id,
+      createdAt: safeDateString(doc.data().createdAt),
+      }));
+    }
+    registrationsByStudentId.set(studentIds[index], Array.from(recordsById.values()));
+  });
+
+  const cycleBoundaryByStudentId = new Map<string, {
+    cycleStartedAt: string;
+    registrationId: string;
+  }>();
+  for (const student of studentsData) {
+    const snapshot = objectRecord(tokenStudentCycles[student.id]);
+    const hasSnapshot = Object.keys(snapshot).length > 0;
+    let cycleStartedAt = safeDateString(
+      snapshot.cycleStartedAt || student.cycleStartedAt || student.createdAt
+    );
+    let registrationId = String(
+      snapshot.registrationId ||
+      student.activeCycleRegistrationId ||
+      student.activeRegistrationId ||
+      student.sourceRegistrationId ||
+      ""
+    );
+    const studentRegistrations = registrationsByStudentId.get(student.id) || [];
+    if (!isArchivedPortal && !hasSnapshot && studentRegistrations.length > 1) {
+      studentRegistrations.sort((a, b) =>
+        safeDateString(b.createdAt).localeCompare(safeDateString(a.createdAt))
+      );
+      const latestRegistration = studentRegistrations[0];
+      cycleStartedAt = safeDateString(latestRegistration.createdAt) || cycleStartedAt;
+      registrationId = String(latestRegistration.id ?? registrationId);
+    }
+    cycleBoundaryByStudentId.set(student.id, { cycleStartedAt, registrationId });
+  }
+
   const todayStr = ts.slice(0, 10);
 
   const locationsSnap = await db.collection(ACADEMY_COLLECTIONS.locations).get();
@@ -1884,7 +2036,16 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     .filter((session) => session.date >= monthStart)
     .map((session) => {
       const ownStudentIds = session.studentIds.filter((studentId) => ownActiveStudentIds.has(studentId));
-      const isOwnStudent = ownStudentIds.length > 0;
+      const currentCycleOwnStudentIds = ownStudentIds.filter((studentId) => {
+        const boundary = cycleBoundaryByStudentId.get(studentId);
+        return Boolean(boundary) && isInCurrentCycle(
+          session,
+          boundary!.cycleStartedAt,
+          boundary!.registrationId,
+          session
+        );
+      });
+      const isOwnStudent = currentCycleOwnStudentIds.length > 0;
       if (!isOwnStudent) {
         return {
           id: session.id,
@@ -1904,10 +2065,10 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         endTime: session.endTime,
         status: session.status,
         isOwnStudent: true,
-        studentNames: ownStudentIds.map((studentId) => activeStudents.get(studentId)!.fullName),
+        studentNames: currentCycleOwnStudentIds.map((studentId) => activeStudents.get(studentId)!.fullName),
         title: session.title,
         program: Array.from(
-          new Set(ownStudentIds.map((studentId) => activeStudents.get(studentId)!.program))
+          new Set(currentCycleOwnStudentIds.map((studentId) => activeStudents.get(studentId)!.program))
         ).join(", "),
         locationName: locationMap.get(session.locationId) || "Kolam Renang",
         coachName: coachMap.get(session.coachId) || "Tim Pelatih",
@@ -1927,6 +2088,8 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         id: doc.id,
         sessionId: String(record.sessionId ?? ""),
         studentId: String(record.studentId ?? ""),
+        createdAt: safeDateString(record.createdAt),
+        registrationId: String(record.registrationId ?? ""),
         updatedAt: safeDateString(record.updatedAt),
       } as AttendanceRecord;
     })
@@ -1949,52 +2112,37 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         ...record,
         id: d.id,
         createdAt: safeDateString(record.createdAt),
+        registrationId: String(record.registrationId ?? ""),
         slots: Array.isArray(record.slots) ? record.slots : [],
       } as ScheduleRequest;
     })
     .sort((a, b) => safeDateString(b.createdAt).localeCompare(safeDateString(a.createdAt)));
   const scheduleRequests = allScheduleRequests.filter((request) => {
-    const snapshot = tokenStudentCycles[request.studentId];
-    const student = studentsData.find((item) => item.id === request.studentId);
-    const cycleStartedAt = safeDateString(
-      snapshot?.cycleStartedAt || student?.cycleStartedAt || student?.createdAt || ""
-    );
-    const registrationId =
-      snapshot?.registrationId ||
-      student?.activeCycleRegistrationId ||
-      student?.activeRegistrationId ||
-      student?.sourceRegistrationId ||
-      "";
-    return (
-      !cycleStartedAt ||
-      request.registrationId === registrationId ||
-      safeDateString(request.createdAt) >= cycleStartedAt
+    const boundary = cycleBoundaryByStudentId.get(request.studentId);
+    return Boolean(boundary) && isInCurrentCycle(
+      request,
+      boundary!.cycleStartedAt,
+      boundary!.registrationId
     );
   });
 
   const studentsOverview = await Promise.all(
     studentsData.map(async (student) => {
-      const cycleSnapshot = tokenStudentCycles[student.id];
-      const cycleStartedAt = safeDateString(
-        cycleSnapshot?.cycleStartedAt || student.cycleStartedAt || student.createdAt || ""
-      );
-      const cycleStartDate = cycleStartedAt.slice(0, 10);
-      const cycleRegistrationId =
-        cycleSnapshot?.registrationId ||
-        student.activeCycleRegistrationId ||
-        student.activeRegistrationId ||
-        student.sourceRegistrationId ||
-        "";
-      const cycleProgram = cycleSnapshot?.program || student.program;
+      const cycleSnapshot = objectRecord(tokenStudentCycles[student.id]);
+      const hasCycleSnapshot = Object.keys(cycleSnapshot).length > 0;
+      const boundary = cycleBoundaryByStudentId.get(student.id) || {
+        cycleStartedAt: "",
+        registrationId: "",
+      };
+      const cycleStartedAt = boundary.cycleStartedAt;
+      const cycleRegistrationId = boundary.registrationId;
+      const cycleProgram = safeString(cycleSnapshot.program) || student.program;
       const cycleRemainingSessions =
         typeof cycleSnapshot?.remainingSessions === "number"
           ? cycleSnapshot.remainingSessions
           : student.remainingSessions;
       const sessionIsInCycle = (session: TrainingSession) =>
-        !cycleStartedAt ||
-        (safeDateString(session.createdAt)
-          ? safeDateString(session.createdAt) >= cycleStartedAt
-          : safeDateString(session.date, true) >= cycleStartDate);
+        isInCurrentCycle(session, cycleStartedAt, cycleRegistrationId, session);
 
       const studentPendingGuardian = allScheduledSessions
         .filter((s) => s.status === "pending_guardian" && s.studentIds.includes(student.id) && sessionIsInCycle(s))
@@ -2024,13 +2172,8 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
       const studentAttendance = allAttendance
         .filter((a) => a.studentId === student.id)
         .filter((attendance) => {
-          if (!cycleStartedAt) return true;
           const session = sessionsMap.get(attendance.sessionId);
-          const sessionDate = safeDateString(session?.date, true);
-          const attendanceDate = safeDateString(attendance.updatedAt);
-          return sessionDate
-            ? sessionDate >= cycleStartDate
-            : attendanceDate >= cycleStartedAt;
+          return isInCurrentCycle(attendance, cycleStartedAt, cycleRegistrationId, session);
         })
         .map((a) => {
           const sess = sessionsMap.get(a.sessionId);
@@ -2049,11 +2192,13 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, 10);
 
-      const progressReports = (await listProgressReports({ studentId: student.id })).filter(
-        (report) =>
-          !cycleStartedAt ||
-          report.registrationId === cycleRegistrationId ||
-          safeDateString(report.createdAt) >= cycleStartedAt
+      const progressReports = (await listProgressReports({ studentId: student.id })).filter((report) =>
+        isInCurrentCycle(
+          report,
+          cycleStartedAt,
+          cycleRegistrationId,
+          sessionsMap.get(report.sessionId)
+        )
       );
 
       // Ambil hanya 1 invoice terbaru yang sesuai dengan paket aktif murid saat ini
@@ -2070,19 +2215,15 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
           }
         }
 
-        if (!matchedReg && (!isArchivedPortal || !cycleSnapshot)) {
-          const byStudentSnap = await db
-            .collection("registrations")
-            .where("studentId", "==", student.id)
-            .get();
-          const byStudentList = byStudentSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as any[];
+        if (!matchedReg && (!isArchivedPortal || !hasCycleSnapshot)) {
+          const byStudentList = registrationsByStudentId.get(student.id) || [];
           byStudentList.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
           if (byStudentList.length > 0) {
             matchedReg = byStudentList[0];
           }
         }
 
-        if (!matchedReg && (!isArchivedPortal || !cycleSnapshot) && guardian.phone) {
+        if (!matchedReg && (!isArchivedPortal || !hasCycleSnapshot) && guardian.phone) {
           const byWaSnap = await db
             .collection("registrations")
             .where("whatsapp", "==", guardian.phone)
@@ -2170,6 +2311,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         status: student.status,
         remainingSessions: cycleRemainingSessions,
         cycleStartedAt,
+        activeRegistrationId: cycleRegistrationId,
         isArchivedCycle: isArchivedPortal,
         activeInvoice,
         preferredPool: student.preferredPool,
@@ -2459,6 +2601,7 @@ export async function updateScheduleRequestStatus(
         studentIds: [reqData.studentId],
         status: "scheduled",
         notes: "Jadwal mandiri disetujui admin",
+        registrationId: reqData.registrationId || student?.activeCycleRegistrationId || student?.activeRegistrationId || "",
         createdAt: ts,
         updatedAt: ts,
       };
@@ -2605,6 +2748,7 @@ export async function respondToAdminSessionFromPortal(
         guardianPhone: guardian.phone,
         studentId: targetStu.id,
         studentName: targetStu.fullName,
+        registrationId: targetStu.activeCycleRegistrationId || targetStu.activeRegistrationId || "",
         slots: [
           {
             date: proposedSchedule.date,

@@ -139,6 +139,7 @@ export function normalizeTrainingSession(value: unknown): TrainingSession {
     status: ["scheduled", "pending_guardian", "completed", "cancelled"].includes(status)
       ? status
       : "cancelled",
+    registrationId: safeString(record.registrationId),
     notes: safeString(record.notes),
     createdAt: safeDateString(record.createdAt),
     updatedAt: safeDateString(record.updatedAt),
