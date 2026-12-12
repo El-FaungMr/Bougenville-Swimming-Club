@@ -54,7 +54,7 @@ function buildReportHtml(
 
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>Laporan Perkembangan - ${escapeHtml(student.fullName)} - Bougenville Swimming Club</title><style>
     * { box-sizing: border-box; }
-    html, body { width: 595px; max-width: 595px; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 12px 14px; background: #ffffff; line-height: 1.4; }
+    html, body { width: 100%; max-width: 100%; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 12px 14px; background: #ffffff; line-height: 1.4; }
     table { border-collapse: collapse; }
     .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #0369a1; margin-bottom: 5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; letter-spacing: 0.3px; }
     .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
@@ -132,70 +132,97 @@ function buildReportHtml(
   </body></html>`;
 }
 
+async function inlineImagesAsDataUrls(root: HTMLElement): Promise<void> {
+  const imgs = Array.from(root.querySelectorAll("img"));
+  await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.getAttribute("src") || "";
+      if (!src || src.startsWith("data:")) return;
+      try {
+        const res = await fetch(src, { cache: "force-cache" });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("read failed"));
+          reader.readAsDataURL(blob);
+        });
+        if (dataUrl) img.src = dataUrl;
+      } catch {
+        // biarkan fallback src asli jika gagal
+      }
+    })
+  );
+  await Promise.all(
+    imgs.map((img) =>
+      img.complete
+        ? Promise.resolve()
+        : new Promise<void>((res) => {
+            img.onload = () => res();
+            img.onerror = () => res();
+          })
+    )
+  );
+}
+
 export async function renderHtmlToPdf(fullHtml: string, filename: string): Promise<boolean> {
   if (typeof window === "undefined") return false;
+
+  const prevScrollX = window.scrollX;
+  const prevScrollY = window.scrollY;
 
   const overlay = document.createElement("div");
   overlay.style.position = "fixed";
   overlay.style.inset = "0";
   overlay.style.zIndex = "999999";
-  overlay.style.background = "rgba(15, 23, 42, 0.78)";
-  overlay.style.pointerEvents = "none";
+  overlay.style.background = "rgba(15, 23, 42, 0.82)";
+  overlay.style.display = "flex";
+  overlay.style.alignItems = "center";
+  overlay.style.justifyContent = "center";
 
   const statusPill = document.createElement("div");
-  statusPill.textContent = "Sedang menyiapkan dokumen PDF...";
-  statusPill.style.position = "fixed";
-  statusPill.style.top = "50%";
-  statusPill.style.left = "50%";
-  statusPill.style.transform = "translate(-50%, -50%)";
-  statusPill.style.zIndex = "1000001";
+  statusPill.textContent = "Sedang membuat PDF resmi, mohon tunggu...";
   statusPill.style.background = "#0f172a";
   statusPill.style.color = "#ffffff";
-  statusPill.style.padding = "12px 22px";
+  statusPill.style.padding = "13px 22px";
   statusPill.style.borderRadius = "999px";
   statusPill.style.fontFamily = "Arial, sans-serif";
   statusPill.style.fontSize = "13px";
   statusPill.style.fontWeight = "700";
-  statusPill.style.boxShadow = "0 12px 30px rgba(0,0,0,0.4)";
+  statusPill.style.boxShadow = "0 12px 30px rgba(0,0,0,0.45)";
+  overlay.appendChild(statusPill);
 
-  const iframe = document.createElement("iframe");
-  iframe.style.position = "fixed";
-  iframe.style.top = "0";
-  iframe.style.left = "0";
-  iframe.style.width = "595px";
-  iframe.setAttribute("width", "595");
-  iframe.style.height = "1040px";
-  iframe.style.border = "none";
-  iframe.style.background = "#ffffff";
-  iframe.style.zIndex = "999998";
+  // Ekstrak <style> dan isi <body> dari fullHtml agar dirender langsung di host lebar tetap 760px
+  const styleMatch = fullHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const cssText = styleMatch ? styleMatch[1] : "";
+  const bodyHtml = bodyMatch ? bodyMatch[1] : fullHtml;
 
-  document.body.appendChild(iframe);
+  const host = document.createElement("div");
+  host.style.position = "absolute";
+  host.style.top = "0";
+  host.style.left = "0";
+  host.style.width = "760px";
+  host.style.minWidth = "760px";
+  host.style.maxWidth = "760px";
+  host.style.background = "#ffffff";
+  host.style.color = "#1e293b";
+  host.style.padding = "20px 24px";
+  host.style.boxSizing = "border-box";
+  host.style.fontFamily = "Arial, Helvetica, sans-serif";
+  host.style.zIndex = "999998";
+  host.innerHTML = `<style>${cssText.replace(/html,\s*body/g, ".pdf-root-scope")}</style><div class="pdf-root-scope" style="width:100%;box-sizing:border-box;">${bodyHtml}</div>`;
+
+  document.body.appendChild(host);
   document.body.appendChild(overlay);
-  document.body.appendChild(statusPill);
 
   try {
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc) return false;
-    doc.open();
-    doc.write(fullHtml);
-    doc.close();
+    window.scrollTo(0, 0);
+    await inlineImagesAsDataUrls(host);
+    await new Promise((r) => setTimeout(r, 200));
 
-    const imgs = Array.from(doc.querySelectorAll("img"));
-    await Promise.all(
-      imgs.map((img) =>
-        img.complete
-          ? Promise.resolve()
-          : new Promise<void>((res) => {
-              img.onload = () => res();
-              img.onerror = () => res();
-            })
-      )
-    );
-
-    await new Promise((r) => setTimeout(r, 250));
-
-    const contentHeight = Math.max(doc.body.scrollHeight, 960);
-    iframe.style.height = contentHeight + "px";
+    const contentHeight = Math.max(host.scrollHeight, 1020);
 
     const win = window as any;
     let html2pdfLib = win.html2pdf;
@@ -213,23 +240,24 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
     if (!html2pdfLib) return false;
 
     await html2pdfLib()
-      .from(doc.body)
+      .from(host)
       .set({
-        margin: [10, 10, 10, 10],
+        margin: [6, 6, 6, 6],
         filename,
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: {
           scale: 2,
           useCORS: true,
+          allowTaint: true,
           logging: false,
           backgroundColor: "#ffffff",
           x: 0,
           y: 0,
           scrollX: 0,
           scrollY: 0,
-          width: 595,
-          windowWidth: 595,
-          windowHeight: contentHeight,
+          width: 760,
+          windowWidth: 1200,
+          windowHeight: contentHeight + 100,
         },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       })
@@ -237,9 +265,9 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
 
     return true;
   } finally {
-    if (statusPill.parentNode) statusPill.parentNode.removeChild(statusPill);
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    if (host.parentNode) host.parentNode.removeChild(host);
+    window.scrollTo(prevScrollX, prevScrollY);
   }
 }
 
