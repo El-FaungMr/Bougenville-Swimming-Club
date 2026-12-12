@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -91,6 +91,7 @@ export default function RegistrationForm() {
   const [intensiveSupport, setIntensiveSupport] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [loading, setLoading] = useState(false);
+  const errorBoxRef = useRef<HTMLDivElement | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successRecord, setSuccessRecord] = useState<RegistrationRecord | null>(null);
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS);
@@ -205,6 +206,12 @@ export default function RegistrationForm() {
     }
     return parts.join(" | ");
   };
+
+  useEffect(() => {
+    if (errorMessage && errorBoxRef.current) {
+      errorBoxRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [errorMessage]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -437,7 +444,7 @@ export default function RegistrationForm() {
         </div>
 
         {errorMessage && (
-          <div className="p-4 sm:p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex flex-col gap-3">
+          <div ref={errorBoxRef} tabIndex={-1} className="p-4 sm:p-5 rounded-2xl bg-rose-50 border-2 border-rose-400 shadow-md text-rose-900 text-xs sm:text-sm flex flex-col gap-3 ring-2 ring-rose-300/70">
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
               <div className="space-y-1">
