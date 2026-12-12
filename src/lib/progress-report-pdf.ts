@@ -53,7 +53,7 @@ function buildReportHtml(
     : `<tr><td colspan="5" style="padding:10px 8px;text-align:center;color:#64748b;font-size:11px;">Tanggal Sesi: ${escapeHtml(formattedDate)} • Pelatih: ${escapeHtml(coach?.fullName || "Fahd Maulana Malik Akbar")}</td></tr>`;
 
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>Laporan Perkembangan — ${escapeHtml(student.fullName)} — Bougenville Swimming Club</title><style>
-    body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 28px; background: #fff; line-height: 1.5; }
+    * { box-sizing: border-box; } html, body { width: 730px; max-width: 730px; font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 18px 20px; background: #fff; line-height: 1.42; }
     .header { border-bottom: 3px solid #0284c7; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
     .club-title { font-size: 19px; font-weight: 900; color: #0f172a; text-transform: uppercase; }
     .club-sub { font-size: 11px; color: #64748b; margin-top: 3px; }
@@ -92,37 +92,38 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
   overlay.style.position = "fixed";
   overlay.style.inset = "0";
   overlay.style.zIndex = "999999";
-  overlay.style.background = "rgba(15, 23, 42, 0.72)";
-  overlay.style.display = "flex";
-  overlay.style.flexDirection = "column";
-  overlay.style.alignItems = "center";
-  overlay.style.justifyContent = "center";
-  overlay.style.overflow = "auto";
-  overlay.style.padding = "16px";
+  overlay.style.background = "rgba(15, 23, 42, 0.78)";
+  overlay.style.pointerEvents = "none";
 
   const statusPill = document.createElement("div");
   statusPill.textContent = "Sedang menyiapkan dokumen PDF...";
+  statusPill.style.position = "fixed";
+  statusPill.style.top = "50%";
+  statusPill.style.left = "50%";
+  statusPill.style.transform = "translate(-50%, -50%)";
+  statusPill.style.zIndex = "1000001";
   statusPill.style.background = "#0f172a";
   statusPill.style.color = "#ffffff";
-  statusPill.style.padding = "10px 18px";
+  statusPill.style.padding = "12px 22px";
   statusPill.style.borderRadius = "999px";
   statusPill.style.fontFamily = "Arial, sans-serif";
   statusPill.style.fontSize = "13px";
   statusPill.style.fontWeight = "700";
-  statusPill.style.marginBottom = "12px";
-  statusPill.style.boxShadow = "0 10px 25px rgba(0,0,0,0.3)";
-  overlay.appendChild(statusPill);
+  statusPill.style.boxShadow = "0 12px 30px rgba(0,0,0,0.4)";
 
   const iframe = document.createElement("iframe");
-  iframe.style.width = "794px";
-  iframe.style.minHeight = "1122px";
+  iframe.style.position = "fixed";
+  iframe.style.top = "0";
+  iframe.style.left = "0";
+  iframe.style.width = "730px";
+  iframe.style.height = "1040px";
   iframe.style.border = "none";
   iframe.style.background = "#ffffff";
-  iframe.style.borderRadius = "8px";
-  iframe.style.boxShadow = "0 20px 40px rgba(0,0,0,0.35)";
-  overlay.appendChild(iframe);
+  iframe.style.zIndex = "999998";
 
+  document.body.appendChild(iframe);
   document.body.appendChild(overlay);
+  document.body.appendChild(statusPill);
 
   try {
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
@@ -131,7 +132,6 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
     doc.write(fullHtml);
     doc.close();
 
-    // Tunggu seluruh gambar (logo & tanda tangan) selesai dimuat
     const imgs = Array.from(doc.querySelectorAll("img"));
     await Promise.all(
       imgs.map((img) =>
@@ -144,10 +144,9 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
       )
     );
 
-    // Beri jeda singkat agar font & layout grid/flex ter-render penuh
     await new Promise((r) => setTimeout(r, 250));
 
-    const contentHeight = Math.max(doc.body.scrollHeight, 1050);
+    const contentHeight = Math.max(doc.body.scrollHeight, 960);
     iframe.style.height = contentHeight + "px";
 
     const win = window as any;
@@ -168,7 +167,7 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
     await html2pdfLib()
       .from(doc.body)
       .set({
-        margin: [6, 6, 6, 6],
+        margin: [8, 8, 8, 8],
         filename,
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: {
@@ -176,9 +175,12 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
           useCORS: true,
           logging: false,
           backgroundColor: "#ffffff",
+          x: 0,
+          y: 0,
           scrollX: 0,
           scrollY: 0,
-          windowWidth: 794,
+          width: 730,
+          windowWidth: 730,
           windowHeight: contentHeight,
         },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
@@ -187,7 +189,9 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
 
     return true;
   } finally {
+    if (statusPill.parentNode) statusPill.parentNode.removeChild(statusPill);
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
   }
 }
 

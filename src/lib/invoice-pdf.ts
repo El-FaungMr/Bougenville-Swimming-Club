@@ -57,26 +57,26 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
   <meta charset="UTF-8" />
   <title>Invoice ${escapeHtml(inv.invoiceNumber)} - ${escapeHtml(inv.fullName)} - Bougenville Swimming Club</title>
   <style>
-    body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 30px; background: #fff; line-height: 1.5; }
-    .header { border-bottom: 3px solid #0284c7; padding-bottom: 16px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: flex-start; }
+    * { box-sizing: border-box; } html, body { width: 730px; max-width: 730px; font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 18px 20px; background: #fff; line-height: 1.42; }
+    .header { border-bottom: 3px solid #0284c7; padding-bottom: 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-start; }
     .club-title { font-size: 19px; font-weight: 900; color: #0f172a; text-transform: uppercase; letter-spacing: 0.3px; }
     .club-sub { font-size: 11px; color: #64748b; margin-top: 3px; }
     .logo-img { width: 52px; height: 52px; object-fit: cover; border-radius: 12px; border: 1px solid #e2e8f0; margin-right: 14px; }
     .inv-badge { background: ${statusBadgeBg}; color: ${statusBadgeColor}; font-weight: 900; font-size: 11px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid ${statusBadgeBorder}; letter-spacing: 0.5px; }
-    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
+    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 11px 13px; }
     .label { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
     .value { font-size: 14px; font-weight: 800; color: #0f172a; margin-top: 3px; }
     .sub-value { font-size: 11px; color: #475569; margin-top: 4px; }
     table.items { width: 100%; border-collapse: collapse; margin-top: 8px; border: 1px solid #cbd5e1; font-size: 12px; }
     table.items th { background: #0f172a; color: #ffffff; font-weight: 800; text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; }
-    table.items td { padding: 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    table.items td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
     .total-box { margin-top: 16px; display: flex; justify-content: flex-end; }
     .total-card { width: 290px; background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 12px; padding: 14px 16px; }
     .total-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #334155; margin-bottom: 6px; }
     .total-grand { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 900; color: #0369a1; border-top: 1px dashed #7dd3fc; padding-top: 8px; margin-top: 6px; }
     .stamp-lunas { display: inline-block; border: 2.5px solid #16a34a; color: #16a34a; font-weight: 900; font-size: 13px; padding: 4px 14px; border-radius: 8px; transform: rotate(-3deg); letter-spacing: 1px; margin-top: 10px; }
-    .footer { margin-top: 28px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
+    .footer { margin-top: 18px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
     .signature-box { text-align: center; width: 240px; }
     .sign-img { height: 58px; object-fit: contain; mix-blend-mode: multiply; display: block; margin: 4px auto 2px auto; }
     .sign-line { border-bottom: 1.5px solid #0f172a; margin-bottom: 5px; }
