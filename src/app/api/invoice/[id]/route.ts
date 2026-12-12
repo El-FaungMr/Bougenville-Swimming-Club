@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getRegistrationById } from "@/lib/firestore-registrations";
+import {
+  getAllRegistrations,
+  updateRegistrationById,
+  deleteRegistrationById,
+  getRegistrationById,
+} from "@/lib/server-db";
 
 export const dynamic = "force-dynamic";
 
