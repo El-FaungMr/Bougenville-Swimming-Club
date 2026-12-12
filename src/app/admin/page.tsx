@@ -531,13 +531,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => {
-                  if (typeof window !== "undefined" && window.innerWidth < 768) {
-                    setMobileNavOpen((v) => !v);
-                  } else {
-                    setAdminCalendarOpen(true);
-                  }
-                }}
+                onClick={() => setMobileNavOpen((v) => !v)}
                 aria-label="Menu Navigasi & Kalender Admin"
                 title="Menu Navigasi & Kalender"
                 data-testid="admin-calendar-hamburger-button"
@@ -569,9 +563,9 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      {/* Mobile Drawer Menu khusus HP (< 768px) */}
+      {/* Drawer Menu Navigasi & Kalender Admin (HP & Desktop) */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <div className="fixed inset-0 z-50 flex">
           <div
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
             onClick={() => setMobileNavOpen(false)}
