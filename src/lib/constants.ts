@@ -261,6 +261,7 @@ export const REFERRAL_SOURCE_OPTIONS = [
   "Facebook",
   "Google",
   "Rekomendasi Orang Tua / Guru / Teman",
+  "Lainnya",
 ] as const;
 
 export function formatReferralSummary(source?: string | null, detail?: string | null): string {

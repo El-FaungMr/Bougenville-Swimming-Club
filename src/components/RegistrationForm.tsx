@@ -66,6 +66,7 @@ import {
   MessageSquare,
   Sparkles,
   Info,
+  ChevronDown,
 } from "lucide-react";
 
 export default function RegistrationForm() {
@@ -98,7 +99,7 @@ export default function RegistrationForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successRecord, setSuccessRecord] = useState<RegistrationRecord | null>(null);
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS);
-  const [paymentMethod, setPaymentMethod] = useState<"qris" | "bank_transfer" | "cash">("bank_transfer");
+  const [paymentMethod, setPaymentMethod] = useState<"" | "qris" | "bank_transfer" | "cash">("");
   const [selectedBankName, setSelectedBankName] = useState<string>("");
   const [paymentProofUrl, setPaymentProofUrl] = useState<string>("");
   const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
@@ -112,13 +113,8 @@ export default function RegistrationForm() {
         const cfg: PaymentSettings = res.data;
         setPaymentSettings(cfg);
         const activeBanks = (cfg.bankAccounts || []).filter((b) => b.isActive && b.accountNumber.trim().length > 0);
-        if (cfg.qrisEnabled && cfg.qrisImageUrl) {
-          setPaymentMethod("qris");
-        } else if (cfg.bankTransferEnabled && activeBanks.length > 0) {
-          setPaymentMethod("bank_transfer");
+        if (cfg.bankTransferEnabled && activeBanks.length > 0) {
           setSelectedBankName(activeBanks[0].bankName);
-        } else {
-          setPaymentMethod("cash");
         }
       })
       .catch(() => {});
@@ -220,6 +216,11 @@ export default function RegistrationForm() {
     e.preventDefault();
     if (loading) return;
     setErrorMessage(null);
+
+    if (!paymentMethod) {
+      setErrorMessage("Silakan pilih metode pembayaran terlebih dahulu.");
+      return;
+    }
 
     if (!formData.birthDate.trim()) {
       setErrorMessage("Tanggal lahir wajib diisi untuk menentukan kategori usia dan tarif program.");
@@ -408,6 +409,9 @@ export default function RegistrationForm() {
                 setSuccessRecord(null);
                 setGentleAdaptation(false);
                 setIntensiveSupport(false);
+                setPaymentMethod("");
+                setSelectedBankName("");
+                setPaymentProofUrl("");
                 setFormData({
                   fullName: "",
                   birthDate: "",
@@ -420,6 +424,8 @@ export default function RegistrationForm() {
                   preferredSchedule: "",
                   notes: "",
                   agreePrivacy: false,
+                  referralSource: "",
+                  referralDetail: "",
                 });
               }}
               className="text-xs text-slate-500 hover:text-slate-800 underline pt-2"
@@ -903,52 +909,43 @@ export default function RegistrationForm() {
             </h3>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {paymentSettings.qrisEnabled && paymentSettings.qrisImageUrl && (
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("qris")}
-                className={`p-3.5 rounded-2xl border text-left transition ${
-                  paymentMethod === "qris"
-                    ? "border-brand-600 bg-brand-50/70 ring-2 ring-brand-500/20"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
+          <div className="relative">
+            <select
+              id="paymentMethod"
+              required
+              value={paymentMethod}
+              onInvalid={(event) => {
+                const message = "Silakan pilih metode pembayaran terlebih dahulu.";
+                event.currentTarget.setCustomValidity(message);
+                setErrorMessage(message);
+              }}
+              onChange={(event) => {
+                event.currentTarget.setCustomValidity("");
+                const value = event.target.value as "" | "qris" | "bank_transfer" | "cash";
+                if (value !== paymentMethod) setPaymentProofUrl("");
+                setPaymentMethod(value);
+              }}
+              className="w-full appearance-none px-4 py-3 pr-10 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm bg-white"
+              data-testid="payment-method-select"
+            >
+              <option value="">Pilih Metode Pembayaran...</option>
+              <option value="qris" disabled={!paymentSettings.qrisEnabled || !paymentSettings.qrisImageUrl}>
+                QRIS Instan — Scan QR &amp; unggah bukti
+              </option>
+              <option
+                value="bank_transfer"
+                disabled={
+                  !paymentSettings.bankTransferEnabled ||
+                  !(paymentSettings.bankAccounts || []).some((bank) => bank.isActive && bank.accountNumber.trim())
+                }
               >
-                <span className="font-extrabold text-sm text-slate-900 block">QRIS Instan</span>
-                <span className="text-[11px] text-slate-500">Scan QR & unggah bukti</span>
-              </button>
-            )}
-
-            {paymentSettings.bankTransferEnabled &&
-              (paymentSettings.bankAccounts || []).some((b) => b.isActive && b.accountNumber.trim()) && (
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("bank_transfer")}
-                  className={`p-3.5 rounded-2xl border text-left transition ${
-                    paymentMethod === "bank_transfer"
-                      ? "border-brand-600 bg-brand-50/70 ring-2 ring-brand-500/20"
-                      : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <span className="font-extrabold text-sm text-slate-900 block">Transfer Bank</span>
-                  <span className="text-[11px] text-slate-500">SeaBank / Bank lainnya</span>
-                </button>
-              )}
-
-            {paymentSettings.cashEnabled && (
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("cash")}
-                className={`p-3.5 rounded-2xl border text-left transition ${
-                  paymentMethod === "cash"
-                    ? "border-brand-600 bg-brand-50/70 ring-2 ring-brand-500/20"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-              >
-                <span className="font-extrabold text-sm text-slate-900 block">Tunai / Cash di Kolam</span>
-                <span className="text-[11px] text-slate-500">Bayar saat sesi ke-1 (tanpa foto)</span>
-              </button>
-            )}
+                Transfer Bank — SeaBank / Bank lainnya
+              </option>
+              <option value="cash" disabled={!paymentSettings.cashEnabled}>
+                Tunai / Cash di Kolam — Bayar saat sesi ke-1 (tanpa foto)
+              </option>
+            </select>
+            <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {paymentMethod === "qris" && paymentSettings.qrisImageUrl && (
@@ -957,7 +954,7 @@ export default function RegistrationForm() {
               <div className="bg-white p-3 rounded-xl border border-slate-200 inline-block">
                 <img
                   src={paymentSettings.qrisImageUrl}
-                  alt="QRIS Pembayaran BSC"
+                  alt="QRIS Bougenville Swimming Club"
                   className="max-h-64 w-auto object-contain mx-auto rounded-lg"
                 />
               </div>
@@ -1056,44 +1053,45 @@ export default function RegistrationForm() {
               Boleh dikosongkan. Membantu kami mengetahui saluran informasi yang paling bermanfaat bagi orang tua.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {REFERRAL_SOURCE_OPTIONS.map((option) => {
-              const selected = formData.referralSource === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      referralSource: prev.referralSource === option ? "" : option,
-                    }))
-                  }
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-                    selected
-                      ? "bg-brand-600 text-white border-brand-600 shadow-xs"
-                      : "bg-white text-slate-700 border-slate-300 hover:border-brand-400 hover:bg-brand-50/50"
-                  }`}
-                  data-testid={`referral-option-${option}`}
-                >
-                  {option}
-                </button>
-              );
-            })}
+          <div className="relative">
+            <select
+              id="referralSource"
+              value={formData.referralSource || ""}
+              onChange={(event) => {
+                const referralSource = event.target.value;
+                const needsManualDetail =
+                  referralSource === "Rekomendasi Orang Tua / Guru / Teman" || referralSource === "Lainnya";
+                setFormData((prev) => ({
+                  ...prev,
+                  referralSource,
+                  referralDetail: needsManualDetail ? prev.referralDetail : "",
+                }));
+              }}
+              className="w-full appearance-none px-4 py-3 pr-10 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm bg-white"
+              data-testid="referral-source-select"
+            >
+              <option value="">Pilih sumber informasi (Opsional)...</option>
+              {REFERRAL_SOURCE_OPTIONS.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
-          <input
-            type="text"
-            id="referralDetail"
-            placeholder="Tulis nama orang tua siswa, Bapak/Ibu guru, atau sumber lainnya jika ada..."
-            value={formData.referralDetail || ""}
-            onChange={(e) =>
-              setFormData((prev) => ({ ...prev, referralDetail: e.target.value }))
-            }
-            maxLength={200}
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
-            data-testid="referral-detail-input"
-          />
+          {(formData.referralSource === "Rekomendasi Orang Tua / Guru / Teman" ||
+            formData.referralSource === "Lainnya") && (
+            <input
+              type="text"
+              id="referralDetail"
+              placeholder="Tulis nama orang tua siswa, Bapak/Ibu guru, atau sumber lainnya..."
+              value={formData.referralDetail || ""}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, referralDetail: e.target.value }))
+              }
+              maxLength={200}
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
+              data-testid="referral-detail-input"
+            />
+          )}
         </div>
 
         <div className="pt-2">

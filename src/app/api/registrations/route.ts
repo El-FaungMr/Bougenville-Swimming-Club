@@ -224,10 +224,13 @@ export async function POST(request: NextRequest) {
     }
 
     const validPaymentMethods = ["qris", "bank_transfer", "cash"] as const;
-    const resolvedPaymentMethod: "qris" | "bank_transfer" | "cash" =
-      typeof paymentMethod === "string" && (validPaymentMethods as readonly string[]).includes(paymentMethod)
-        ? (paymentMethod as "qris" | "bank_transfer" | "cash")
-        : "cash";
+    if (typeof paymentMethod !== "string" || !(validPaymentMethods as readonly string[]).includes(paymentMethod)) {
+      return NextResponse.json(
+        { error: "Silakan pilih metode pembayaran terlebih dahulu." },
+        { status: 400 }
+      );
+    }
+    const resolvedPaymentMethod = paymentMethod as "qris" | "bank_transfer" | "cash";
     const resolvedProof =
       typeof paymentProofUrl === "string" && paymentProofUrl.startsWith("data:image/") && paymentProofUrl.length <= 750_000
         ? paymentProofUrl
