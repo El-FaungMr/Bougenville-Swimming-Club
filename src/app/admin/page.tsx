@@ -164,6 +164,30 @@ export default function AdminDashboardPage() {
   const adminRequest = useAdminRequest(getAuthToken, handleUnauthorized);
   const academy = useAcademyData(adminRequest, !authLoading && !!adminEmail);
   const sessionsState = useSessions(adminRequest, !authLoading && !!adminEmail);
+  const paymentStatusByStudentId = useMemo(() => {
+    const registrationById = new Map(registrations.map((registration) => [registration.id, registration]));
+    const latestByStudentId = new Map<string, RegistrationRecord>();
+    [...registrations]
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+      .forEach((registration) => {
+        if (registration.studentId && !latestByStudentId.has(registration.studentId)) {
+          latestByStudentId.set(registration.studentId, registration);
+        }
+      });
+
+    return new Map(
+      academy.state.students.items.map((student) => {
+        const registration =
+          (student.activeRegistrationId ? registrationById.get(student.activeRegistrationId) : undefined) ||
+          latestByStudentId.get(student.id) ||
+          (student.sourceRegistrationId ? registrationById.get(student.sourceRegistrationId) : undefined);
+        const status =
+          registration?.paymentStatus ||
+          (registration?.paymentMethod === "cash" ? "cash_pending" : undefined);
+        return [student.id, status] as const;
+      })
+    );
+  }, [registrations, academy.state.students.items]);
 
   // 2. Ambil data pendaftaran dari Admin API (terautentikasi Firebase ID Token)
   const fetchRegistrations = async () => {
@@ -208,6 +232,14 @@ export default function AdminDashboardPage() {
     } finally {
       setDataLoading(false);
     }
+  };
+
+  const refreshPaymentData = async () => {
+    await Promise.all([
+      fetchRegistrations(),
+      academy.reload("students"),
+      sessionsState.reload(),
+    ]);
   };
 
   const silentSyncAll = useCallback(async () => {
@@ -682,6 +714,9 @@ export default function AdminDashboardPage() {
             request={adminRequest}
             reload={academy.reload}
             notify={notify}
+            paymentStatusByStudentId={paymentStatusByStudentId}
+            onRefreshRegistrations={fetchRegistrations}
+            onOpenFinance={() => selectAdminTab("finance")}
           />
         )}
         {activeTab === "guardians" && (
@@ -717,6 +752,8 @@ export default function AdminDashboardPage() {
             request={adminRequest}
             reloadStudents={() => academy.reload("students")}
             notify={notify}
+            paymentStatusByStudentId={paymentStatusByStudentId}
+            onOpenFinance={() => selectAdminTab("finance")}
             onOpenProgressReport={(studentId) => {
               setProgressReportTargetStudentId(studentId);
               selectAdminTab("progress-reports");
@@ -728,7 +765,7 @@ export default function AdminDashboardPage() {
           <FinancePaymentsTab
             registrations={registrations}
             getAuthToken={getAuthToken}
-            onRefreshRegistrations={fetchRegistrations}
+            onRefreshRegistrations={refreshPaymentData}
             notify={notify}
           />
         )}

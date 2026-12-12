@@ -8,6 +8,7 @@ import {
 import { writeAuditLog, diffChanges } from "@/lib/audit-log";
 import { REGISTRATION_STATUSES } from "@/lib/constants";
 import { verifyAdminRequest } from "@/lib/admin-auth";
+import { AcademyError, verifyRenewalPayment } from "@/lib/academy-service";
 
 // GET: Mengambil daftar semua registrasi atlet (admin only)
 export async function GET(request: NextRequest) {
@@ -91,7 +92,13 @@ export async function PATCH(request: NextRequest) {
     // Data sebelum perubahan (untuk audit log); kegagalan baca tidak menghentikan update
     const before = await getRegistrationById(id);
 
-    const updated = await updateRegistrationById(id, updates);
+    let updated = false;
+    if (before?.isRenewal === true && updates.paymentStatus === "verified") {
+      await verifyRenewalPayment(id, updates);
+      updated = true;
+    } else {
+      updated = await updateRegistrationById(id, updates);
+    }
 
     if (!updated) {
       return NextResponse.json(
@@ -114,6 +121,9 @@ export async function PATCH(request: NextRequest) {
       message: "Data pendaftaran berhasil diperbarui.",
     });
   } catch (error: any) {
+    if (error instanceof AcademyError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("PATCH /api/admin/registrations error:", error);
     return NextResponse.json(
       { error: "Gagal memperbarui data pendaftaran." },

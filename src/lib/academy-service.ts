@@ -800,6 +800,53 @@ async function assertRefsExist(db: Firestore, data: { locationId?: string; coach
   }
 }
 
+const UNPAID_SCHEDULE_ERROR =
+  "Pembayaran paket murid belum diverifikasi Lunas. Silakan lunasi terlebih dahulu di menu Keuangan & Bayar sebelum membuat jadwal latihan.";
+
+async function getActiveRegistrationForStudent(
+  db: Firestore,
+  student: Student
+): Promise<Record<string, unknown> | null> {
+  const activeRegistrationId = student.activeRegistrationId;
+  if (activeRegistrationId) {
+    const activeRegistration = await db.collection("registrations").doc(activeRegistrationId).get();
+    if (activeRegistration.exists) return activeRegistration.data() as Record<string, unknown>;
+  }
+
+  const registrations = await db
+    .collection("registrations")
+    .where("studentId", "==", student.id)
+    .get();
+  const latest = registrations.docs
+    .map((doc) => doc.data() as Record<string, unknown>)
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0];
+  if (latest) return latest;
+
+  if (student.sourceRegistrationId) {
+    const sourceRegistration = await db.collection("registrations").doc(student.sourceRegistrationId).get();
+    if (sourceRegistration.exists) return sourceRegistration.data() as Record<string, unknown>;
+  }
+  return null;
+}
+
+async function assertStudentsEligibleForSchedule(db: Firestore, studentIds: string[]) {
+  for (const studentId of studentIds) {
+    const studentSnap = await studentsCol(db).doc(studentId).get();
+    if (!studentSnap.exists) {
+      throw new AcademyError(400, `Murid tidak ditemukan: ${studentId}.`);
+    }
+
+    const student = studentSnap.data() as Student;
+    const registration = await getActiveRegistrationForStudent(db, student);
+    if (
+      Number(student.remainingSessions || 0) <= 0 ||
+      registration?.paymentStatus !== "verified"
+    ) {
+      throw new AcademyError(400, UNPAID_SCHEDULE_ERROR);
+    }
+  }
+}
+
 function rejectUnknownSessionFields(body: Record<string, unknown>) {
   const unknown = Object.keys(body).filter((k) => !SESSION_FIELDS.includes(k));
   if (unknown.length) throw new AcademyError(400, `Field tidak dikenal atau tidak dapat diubah: ${unknown.join(", ")}.`);
@@ -852,6 +899,7 @@ export async function createSession(body: unknown): Promise<TrainingSession> {
   rejectUnknownSessionFields(input);
   const data = validateSessionDoc(input);
   await assertRefsExist(db, data);
+  await assertStudentsEligibleForSchedule(db, data.studentIds);
   const ref = sessionsCol(db).doc();
   const isRegulerSession = String(data.program || "").toLowerCase().includes("reguler");
   const finalStatus = isRegulerSession && data.status === "pending_guardian" ? "scheduled" : data.status;
@@ -1443,9 +1491,9 @@ export function calculateLatestPackagePrice(program: string, age: number): numbe
 export async function renewStudentPackage(input: {
   studentId: string;
   program: "Private (1-on-1)" | "Reguler 4 Pertemuan";
+  amount: number;
   paymentMethod: "qris" | "bank_transfer" | "cash";
   selectedBankName?: string;
-  paymentStatus?: "pending_verification" | "cash_pending" | "verified";
   adminNotes?: string;
 }): Promise<{
   studentId: string;
@@ -1474,15 +1522,33 @@ export async function renewStudentPackage(input: {
     );
   }
 
+  if (!Number.isFinite(input.amount) || input.amount < 1) {
+    throw new AcademyError(400, "Nominal tagihan harus lebih besar dari Rp 0.");
+  }
+  if (student.activeRegistrationId) {
+    const activeRegistration = await db
+      .collection("registrations")
+      .doc(student.activeRegistrationId)
+      .get();
+    if (
+      activeRegistration.exists &&
+      activeRegistration.data()?.paymentStatus !== "verified"
+    ) {
+      throw new AcademyError(
+        409,
+        "Tagihan perpanjangan sebelumnya belum diverifikasi Lunas. Silakan lunasi terlebih dahulu di menu Keuangan & Bayar."
+      );
+    }
+  }
+
   const guardianSnap = await db.collection(ACADEMY_COLLECTIONS.guardians).doc(student.guardianId).get();
   if (!guardianSnap.exists) {
     throw new AcademyError(404, "Data orang tua / wali murid tidak ditemukan.");
   }
   const guardian = guardianSnap.data() as Guardian;
 
-  const estimatedPrice = calculateLatestPackagePrice(input.program, Number(student.age || 6));
+  const estimatedPrice = Math.round(input.amount);
   const addedSessions = 4;
-  const newRemainingSessions = currentRem + addedSessions;
   const ts = nowIso();
 
   const tokenResult = await issueNewGuardianPortalTokenPreservingOld(guardian.id);
@@ -1490,18 +1556,8 @@ export async function renewStudentPackage(input: {
   const datePart = ts.slice(0, 10).replace(/-/g, "");
   const randPart = crypto.randomBytes(2).toString("hex").toUpperCase();
   const regCode = `BSC-${datePart}-${randPart}`;
-
-  await studentRef.update({
-    program: input.program,
-    status: "active",
-    remainingSessions: newRemainingSessions,
-    estimatedPrice,
-    activeRegistrationId: regCode,
-    updatedAt: ts,
-  });
   const programSlug = input.program === "Reguler 4 Pertemuan" ? "reguler-4" : "private";
-  const defaultPayStatus =
-    input.paymentStatus || (input.paymentMethod === "cash" ? "cash_pending" : "pending_verification");
+  const defaultPayStatus = input.paymentMethod === "cash" ? "cash_pending" : "pending_verification";
 
   const regPayload: Record<string, any> = {
     id: regCode,
@@ -1515,18 +1571,19 @@ export async function renewStudentPackage(input: {
     email: guardian.email || "",
     address: guardian.address || "",
     program: programSlug,
+    programTitle: input.program,
     programLabel: input.program,
     estimatedPrice,
     priceDisplay: `Rp ${estimatedPrice.toLocaleString("id-ID")} (4 Pertemuan)`,
     paymentMethod: input.paymentMethod,
     selectedBankName: input.selectedBankName || "",
     paymentStatus: defaultPayStatus,
-    ...(defaultPayStatus === "verified" ? { paymentVerifiedAt: ts } : {}),
     status: "approved",
     source: "renewal",
     isRenewal: true,
     studentId: student.id,
     guardianId: guardian.id,
+    pendingRenewalSessions: addedSessions,
     adminNotes:
       (input.adminNotes || "").trim() ||
       `Perpanjangan Paket 4 Pertemuan (${input.program}) via Admin - Token wali baru diterbitkan`,
@@ -1534,7 +1591,29 @@ export async function renewStudentPackage(input: {
     updatedAt: ts,
   };
 
-  await db.collection("registrations").doc(regCode).set(regPayload);
+  await db.runTransaction(async (tx) => {
+    const currentStudentSnap = await tx.get(studentRef);
+    if (!currentStudentSnap.exists) {
+      throw new AcademyError(404, "Data murid tidak ditemukan.");
+    }
+    const currentStudent = currentStudentSnap.data() as Student;
+    if (Number(currentStudent.remainingSessions || 0) > 0) {
+      throw new AcademyError(409, "Sisa sesi murid berubah. Muat ulang data sebelum memperpanjang paket.");
+    }
+
+    tx.update(studentRef, {
+      program: input.program,
+      status: "active",
+      remainingSessions: 0,
+      pendingRenewalSessions: addedSessions,
+      activePaymentStatus: defaultPayStatus,
+      activeRegistrationId: regCode,
+      estimatedPrice,
+      packagePrice: estimatedPrice,
+      updatedAt: ts,
+    });
+    tx.create(db.collection("registrations").doc(regCode), regPayload);
+  });
 
   return {
     studentId: student.id,
@@ -1545,9 +1624,77 @@ export async function renewStudentPackage(input: {
     newPortalToken: tokenResult.portalToken,
     program: input.program,
     estimatedPrice,
-    remainingSessions: newRemainingSessions,
+    remainingSessions: 0,
     registrationId: regCode,
   };
+}
+
+export async function verifyRenewalPayment(
+  registrationId: string,
+  updates: Record<string, unknown>
+): Promise<void> {
+  const db = requireDb();
+  const registrationRef = db.collection("registrations").doc(registrationId);
+  const now = nowIso();
+
+  await db.runTransaction(async (tx) => {
+    const registrationSnap = await tx.get(registrationRef);
+    if (!registrationSnap.exists) {
+      throw new AcademyError(404, "Data pendaftaran tidak ditemukan.");
+    }
+    const registration = registrationSnap.data() as Record<string, unknown>;
+    if (registration.isRenewal !== true || typeof registration.studentId !== "string") {
+      throw new AcademyError(400, "Transaksi ini bukan tagihan perpanjangan paket.");
+    }
+
+    const studentRef = studentsCol(db).doc(registration.studentId);
+    const studentSnap = await tx.get(studentRef);
+    if (!studentSnap.exists) {
+      throw new AcademyError(404, "Data murid untuk tagihan perpanjangan tidak ditemukan.");
+    }
+
+    const student = studentSnap.data() as Student;
+    const shouldCreditSessions =
+      registration.paymentStatus !== "verified" && !registration.renewalActivatedAt;
+    if (
+      shouldCreditSessions &&
+      student.activeRegistrationId &&
+      student.activeRegistrationId !== registrationId
+    ) {
+      throw new AcademyError(
+        409,
+        "Tagihan ini bukan lagi siklus paket aktif murid dan kuota tidak dapat diaktifkan."
+      );
+    }
+
+    tx.update(registrationRef, {
+      ...updates,
+      paymentStatus: "verified",
+      renewalActivatedAt: registration.renewalActivatedAt || now,
+      renewalSessionsAdded: registration.renewalSessionsAdded || 4,
+      updatedAt: now,
+    });
+
+    if (shouldCreditSessions) {
+      const sessionsToAdd =
+        Number(registration.pendingRenewalSessions) ||
+        Number(student.pendingRenewalSessions) ||
+        4;
+      tx.update(studentRef, {
+        remainingSessions: Number(student.remainingSessions || 0) + sessionsToAdd,
+        totalSessions: Number(student.totalSessions || 0) + sessionsToAdd,
+        pendingRenewalSessions: 0,
+        activePaymentStatus: "verified",
+        updatedAt: now,
+      });
+    } else if (student.activeRegistrationId === registrationId) {
+      tx.update(studentRef, {
+        pendingRenewalSessions: 0,
+        activePaymentStatus: "verified",
+        updatedAt: now,
+      });
+    }
+  });
 }
 
 export async function ensureGuardianPortalToken(guardianId: string): Promise<{ portalToken: string; portalEnabled: boolean }> {
@@ -1916,6 +2063,7 @@ export async function createScheduleRequestFromPortal(
   if (student.guardianId !== guardian.id) {
     throw new AcademyError(403, "Anda tidak berhak mengajukan jadwal untuk murid ini.");
   }
+  await assertStudentsEligibleForSchedule(db, [student.id]);
   if (String(student.program || "").toLowerCase().includes("reguler")) {
     throw new AcademyError(
       400,

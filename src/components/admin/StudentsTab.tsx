@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Edit, Loader2, Minus, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Trash2, UserPlus } from "lucide-react";
+import { CheckCircle2, Edit, Loader2, Lock, Minus, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Trash2, UserPlus } from "lucide-react";
 import {
   GENDERS,
   STUDENT_LEVELS,
@@ -95,6 +95,9 @@ export default function StudentsTab({
   request,
   reload,
   notify,
+  paymentStatusByStudentId,
+  onRefreshRegistrations,
+  onOpenFinance,
 }: {
   students: Student[];
   guardians: Guardian[];
@@ -105,6 +108,9 @@ export default function StudentsTab({
   request: AdminRequest;
   reload: (...e: ("students" | "guardians")[]) => Promise<void>;
   notify: (type: "success" | "error", message: string) => void;
+  paymentStatusByStudentId: Map<string, string | undefined>;
+  onRefreshRegistrations: () => Promise<void>;
+  onOpenFinance: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -119,12 +125,12 @@ export default function StudentsTab({
   const [levelBusy, setLevelBusy] = useState<string | null>(null);
   const [studentProgressReports, setStudentProgressReports] = useState<ProgressReport[]>([]);
   const [renewTarget, setRenewTarget] = useState<Student | null>(null);
-  const [renewMode, setRenewMode] = useState<"same" | "switch">("same");
   const [renewProgram, setRenewProgram] = useState<"Private (1-on-1)" | "Reguler 4 Pertemuan">("Private (1-on-1)");
   const [renewMethod, setRenewMethod] = useState<"qris" | "bank_transfer" | "cash">("cash");
-  const [renewPayStatus, setRenewPayStatus] = useState<"pending_verification" | "cash_pending" | "verified">("pending_verification");
+  const [renewAmount, setRenewAmount] = useState("250000");
   const [renewNote, setRenewNote] = useState("");
   const [renewSubmitting, setRenewSubmitting] = useState(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
   const [renewSuccessResult, setRenewSuccessResult] = useState<{
     studentName: string;
     guardianName: string;
@@ -132,40 +138,41 @@ export default function StudentsTab({
     newPortalToken: string;
     program: string;
     estimatedPrice: number;
+    registrationId: string;
   } | null>(null);
 
-  const computeLatestPricePreview = (prog: string, age: number) => {
-    if (prog === "Reguler 4 Pertemuan") return 150000;
-    const a = Number.isFinite(age) && age >= 0 ? age : 6;
-    if (a < 4) return 300000;
-    if (a <= 11) return 250000;
-    if (a <= 17) return 350000;
-    return 450000;
+  const defaultRenewalAmount = (program: string) =>
+    program === "Reguler 4 Pertemuan" ? 150000 : 250000;
+
+  const closeRenewModal = () => {
+    setRenewTarget(null);
+    setRenewSuccessResult(null);
+    setRenewError(null);
   };
 
   const openRenewModal = (s: Student) => {
     const defaultProg =
       s.program === "Reguler 4 Pertemuan" ? "Reguler 4 Pertemuan" : "Private (1-on-1)";
     setRenewTarget(s);
-    setRenewMode("same");
     setRenewProgram(defaultProg);
     setRenewMethod("cash");
-    setRenewPayStatus("cash_pending");
+    setRenewAmount(String(defaultRenewalAmount(defaultProg)));
     setRenewNote("");
+    setRenewError(null);
     setRenewSuccessResult(null);
   };
 
   const submitRenewal = async () => {
     if (!renewTarget) return;
-    setRenewSubmitting(true);
-    try {
-      const selectedProg =
-        renewMode === "same"
-          ? renewTarget.program === "Reguler 4 Pertemuan"
-            ? "Reguler 4 Pertemuan"
-            : "Private (1-on-1)"
-          : renewProgram;
+    const amount = Number(renewAmount);
+    if (!Number.isFinite(amount) || amount < 1) {
+      setRenewError("Nominal tagihan harus lebih besar dari Rp 0.");
+      return;
+    }
 
+    setRenewSubmitting(true);
+    setRenewError(null);
+    try {
       const res = await request<{
         studentName: string;
         guardianName: string;
@@ -173,23 +180,38 @@ export default function StudentsTab({
         newPortalToken: string;
         program: string;
         estimatedPrice: number;
+        registrationId: string;
       }>("POST", `/api/admin/students/${renewTarget.id}/renew`, {
-        program: selectedProg,
+        program: renewProgram,
+        amount,
         paymentMethod: renewMethod,
-        paymentStatus: renewPayStatus,
         adminNotes: renewNote,
       });
 
       if (!res.ok || !res.data) {
-        return notify("error", res.error || "Gagal memperpanjang paket murid.");
+        const message = res.error || "Gagal membuat tagihan perpanjangan paket.";
+        setRenewError(message);
+        notify("error", message);
+        return;
       }
 
       notify(
         "success",
-        `Paket ${res.data.studentName} berhasil diperpanjang (+4 sesi) dan token wali baru diterbitkan.`
+        `Tagihan perpanjangan untuk ${res.data.studentName} dibuat. Kuota aktif setelah pembayaran diverifikasi Lunas.`
       );
       setRenewSuccessResult(res.data);
-      await reload("students", "guardians");
+      try {
+        await Promise.all([
+          reload("students", "guardians"),
+          onRefreshRegistrations(),
+        ]);
+      } catch {
+        notify("error", "Tagihan berhasil dibuat, tetapi data belum termuat ulang. Silakan muat ulang halaman.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Terjadi kesalahan saat membuat tagihan perpanjangan.";
+      setRenewError(message);
+      notify("error", message);
     } finally {
       setRenewSubmitting(false);
     }
@@ -409,6 +431,10 @@ export default function StudentsTab({
           {filtered.map((s) => {
             const g = guardianById.get(s.guardianId);
             const low = s.remainingSessions <= 1;
+            const paymentStatus = paymentStatusByStudentId.get(s.id) ?? s.activePaymentStatus;
+            const paymentPending =
+              (Boolean(s.activeRegistrationId) && paymentStatus !== "verified") ||
+              ["pending_verification", "cash_pending", "pending", "submitted"].includes(paymentStatus || "");
             return (
               <li key={s.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center gap-3" data-testid={`student-row-${s.id}`}>
                 <div className="flex-1 min-w-0 space-y-1">
@@ -420,6 +446,11 @@ export default function StudentsTab({
                     <Badge tone="program" testId="student-program">{s.program}</Badge>
                     <Badge tone={getStudentAgeCategory(s)} testId="student-age-category">{getStudentAgeCategory(s)}</Badge>
                     <Badge tone={s.status} testId="student-status">{STUDENT_STATUS_LABEL[s.status]}</Badge>
+                    {paymentStatus !== "verified" && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200" data-testid={`student-payment-pending-${s.id}`}>
+                        <Lock className="w-3 h-3" /> Menunggu Pelunasan Perpanjangan
+                      </span>
+                    )}
                     {typeof s.estimatedPrice === "number" && s.estimatedPrice > 0 && (
                       <Badge tone="program" testId="student-price">
                         Rp {s.estimatedPrice.toLocaleString("id-ID")}
@@ -486,7 +517,16 @@ export default function StudentsTab({
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
-                  {s.remainingSessions <= 0 && (
+                  {s.remainingSessions <= 0 && paymentPending ? (
+                    <button
+                      type="button"
+                      onClick={onOpenFinance}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm transition"
+                      data-testid="student-renewal-finance-button"
+                    >
+                      <Lock className="w-3.5 h-3.5" /> Lunasi di Keuangan &amp; Bayar
+                    </button>
+                  ) : s.remainingSessions <= 0 ? (
                     <button
                       type="button"
                       onClick={() => openRenewModal(s)}
@@ -495,7 +535,16 @@ export default function StudentsTab({
                     >
                       <RefreshCw className="w-3.5 h-3.5" /> Perpanjang Paket
                     </button>
-                  )}
+                  ) : paymentStatus !== "verified" ? (
+                    <button
+                      type="button"
+                      onClick={onOpenFinance}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm transition"
+                      data-testid="student-payment-finance-button"
+                    >
+                      <Lock className="w-3.5 h-3.5" /> Keuangan &amp; Bayar
+                    </button>
+                  ) : null}
                   {g && (
                     <a href={waLink(g.phone)} target="_blank" rel="noopener noreferrer" className={btn.wa} data-testid="student-wa-link">
                       <Phone className="w-3.5 h-3.5" /> WA
@@ -646,6 +695,141 @@ export default function StudentsTab({
             </div>
           )}
 
+        </Modal>
+      )}
+
+      {renewTarget && (
+        <Modal
+          title={renewSuccessResult ? "Tagihan Perpanjangan Dibuat" : `Perpanjang Paket Latihan — ${renewTarget.fullName}`}
+          onClose={() => {
+            if (!renewSubmitting) closeRenewModal();
+          }}
+          testId="student-renew-package-modal"
+          footer={
+            renewSuccessResult ? (
+              <>
+                <button type="button" className={btn.secondary} onClick={closeRenewModal}>Tutup</button>
+                <button
+                  type="button"
+                  className={btn.primary}
+                  onClick={() => {
+                    closeRenewModal();
+                    onOpenFinance();
+                  }}
+                  data-testid="student-renewal-open-finance-button"
+                >
+                  Buka Keuangan &amp; Bayar
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className={btn.secondary} onClick={closeRenewModal} disabled={renewSubmitting}>Batal</button>
+                <button
+                  type="button"
+                  className={btn.primary}
+                  onClick={submitRenewal}
+                  disabled={renewSubmitting}
+                  data-testid="student-renew-package-submit-button"
+                >
+                  {renewSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Simpan &amp; Buat Tagihan Perpanjangan
+                </button>
+              </>
+            )
+          }
+        >
+          {renewSuccessResult ? (
+            <div className="space-y-4" data-testid="student-renew-package-success">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                Tagihan <strong>{renewSuccessResult.registrationId}</strong> sebesar{" "}
+                <strong>Rp {renewSuccessResult.estimatedPrice.toLocaleString("id-ID")}</strong> menunggu verifikasi pembayaran.
+                Empat sesi akan aktif setelah admin memverifikasi pembayaran sebagai Lunas.
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                <p className="text-xs font-bold text-slate-700">Link Portal Wali baru</p>
+                <a
+                  href={`/wali/${renewSuccessResult.newPortalToken}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-mono text-brand-700 break-all underline"
+                >
+                  /wali/{renewSuccessResult.newPortalToken}
+                </a>
+                <p className="text-[11px] text-slate-500">Link Portal Wali sebelumnya tetap aktif.</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4" data-testid="student-renew-package-form">
+              <FormError message={renewError} />
+              <p className="text-xs text-slate-600">
+                Pilih paket untuk siklus berikutnya. Kuota empat sesi tetap terkunci sampai pembayaran diverifikasi Lunas.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {([
+                  { program: "Reguler 4 Pertemuan", description: "4 Sesi • Rp 150.000" },
+                  { program: "Private (1-on-1)", description: "4 Sesi • Rp 250.000" },
+                ] as const).map((option) => (
+                  <label
+                    key={option.program}
+                    className={`cursor-pointer rounded-2xl border p-4 transition ${
+                      renewProgram === option.program
+                        ? "border-brand-500 bg-brand-50 ring-2 ring-brand-100"
+                        : "border-slate-200 hover:border-brand-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="renewProgram"
+                      className="sr-only"
+                      value={option.program}
+                      checked={renewProgram === option.program}
+                      onChange={() => {
+                        setRenewProgram(option.program);
+                        setRenewAmount(String(defaultRenewalAmount(option.program)));
+                      }}
+                    />
+                    <span className="block text-sm font-extrabold text-slate-900">{option.program}</span>
+                    <span className="block mt-1 text-xs text-slate-600">{option.description}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Nominal tagihan (Rp)" required>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1000}
+                    inputMode="numeric"
+                    className={inputClass}
+                    value={renewAmount}
+                    onChange={(event) => setRenewAmount(event.target.value)}
+                    data-testid="student-renewal-amount-input"
+                  />
+                </Field>
+                <Field label="Metode pembayaran" required>
+                  <select
+                    className={inputClass}
+                    value={renewMethod}
+                    onChange={(event) => setRenewMethod(event.target.value as typeof renewMethod)}
+                    data-testid="student-renewal-payment-method-select"
+                  >
+                    <option value="qris">QRIS Instan</option>
+                    <option value="bank_transfer">Transfer Bank</option>
+                    <option value="cash">Tunai / Cash di Kolam</option>
+                  </select>
+                </Field>
+              </div>
+              <Field label="Catatan admin (Opsional)">
+                <textarea
+                  rows={2}
+                  className={inputClass}
+                  value={renewNote}
+                  onChange={(event) => setRenewNote(event.target.value)}
+                  data-testid="student-renewal-note-input"
+                />
+              </Field>
+            </div>
+          )}
         </Modal>
       )}
 

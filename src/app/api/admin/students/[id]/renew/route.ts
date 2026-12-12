@@ -13,21 +13,22 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
   try {
     const body = await request.json();
-    const program =
-      body.program === "Reguler 4 Pertemuan" ? "Reguler 4 Pertemuan" : "Private (1-on-1)";
-    const paymentMethod = ["qris", "bank_transfer", "cash"].includes(body.paymentMethod)
-      ? body.paymentMethod
-      : "cash";
-    const paymentStatus = ["pending_verification", "cash_pending", "verified"].includes(body.paymentStatus)
-      ? body.paymentStatus
-      : undefined;
+    if (!["Reguler 4 Pertemuan", "Private (1-on-1)"].includes(body.program)) {
+      return NextResponse.json({ error: "Paket perpanjangan tidak valid." }, { status: 400 });
+    }
+    if (!["qris", "bank_transfer", "cash"].includes(body.paymentMethod)) {
+      return NextResponse.json({ error: "Metode pembayaran tidak valid." }, { status: 400 });
+    }
+    if (typeof body.amount !== "number" || !Number.isFinite(body.amount) || body.amount < 1) {
+      return NextResponse.json({ error: "Nominal tagihan harus lebih besar dari Rp 0." }, { status: 400 });
+    }
 
     const result = await renewStudentPackage({
       studentId: params.id,
-      program,
-      paymentMethod,
+      program: body.program,
+      amount: body.amount,
+      paymentMethod: body.paymentMethod,
       selectedBankName: typeof body.selectedBankName === "string" ? body.selectedBankName : "",
-      paymentStatus,
       adminNotes: typeof body.adminNotes === "string" ? body.adminNotes : "",
     });
 

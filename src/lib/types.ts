@@ -43,6 +43,12 @@ export interface RegistrationRecord extends RegistrationInput {
   convertedStudentId?: string;
   convertedGuardianId?: string;
   convertedAt?: string;
+  studentId?: string;
+  guardianId?: string;
+  isRenewal?: boolean;
+  pendingRenewalSessions?: number;
+  renewalSessionsAdded?: number;
+  renewalActivatedAt?: string;
   paymentStatus?: "pending_verification" | "cash_pending" | "verified" | "rejected";
   paymentVerifiedAt?: string;
   paymentAdminNote?: string;

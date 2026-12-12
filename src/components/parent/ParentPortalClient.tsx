@@ -250,6 +250,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
 
   const openRequestForm = () => {
     if (!overview || !currentStudent) return;
+    if (currentStudent.activeInvoice?.isPaid === false) return;
     const defaultLoc =
       overview.locations.find(
         (l) => currentStudent.preferredPool && l.name.toLowerCase().includes(currentStudent.preferredPool.toLowerCase())
@@ -452,6 +453,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
   const reservedSessionsCount = pendingSlotsCount + pendingGuardianCount + upcomingScheduledCount;
   const availableToBook = Math.max(0, currentStudent.remainingSessions - reservedSessionsCount);
           const isRegulerProgram = String(currentStudent.program || "").toLowerCase().includes("reguler");
+          const renewalPaymentPending = currentStudent.activeInvoice?.isPaid === false;
           const trulyExhausted = currentStudent.remainingSessions <= 0 && (isRegulerProgram ? true : pendingSlotsCount === 0) && upcomingCount === 0;
 
           return (
@@ -684,14 +686,18 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
             </div>
 
             {/* Pengajuan Jadwal Mandiri & Status Pengajuan (Hanya Paket Private) */}
-            {!isRegulerProgram && (currentStudent.remainingSessions > 0 || recentStudentReqs.length > 0 || (currentStudent.pendingGuardianSessions?.length ?? 0) > 0) && (
+            {!isRegulerProgram && (currentStudent.remainingSessions > 0 || recentStudentReqs.length > 0 || (currentStudent.pendingGuardianSessions?.length ?? 0) > 0 || renewalPaymentPending) && (
               <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-brand-600" /> Pengajuan Jadwal Latihan
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    {renewalPaymentPending ? (
+                      <p className="text-xs font-semibold text-amber-800 mt-1 rounded-xl border border-amber-200 bg-amber-50 p-3" data-testid="portal-renewal-payment-pending">
+                        Paket baru Anda sedang menunggu verifikasi pembayaran oleh Admin. Pengajuan jadwal latihan akan otomatis terbuka setelah pembayaran dikonfirmasi Lunas.
+                      </p>
+                    ) : <p className="text-xs text-slate-500 mt-0.5">
                       {availableToBook > 0 ? (
                         <>
                           Tersedia <strong>{availableToBook} sesi</strong>{reservedSessionsCount > 0 ? ` dari ${currentStudent.remainingSessions} kuota paket (${reservedSessionsCount} sesi sudah terjadwal/diajukan)` : ` dari ${currentStudent.remainingSessions} kuota paket`} yang dapat dijadwalkan sekaligus atau satu per satu di hari berbeda (durasi otomatis 60 menit/sesi).
@@ -703,9 +709,9 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                       ) : (
                         <>Seluruh kuota sesi ananda sudah terjadwal.</>
                       )}
-                    </p>
+                    </p>}
                   </div>
-                  {!reqOpen && availableToBook > 0 && (
+                  {!renewalPaymentPending && !reqOpen && availableToBook > 0 && (
                     <button
                       type="button"
                       onClick={openRequestForm}
@@ -855,7 +861,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                   );
                 })()}
 
-                {reqOpen && (
+                {reqOpen && !renewalPaymentPending && (
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold text-slate-800">

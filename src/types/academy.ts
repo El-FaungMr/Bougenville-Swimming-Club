@@ -180,6 +180,11 @@ export interface Student extends Timestamps {
   status: StudentStatus;
   /** Kuota sisa pertemuan paket. */
   remainingSessions: number;
+  totalSessions?: number;
+  pendingRenewalSessions?: number;
+  activePaymentStatus?: "pending_verification" | "cash_pending" | "verified" | "rejected";
+  activeRegistrationId?: string;
+  packagePrice?: number;
   coachId?: string;
   medicalNotes?: string;
   /** ID dokumen `registrations` asal bila murid dibuat lewat konversi. */
