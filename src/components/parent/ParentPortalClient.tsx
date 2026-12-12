@@ -428,7 +428,8 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
   const upcomingScheduledCount = currentStudent.upcomingSessions?.length ?? 0;
   const reservedSessionsCount = pendingSlotsCount + pendingGuardianCount + upcomingScheduledCount;
   const availableToBook = Math.max(0, currentStudent.remainingSessions - reservedSessionsCount);
-          const trulyExhausted = currentStudent.remainingSessions <= 0 && pendingSlotsCount === 0 && upcomingCount === 0;
+          const isRegulerProgram = String(currentStudent.program || "").toLowerCase().includes("reguler");
+          const trulyExhausted = currentStudent.remainingSessions <= 0 && (isRegulerProgram ? true : pendingSlotsCount === 0) && upcomingCount === 0;
 
           return (
           <div className="space-y-6" data-testid="student-portal-detail">
@@ -608,8 +609,8 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
               )}
             </div>
 
-            {/* Pengajuan Jadwal Mandiri & Status Pengajuan */}
-            {(currentStudent.remainingSessions > 0 || recentStudentReqs.length > 0) && (
+            {/* Pengajuan Jadwal Mandiri & Status Pengajuan (Hanya Paket Private) */}
+            {!isRegulerProgram && (currentStudent.remainingSessions > 0 || recentStudentReqs.length > 0 || (currentStudent.pendingGuardianSessions?.length ?? 0) > 0) && (
               <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -1015,7 +1016,9 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                 <div className="text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
                   <Clock className="w-7 h-7 text-slate-300 mx-auto" />
                   <p className="text-xs text-slate-500">
-                    {pendingSlotsCount > 0
+                    {isRegulerProgram
+                      ? "Jadwal latihan kelas Reguler akan ditetapkan langsung oleh Admin / Head Coach dan otomatis tampil di sini."
+                      : pendingSlotsCount > 0
                       ? "Jadwal latihan akan otomatis muncul di sini setelah pengajuan disetujui Admin."
                       : "Belum ada jadwal latihan mendatang untuk ananda."}
                   </p>
@@ -1032,7 +1035,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-extrabold text-slate-900">{sess.title}</span>
                           <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                            Disetujui Admin
+                            {isRegulerProgram ? "Terjadwal oleh Admin" : "Disetujui Admin"}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
@@ -1059,7 +1062,8 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" /> Konfirmasi Hadir WA
                         </a>
-                        <button
+                        {!isRegulerProgram && (
+                          <button
                             type="button"
                             onClick={() => {
                               setRescheduleModalSess({ ...sess, isPendingAdmin: false });
@@ -1073,6 +1077,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                           >
                             <RefreshCw className="w-3.5 h-3.5" /> Ajukan Reschedule (Sakit/Izin)
                           </button>
+                        )}
                       </div>
                     </div>
                   ))}

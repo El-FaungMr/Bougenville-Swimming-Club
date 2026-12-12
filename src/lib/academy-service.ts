@@ -793,8 +793,10 @@ export async function createSession(body: unknown): Promise<TrainingSession> {
   const data = validateSessionDoc(input);
   await assertRefsExist(db, data);
   const ref = sessionsCol(db).doc();
+  const isRegulerSession = String(data.program || "").toLowerCase().includes("reguler");
+  const finalStatus = isRegulerSession && data.status === "pending_guardian" ? "scheduled" : data.status;
   const ts = nowIso();
-  const session: TrainingSession = { ...data, id: ref.id, createdAt: ts, updatedAt: ts };
+  const session: TrainingSession = { ...data, status: finalStatus, id: ref.id, createdAt: ts, updatedAt: ts };
   await ref.set(session);
   return session;
 }
@@ -1694,6 +1696,12 @@ export async function createScheduleRequestFromPortal(
   const student = sDoc.data() as Student;
   if (student.guardianId !== guardian.id) {
     throw new AcademyError(403, "Anda tidak berhak mengajukan jadwal untuk murid ini.");
+  }
+  if (String(student.program || "").toLowerCase().includes("reguler")) {
+    throw new AcademyError(
+      400,
+      "Pengajuan jadwal mandiri hanya tersedia untuk paket Private (1-on-1). Jadwal kelas Reguler ditetapkan langsung oleh Admin / Pelatih."
+    );
   }
 
   if (!Array.isArray(input.slots) || input.slots.length === 0) {
