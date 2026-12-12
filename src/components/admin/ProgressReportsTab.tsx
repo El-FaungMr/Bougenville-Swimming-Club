@@ -25,6 +25,7 @@ import { waLink } from "./academy-client";
 import { btn, Field, FormError, inputClass, Modal, StateBlock } from "./ui";
 import { progressReportMessage } from "./SessionsTab";
 import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
+import { normalizeProgressReport, normalizeTrainingSession, safeDateString } from "@/lib/academy-normalize";
 
 function formatJalurKelasDisplay(raw?: string | null): string {
   const clean = (raw || "").trim();
@@ -64,7 +65,7 @@ export function useProgressReports(request: AdminRequest, enabled: boolean) {
     const res = await request<ProgressReport[]>("GET", "/api/admin/progress-reports");
     setLoading(false);
     if (res.ok && Array.isArray(res.data)) {
-      setReports(res.data);
+      setReports(res.data.map(normalizeProgressReport));
       setError(null);
     } else {
       setError(res.error || "Gagal memuat laporan perkembangan.");
@@ -127,7 +128,7 @@ export default function ProgressReportsTab({
     setLoadingReports(false);
     if (res.ok && Array.isArray(res.data)) {
       const map: Record<string, ProgressReport[]> = {};
-      for (const r of res.data) {
+      for (const r of res.data.map(normalizeProgressReport)) {
         if (!map[r.studentId]) map[r.studentId] = [];
         map[r.studentId].push(r);
       }
@@ -186,12 +187,16 @@ export default function ProgressReportsTab({
 
   const getCompletedSessionsForStudent = useCallback(
     (studentId: string, currentReport?: ProgressReport | null) => {
-      const allCompleted = sessions
+      const allCompleted = (Array.isArray(sessions) ? sessions : [])
+        .map(normalizeTrainingSession)
         .filter((s) => Array.isArray(s.studentIds) && s.studentIds.includes(studentId) && s.status === "completed")
-        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+        .sort((a, b) =>
+          safeDateString(a.date, true).localeCompare(safeDateString(b.date, true)) ||
+          String(a.startTime ?? "").localeCompare(String(b.startTime ?? ""))
+        );
 
       const studentReports = [...(reportsByStudent[studentId] || [])].sort((a, b) =>
-        (a.createdAt || a.sessionDate || "").localeCompare(b.createdAt || b.sessionDate || "")
+        safeDateString(a.createdAt || a.sessionDate).localeCompare(safeDateString(b.createdAt || b.sessionDate))
       );
 
       let filtered = allCompleted;
@@ -199,8 +204,8 @@ export default function ProgressReportsTab({
       if (currentReport) {
         const idx = studentReports.findIndex((r) => r.id === currentReport.id);
         const prevReport = idx > 0 ? studentReports[idx - 1] : null;
-        const prevCutoffDate = prevReport?.sessionDate || (prevReport?.createdAt ? prevReport.createdAt.slice(0, 10) : "");
-        const currCutoffDate = currentReport.sessionDate || (currentReport.createdAt ? currentReport.createdAt.slice(0, 10) : "");
+        const prevCutoffDate = safeDateString(prevReport?.sessionDate || prevReport?.createdAt, true);
+        const currCutoffDate = safeDateString(currentReport.sessionDate || currentReport.createdAt, true);
 
         filtered = allCompleted.filter((s) => {
           const afterPrev = !prevCutoffDate || s.date > prevCutoffDate;
@@ -209,7 +214,7 @@ export default function ProgressReportsTab({
         });
       } else if (studentReports.length > 0) {
         const lastReport = studentReports[studentReports.length - 1];
-        const lastCutoffDate = lastReport.sessionDate || (lastReport.createdAt ? lastReport.createdAt.slice(0, 10) : "");
+        const lastCutoffDate = safeDateString(lastReport.sessionDate || lastReport.createdAt, true);
         if (lastCutoffDate) {
           filtered = allCompleted.filter((s) => s.date > lastCutoffDate);
         }

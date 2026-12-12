@@ -4,6 +4,12 @@ import { getAdminFirestore } from "./firebase-admin";
 import { REGISTRATION_ACCEPTED_STATUS } from "./constants";
 import type { RegistrationRecord } from "./types";
 import {
+  normalizeAcademyEntity,
+  normalizeProgressReport,
+  normalizeTrainingSession,
+  safeDateString,
+} from "./academy-normalize";
+import {
   ACADEMY_COLLECTIONS,
   GENDERS,
   STUDENT_LEVELS,
@@ -309,7 +315,7 @@ export async function listEntities<E extends AcademyEntity>(
   if (primary) query = query.where(primary[0], "==", primary[1]);
   const snap = await query.orderBy("createdAt", "desc").limit(limit).get();
   return snap.docs
-    .map((d) => d.data() as AcademyEntityMap[E])
+    .map((d) => normalizeAcademyEntity(entity, { ...d.data(), id: d.id }))
     .filter((doc) =>
       rest.every(([k, v]) => (doc as unknown as Record<string, unknown>)[k] === v)
     );
@@ -321,7 +327,9 @@ export async function getEntity<E extends AcademyEntity>(
 ): Promise<AcademyEntityMap[E] | null> {
   const db = requireDb();
   const snap = await db.collection(ACADEMY_COLLECTIONS[entity]).doc(id).get();
-  return snap.exists ? (snap.data() as AcademyEntityMap[E]) : null;
+  return snap.exists
+    ? normalizeAcademyEntity(entity, { ...snap.data(), id: snap.id })
+    : null;
 }
 
 async function assertGuardianExists(db: Firestore, guardianId: string) {
@@ -488,7 +496,8 @@ export async function deleteEntity<E extends AcademyEntity>(
     const orphanSessionIds = sessionsSnap.docs
       .filter((sessionDoc) => {
         const session = sessionDoc.data() as TrainingSession;
-        return session.studentIds.filter((studentId) => studentId !== id).length === 0;
+        const studentIds = Array.isArray(session.studentIds) ? session.studentIds : [];
+        return studentIds.filter((studentId) => studentId !== id).length === 0;
       })
       .map((sessionDoc) => sessionDoc.id);
     const orphanAttendanceSnaps = await Promise.all(
@@ -501,7 +510,8 @@ export async function deleteEntity<E extends AcademyEntity>(
     const writes: StudentDeleteWrite[] = [];
     for (const sessionDoc of sessionsSnap.docs) {
       const session = sessionDoc.data() as TrainingSession;
-      const remainingStudentIds = session.studentIds.filter((studentId) => studentId !== id);
+      const studentIds = Array.isArray(session.studentIds) ? session.studentIds : [];
+      const remainingStudentIds = studentIds.filter((studentId) => studentId !== id);
       if (remainingStudentIds.length === 0) {
         writes.push({ type: "delete", ref: sessionDoc.ref });
       } else {
@@ -884,7 +894,7 @@ export async function listSessions(filters: ReturnType<typeof parseSessionFilter
   else if (filters.status) q = q.where("status", "==", filters.status);
   const snap = await q.orderBy("date", "desc").limit(limit).get();
   return snap.docs
-    .map((d) => d.data() as TrainingSession)
+    .map((d) => normalizeTrainingSession({ ...d.data(), id: d.id }))
     .filter((s) =>
       (!filters.status || s.status === filters.status) &&
       (!filters.from || s.date >= filters.from) &&
@@ -951,7 +961,7 @@ export async function updateSession(
   const ref = sessionsCol(db).doc(id);
   const first = await ref.get();
   if (!first.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
-  const current = first.data() as TrainingSession;
+  const current = normalizeTrainingSession({ ...first.data(), id: first.id });
   const merged = validateSessionDoc({ ...current, ...input });
 
   // Validasi referensi hanya untuk nilai yang berubah / peserta yang baru ditambahkan
@@ -965,7 +975,7 @@ export async function updateSession(
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
-    const before = snap.data() as TrainingSession;
+    const before = normalizeTrainingSession({ ...snap.data(), id: snap.id });
     const removed = before.studentIds.filter((x) => !merged.studentIds.includes(x));
     const sessionAttendance = merged.status === "cancelled" && before.status !== "cancelled"
       ? await tx.get(attendanceCol(db).where("sessionId", "==", id))
@@ -1006,7 +1016,7 @@ export async function deleteSession(id: string): Promise<{ session: TrainingSess
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
-    const session = snap.data() as TrainingSession;
+    const session = normalizeTrainingSession({ ...snap.data(), id: snap.id });
     const sessionAttendance = await tx.get(attendanceCol(db).where("sessionId", "==", id));
     const balanceChanges = await refundAndDeleteAttendance(tx, db, id, session.studentIds, "session.deleted");
     const trackedIds = new Set(session.studentIds.map((studentId) => attendanceId(id, studentId)));
@@ -1023,7 +1033,10 @@ export async function listAttendance(sessionId: string): Promise<{ session: Trai
   const snap = await sessionsCol(db).doc(sessionId).get();
   if (!snap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
   const att = await attendanceCol(db).where("sessionId", "==", sessionId).get();
-  return { session: snap.data() as TrainingSession, attendance: att.docs.map((d) => d.data() as AttendanceRecord) };
+  return {
+    session: normalizeTrainingSession({ ...snap.data(), id: snap.id }),
+    attendance: att.docs.map((d) => ({ ...d.data(), id: d.id }) as AttendanceRecord),
+  };
 }
 
 /**
@@ -1059,7 +1072,7 @@ export async function saveAttendance(sessionId: string, body: unknown, actorEmai
   return db.runTransaction(async (tx) => {
     const sSnap = await tx.get(sessionRef);
     if (!sSnap.exists) throw new AcademyError(404, "Jadwal tidak ditemukan.");
-    const session = sSnap.data() as TrainingSession;
+    const session = normalizeTrainingSession({ ...sSnap.data(), id: sSnap.id });
     if (session.status === "cancelled") throw new AcademyError(409, "Sesi ini dibatalkan; absensi tidak dapat diisi.");
     const notParticipant = ids.filter((x) => !session.studentIds.includes(x));
     if (notParticipant.length) throw new AcademyError(400, `Murid bukan peserta sesi ini: ${notParticipant.join(", ")}.`);
@@ -1185,7 +1198,7 @@ export async function listProgressReports(filters: ProgressReportFilters): Promi
     q = q.where("sessionId", "==", filters.sessionId);
   }
   const snap = await q.get();
-  const list = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProgressReport));
+  const list = snap.docs.map((d) => normalizeProgressReport({ id: d.id, ...d.data() }));
   return list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 }
 
@@ -1462,7 +1475,7 @@ export async function issueNewGuardianPortalTokenPreservingOld(
   if (!snap.exists) {
     throw new AcademyError(404, "Data wali tidak ditemukan.");
   }
-  const data = snap.data() as Guardian;
+  const data = normalizeAcademyEntity("guardians", { ...snap.data(), id: snap.id });
   const existingList = Array.isArray(data.portalTokens)
     ? data.portalTokens.filter((t) => typeof t === "string" && t.trim().length > 0)
     : [];
@@ -1477,7 +1490,7 @@ export async function issueNewGuardianPortalTokenPreservingOld(
     .get();
   const currentStudentCycles: NonNullable<Guardian["portalTokenCycles"]>[string]["studentCycles"] = {};
   for (const studentDoc of studentsSnap.docs) {
-    const student = studentDoc.data() as Student;
+    const student = normalizeAcademyEntity("students", { ...studentDoc.data(), id: studentDoc.id });
     const registrationId =
       student.activeCycleRegistrationId ||
       student.activeRegistrationId ||
@@ -1499,7 +1512,7 @@ export async function issueNewGuardianPortalTokenPreservingOld(
   const newToken = crypto.randomBytes(16).toString("hex");
   const updatedTokens = [...existingList, newToken];
   const existingCycles =
-    data.portalTokenCycles && typeof data.portalTokenCycles === "object"
+    data.portalTokenCycles && typeof data.portalTokenCycles === "object" && !Array.isArray(data.portalTokenCycles)
       ? data.portalTokenCycles
       : {};
   const updatedCycles: NonNullable<Guardian["portalTokenCycles"]> = { ...existingCycles };
@@ -1805,9 +1818,17 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     throw new AcademyError(404, "Akses portal tidak ditemukan atau token kedaluwarsa.");
   }
 
-  const guardian = gDoc.data() as Guardian;
+  const guardian = normalizeAcademyEntity("guardians", { ...gDoc.data(), id: gDoc.id });
   const resolvedToken = portalToken.trim();
-  const tokenStudentCycles = guardian.portalTokenCycles?.[resolvedToken]?.studentCycles || {};
+  const portalTokenCycles =
+    guardian.portalTokenCycles && typeof guardian.portalTokenCycles === "object" && !Array.isArray(guardian.portalTokenCycles)
+      ? guardian.portalTokenCycles
+      : {};
+  const cycleEntry = portalTokenCycles[resolvedToken];
+  const tokenStudentCycles =
+    cycleEntry?.studentCycles && typeof cycleEntry.studentCycles === "object" && !Array.isArray(cycleEntry.studentCycles)
+      ? cycleEntry.studentCycles
+      : {};
   const isArchivedPortal = resolvedToken !== guardian.portalToken;
 
   if (guardian.portalEnabled === false) {
@@ -1822,10 +1843,15 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     .where("guardianId", "==", guardian.id)
     .get();
 
-  const studentsData = studentsSnap.docs.map((d) => d.data() as Student);
+  const studentsData = studentsSnap.docs.map((d) =>
+    normalizeAcademyEntity("students", { ...d.data(), id: d.id })
+  );
   const studentIds = studentsData.map((s) => s.id);
   const activeStudentsSnap = await db.collection(ACADEMY_COLLECTIONS.students).where("status", "==", "active").get();
-  const activeStudents = new Map(activeStudentsSnap.docs.map((d) => [d.id, d.data() as Student]));
+  const activeStudents = new Map(activeStudentsSnap.docs.map((d) => [
+    d.id,
+    normalizeAcademyEntity("students", { ...d.data(), id: d.id }),
+  ]));
   const ownActiveStudentIds = new Set(
     studentsData.filter((student) => student.status === "active").map((student) => student.id)
   );
@@ -1842,7 +1868,9 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
 
   const sessionsMap = new Map<string, TrainingSession>();
   const allSessionsSnap = await db.collection(SESSION_COLLECTIONS.trainingSessions).get();
-  allSessionsSnap.docs.forEach((d) => sessionsMap.set(d.id, d.data() as TrainingSession));
+  allSessionsSnap.docs.forEach((d) =>
+    sessionsMap.set(d.id, normalizeTrainingSession({ ...d.data(), id: d.id }))
+  );
 
   const allScheduledSessions = Array.from(sessionsMap.values())
     .filter(
@@ -1892,7 +1920,16 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     )
   );
   const allAttendance = attendanceSnaps.flatMap((snap) =>
-    snap.docs.map((doc) => doc.data() as AttendanceRecord)
+    snap.docs.map((doc) => {
+      const record = doc.data();
+      return {
+        ...record,
+        id: doc.id,
+        sessionId: String(record.sessionId ?? ""),
+        studentId: String(record.studentId ?? ""),
+        updatedAt: safeDateString(record.updatedAt),
+      } as AttendanceRecord;
+    })
   );
 
   const activeLocations = locationsSnap.docs
@@ -1906,13 +1943,22 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     .get();
 
   const allScheduleRequests = scheduleReqsSnap.docs
-    .map((d) => d.data() as ScheduleRequest)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .map((d) => {
+      const record = d.data();
+      return {
+        ...record,
+        id: d.id,
+        createdAt: safeDateString(record.createdAt),
+        slots: Array.isArray(record.slots) ? record.slots : [],
+      } as ScheduleRequest;
+    })
+    .sort((a, b) => safeDateString(b.createdAt).localeCompare(safeDateString(a.createdAt)));
   const scheduleRequests = allScheduleRequests.filter((request) => {
     const snapshot = tokenStudentCycles[request.studentId];
     const student = studentsData.find((item) => item.id === request.studentId);
-    const cycleStartedAt =
-      snapshot?.cycleStartedAt || student?.cycleStartedAt || student?.createdAt || "";
+    const cycleStartedAt = safeDateString(
+      snapshot?.cycleStartedAt || student?.cycleStartedAt || student?.createdAt || ""
+    );
     const registrationId =
       snapshot?.registrationId ||
       student?.activeCycleRegistrationId ||
@@ -1922,15 +1968,16 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     return (
       !cycleStartedAt ||
       request.registrationId === registrationId ||
-      request.createdAt >= cycleStartedAt
+      safeDateString(request.createdAt) >= cycleStartedAt
     );
   });
 
   const studentsOverview = await Promise.all(
     studentsData.map(async (student) => {
       const cycleSnapshot = tokenStudentCycles[student.id];
-      const cycleStartedAt =
-        cycleSnapshot?.cycleStartedAt || student.cycleStartedAt || student.createdAt || "";
+      const cycleStartedAt = safeDateString(
+        cycleSnapshot?.cycleStartedAt || student.cycleStartedAt || student.createdAt || ""
+      );
       const cycleStartDate = cycleStartedAt.slice(0, 10);
       const cycleRegistrationId =
         cycleSnapshot?.registrationId ||
@@ -1945,9 +1992,9 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
           : student.remainingSessions;
       const sessionIsInCycle = (session: TrainingSession) =>
         !cycleStartedAt ||
-        (session.createdAt
-          ? session.createdAt >= cycleStartedAt
-          : session.date >= cycleStartDate);
+        (safeDateString(session.createdAt)
+          ? safeDateString(session.createdAt) >= cycleStartedAt
+          : safeDateString(session.date, true) >= cycleStartDate);
 
       const studentPendingGuardian = allScheduledSessions
         .filter((s) => s.status === "pending_guardian" && s.studentIds.includes(student.id) && sessionIsInCycle(s))
@@ -1962,7 +2009,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         }));
 
       const studentUpcoming = allScheduledSessions
-        .filter((s) => s.status === "scheduled" && s.studentIds.includes(student.id) && s.date >= todayStr && sessionIsInCycle(s))
+        .filter((s) => s.status === "scheduled" && s.studentIds.includes(student.id) && safeDateString(s.date, true) >= todayStr && sessionIsInCycle(s))
         .slice(0, 5)
         .map((s) => ({
           id: s.id,
@@ -1979,8 +2026,8 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         .filter((attendance) => {
           if (!cycleStartedAt) return true;
           const session = sessionsMap.get(attendance.sessionId);
-          const sessionDate = session?.date || "";
-          const attendanceDate = attendance.updatedAt || "";
+          const sessionDate = safeDateString(session?.date, true);
+          const attendanceDate = safeDateString(attendance.updatedAt);
           return sessionDate
             ? sessionDate >= cycleStartDate
             : attendanceDate >= cycleStartedAt;
@@ -2006,7 +2053,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
         (report) =>
           !cycleStartedAt ||
           report.registrationId === cycleRegistrationId ||
-          report.createdAt >= cycleStartedAt
+          safeDateString(report.createdAt) >= cycleStartedAt
       );
 
       // Ambil hanya 1 invoice terbaru yang sesuai dengan paket aktif murid saat ini
@@ -2169,7 +2216,7 @@ export async function createScheduleRequestFromPortal(
     throw new AcademyError(404, "Akses portal tidak ditemukan.");
   }
 
-  const guardian = gDoc.data() as Guardian;
+  const guardian = normalizeAcademyEntity("guardians", { ...gDoc.data(), id: gDoc.id });
   if (guardian.portalEnabled === false) {
     throw new AcademyError(403, "Akses portal nonaktif.");
   }
@@ -2185,7 +2232,7 @@ export async function createScheduleRequestFromPortal(
   if (!sDoc.exists) {
     throw new AcademyError(404, "Data murid tidak ditemukan.");
   }
-  const student = sDoc.data() as Student;
+  const student = normalizeAcademyEntity("students", { ...sDoc.data(), id: sDoc.id });
   if (student.guardianId !== guardian.id) {
     throw new AcademyError(403, "Anda tidak berhak mengajukan jadwal untuk murid ini.");
   }
@@ -2208,9 +2255,10 @@ export async function createScheduleRequestFromPortal(
     .get();
   let pendingSlotsCount = 0;
   existingReqsSnap.docs.forEach((d) => {
-    const r = d.data() as ScheduleRequest;
-    r.slots.forEach((sl) => {
-      const st = sl.status || r.status;
+    const requestData = d.data();
+    const slots = Array.isArray(requestData.slots) ? requestData.slots : [];
+    slots.forEach((sl: ScheduleRequestSlot) => {
+      const st = sl.status || requestData.status;
       if (st === "pending") pendingSlotsCount++;
     });
   });
@@ -2221,7 +2269,7 @@ export async function createScheduleRequestFromPortal(
     .get();
   let scheduledUncompletedCount = 0;
   upcomingSessSnap.docs.forEach((d) => {
-    const sess = d.data() as TrainingSession;
+    const sess = normalizeTrainingSession({ ...d.data(), id: d.id });
     if (sess.status === "scheduled") scheduledUncompletedCount++;
   });
 
@@ -2278,7 +2326,7 @@ export async function createScheduleRequestFromPortal(
 
     const dateSessionsSnap = await sessionsCol(db).where("date", "==", slot.date).get();
     const hasOverlap = dateSessionsSnap.docs.some((sessionDoc) => {
-      const session = sessionDoc.data() as TrainingSession;
+      const session = normalizeTrainingSession({ ...sessionDoc.data(), id: sessionDoc.id });
       return (
         (session.status === "scheduled" || session.status === "pending_guardian") &&
         session.studentIds.some((studentId) => activeStudentIds.has(studentId)) &&
@@ -2325,8 +2373,17 @@ export async function createScheduleRequestFromPortal(
 export async function listScheduleRequests(): Promise<ScheduleRequest[]> {
   const db = requireDb();
   const snap = await db.collection(SESSION_COLLECTIONS.scheduleRequests).get();
-  const list = snap.docs.map((d) => d.data() as ScheduleRequest);
-  return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = snap.docs.map((d) => {
+    const record = d.data();
+    return {
+      ...record,
+      id: d.id,
+      createdAt: safeDateString(record.createdAt),
+      updatedAt: safeDateString(record.updatedAt),
+      slots: Array.isArray(record.slots) ? record.slots : [],
+    } as ScheduleRequest;
+  });
+  return list.sort((a, b) => safeDateString(b.createdAt).localeCompare(safeDateString(a.createdAt)));
 }
 
 export async function updateScheduleRequestStatus(
@@ -2341,7 +2398,13 @@ export async function updateScheduleRequestStatus(
   if (!snap.exists) {
     throw new AcademyError(404, "Pengajuan jadwal tidak ditemukan.");
   }
-  const reqData = snap.data() as ScheduleRequest;
+  const rawRequest = snap.data() || {};
+  const reqData = {
+    ...rawRequest,
+    id: snap.id,
+    slots: Array.isArray(rawRequest.slots) ? rawRequest.slots : [],
+    createdAt: safeDateString(rawRequest.createdAt),
+  } as ScheduleRequest;
   const ts = nowIso();
 
   const targetIndices =
@@ -2356,7 +2419,9 @@ export async function updateScheduleRequestStatus(
   }
 
   const sDoc = await db.collection(ACADEMY_COLLECTIONS.students).doc(reqData.studentId).get();
-  const student = sDoc.exists ? (sDoc.data() as Student) : null;
+  const student = sDoc.exists
+    ? normalizeAcademyEntity("students", { ...sDoc.data(), id: sDoc.id })
+    : null;
   const program = student?.program || "Kids";
   const coachesSnap = await db.collection(ACADEMY_COLLECTIONS.coaches).where("isActive", "==", true).limit(1).get();
   const defaultCoachId = coachesSnap.empty ? "" : coachesSnap.docs[0].id;
@@ -2448,20 +2513,23 @@ export async function respondToAdminSessionFromPortal(
   if (!gDoc) {
     throw new AcademyError(404, "Portal wali tidak ditemukan atau tautan sudah tidak aktif.");
   }
-  const guardian = { id: gDoc.id, ...(gDoc.data() as Omit<Guardian, "id">) };
+  const guardian = normalizeAcademyEntity("guardians", { ...gDoc.data(), id: gDoc.id });
 
   const sRef = sessionsCol(db).doc(sessionId);
   const sSnap = await sRef.get();
   if (!sSnap.exists) {
     throw new AcademyError(404, "Jadwal latihan tidak ditemukan.");
   }
-  const session = { id: sSnap.id, ...(sSnap.data() as Omit<TrainingSession, "id">) };
+  const session = normalizeTrainingSession({ ...sSnap.data(), id: sSnap.id });
   if (session.status !== "pending_guardian" && session.status !== "scheduled") {
     throw new AcademyError(409, "Jadwal ini sudah diproses atau dibatalkan sebelumnya.");
   }
 
-  const stuSnaps = await Promise.all(session.studentIds.map((id) => studentsCol(db).doc(id).get()));
-  const belongsToGuardian = stuSnaps.some((st) => st.exists && (st.data() as Student).guardianId === guardian.id);
+  const studentIds = Array.isArray(session.studentIds) ? session.studentIds : [];
+  const stuSnaps = await Promise.all(studentIds.map((id) => studentsCol(db).doc(id).get()));
+  const belongsToGuardian = stuSnaps.some(
+    (st) => st.exists && normalizeAcademyEntity("students", { ...st.data(), id: st.id }).guardianId === guardian.id
+  );
   if (!belongsToGuardian) {
     throw new AcademyError(403, "Anda tidak memiliki akses ke jadwal latihan ini.");
   }
@@ -2479,7 +2547,7 @@ export async function respondToAdminSessionFromPortal(
   const updated = await db.runTransaction(async (tx) => {
     const currentSnap = await tx.get(sRef);
     if (!currentSnap.exists) throw new AcademyError(404, "Jadwal latihan tidak ditemukan.");
-    const current = { id: currentSnap.id, ...(currentSnap.data() as Omit<TrainingSession, "id">) };
+    const current = normalizeTrainingSession({ ...currentSnap.data(), id: currentSnap.id });
     if (current.status !== "pending_guardian" && current.status !== "scheduled") {
       throw new AcademyError(409, "Jadwal ini sudah diproses atau dibatalkan sebelumnya.");
     }
@@ -2509,10 +2577,10 @@ export async function respondToAdminSessionFromPortal(
     /^\d{2}:\d{2}$/.test(proposedSchedule.startTime)
   ) {
     const targetStuSnap = stuSnaps.find(
-      (st) => st.exists && (st.data() as Student).guardianId === guardian.id
+      (st) => st.exists && normalizeAcademyEntity("students", { ...st.data(), id: st.id }).guardianId === guardian.id
     );
     if (targetStuSnap) {
-      const targetStu = { id: targetStuSnap.id, ...(targetStuSnap.data() as Omit<Student, "id">) };
+      const targetStu = normalizeAcademyEntity("students", { ...targetStuSnap.data(), id: targetStuSnap.id });
       const [h, m] = proposedSchedule.startTime.split(":").map(Number);
       const endTotal = h * 60 + m + 60;
       const computedEnd =

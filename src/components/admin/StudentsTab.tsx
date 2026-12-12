@@ -34,6 +34,7 @@ function normalizeStudentJalurKelas(raw?: string): string {
 import type { AdminRequest } from "./academy-client";
 import { getAgeCategoryFromAge } from "@/lib/constants";
 import { waLink } from "./academy-client";
+import { normalizeProgressReport } from "@/lib/academy-normalize";
 import {
   Badge,
   btn,
@@ -226,7 +227,7 @@ export default function StudentsTab({
         if (cancelled) return;
         setLoadingReports(false);
         if (res.ok && Array.isArray(res.data)) {
-          setStudentProgressReports(res.data);
+          setStudentProgressReports(res.data.map(normalizeProgressReport));
         } else {
           setStudentProgressReports([]);
         }

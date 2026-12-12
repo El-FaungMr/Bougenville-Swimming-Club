@@ -35,6 +35,7 @@ import {
 } from "@/types/academy";
 import type { AdminRequest } from "./academy-client";
 import { waLink } from "./academy-client";
+import { normalizeTrainingSession, safeDateString, safeString } from "@/lib/academy-normalize";
 import { Badge, btn, ConfirmDialog, Field, FormError, inputClass, Modal, StateBlock, STUDENT_STATUS_LABEL } from "./ui";
 
 export const SESSION_STATUS_LABEL: Record<string, string> = {
@@ -43,6 +44,37 @@ export const SESSION_STATUS_LABEL: Record<string, string> = {
   completed: "Selesai",
   cancelled: "Dibatalkan",
 };
+
+function normalizeScheduleRequest(value: unknown): ScheduleRequest {
+  const request = value !== null && typeof value === "object"
+    ? value as Partial<ScheduleRequest>
+    : {};
+  const slots = Array.isArray(request.slots) ? request.slots : [];
+  return {
+    ...request,
+    id: safeString(request.id),
+    guardianId: safeString(request.guardianId),
+    guardianName: safeString(request.guardianName),
+    guardianPhone: safeString(request.guardianPhone),
+    studentId: safeString(request.studentId),
+    studentName: safeString(request.studentName),
+    status: safeString(request.status),
+    adminNote: safeString(request.adminNote),
+    createdAt: safeDateString(request.createdAt),
+    updatedAt: safeDateString(request.updatedAt),
+    slots: slots
+      .filter((slot) => slot !== null && typeof slot === "object")
+      .map((slot) => ({
+        ...slot,
+        date: safeDateString(slot.date, true),
+        startTime: safeString(slot.startTime),
+        endTime: safeString(slot.endTime),
+        locationId: safeString(slot.locationId),
+        locationName: safeString(slot.locationName),
+      })),
+  } as ScheduleRequest;
+}
+
 const SESSION_STATUS_TONE: Record<string, string> = { pending_guardian: "pending", scheduled: "graduated", completed: "on", cancelled: "off" };
 
 const ATTENDANCE_OPTIONS: { value: AttendanceStatus; label: string; active: string }[] = [
@@ -175,14 +207,15 @@ export function useSessions(request: AdminRequest, enabled: boolean) {
     const res = await request<TrainingSession[]>("GET", "/api/admin/sessions");
     setLoading(false);
     if (res.ok && Array.isArray(res.data)) {
-      setSessions(res.data);
+      setSessions(res.data.map(normalizeTrainingSession));
       setError(null);
     } else setError(res.error || "Gagal memuat jadwal.");
   }, [request]);
   const silentReload = useCallback(async () => {
     const res = await request<TrainingSession[]>("GET", "/api/admin/sessions");
     if (res.ok && Array.isArray(res.data)) {
-      setSessions((prev) => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data!));
+      const normalized = res.data.map(normalizeTrainingSession);
+      setSessions((prev) => (JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized));
       setError(null);
     }
   }, [request]);
@@ -280,7 +313,8 @@ export default function SessionsTab({
   const loadScheduleRequests = useCallback(async () => {
     const res = await request<ScheduleRequest[]>("GET", "/api/admin/schedule-requests");
     if (res.ok && Array.isArray(res.data)) {
-      setScheduleRequests((prev) => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data!));
+      const normalized = res.data.map(normalizeScheduleRequest);
+      setScheduleRequests((prev) => (JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized));
     }
   }, [request]);
 
@@ -359,18 +393,22 @@ export default function SessionsTab({
   const canScheduleStudent = (student: Student) =>
     isPaymentVerified(student) && Number(student.remainingSessions || 0) > 0;
   const sessionIsInStudentCycle = (session: TrainingSession, student: Student) => {
-    if (!student.cycleStartedAt) return true;
-    return session.createdAt
-      ? session.createdAt >= student.cycleStartedAt
-      : session.date >= student.cycleStartedAt.slice(0, 10);
+    const cycleStart = safeDateString(student.cycleStartedAt);
+    if (!cycleStart) return true;
+    const createdAt = safeDateString(session.createdAt);
+    const sessionDate = safeDateString(session.date, true);
+    return createdAt ? createdAt >= cycleStart : sessionDate >= cycleStart.slice(0, 10);
   };
 
   const filtered = useMemo(() => {
-    return sessions
+    const sessionList = Array.isArray(sessions) ? sessions : [];
+    return sessionList
+      .map(normalizeTrainingSession)
       .filter((session) => ["scheduled", "pending_guardian", "completed"].includes(session.status))
       .map((session) => ({
         ...session,
-        studentIds: session.studentIds.filter((studentId) => studentById.has(studentId)),
+        studentIds: (Array.isArray(session.studentIds) ? session.studentIds : [])
+          .filter((studentId) => studentById.has(studentId)),
       }))
       .filter((session) => session.studentIds.length > 0)
       .filter((session) => statusFilter === "all" || session.status === statusFilter);
@@ -380,15 +418,17 @@ export default function SessionsTab({
   const upcoming = useMemo(
     () =>
       filtered
-        .filter((s) => s.date >= today)
-        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)),
+        .filter((s) => safeDateString(s.date, true) >= today)
+        .sort((a, b) => safeDateString(a.date, true).localeCompare(safeDateString(b.date, true)) ||
+          safeString(a.startTime).localeCompare(safeString(b.startTime))),
     [filtered, today]
   );
   const past = useMemo(
     () =>
       filtered
-        .filter((s) => s.date < today)
-        .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)),
+        .filter((s) => safeDateString(s.date, true) < today)
+        .sort((a, b) => safeDateString(b.date, true).localeCompare(safeDateString(a.date, true)) ||
+          safeString(b.startTime).localeCompare(safeString(a.startTime))),
     [filtered, today]
   );
 
@@ -505,8 +545,8 @@ export default function SessionsTab({
     setEditing(null);
     setLockedProgramFilter(null);
     notify("success", isNew ? "Jadwal latihan dibuat." : "Perubahan jadwal disimpan.");
-    if (isNew && res.data && res.data.studentIds.length > 0) {
-      setFollowUpSession(res.data);
+    if (isNew && res.data && Array.isArray(res.data.studentIds) && res.data.studentIds.length > 0) {
+      setFollowUpSession(normalizeTrainingSession(res.data));
     }
     await Promise.all([reload(), reloadStudents()]);
   };
@@ -526,7 +566,9 @@ export default function SessionsTab({
     const res = await request("DELETE", `/api/admin/sessions/${deleting.id}`);
     setDeleteLoading(false);
     if (!res.ok) return notify("error", res.error || "Gagal menghapus jadwal.");
-    const changes = (res.body?.balanceChanges as SessionBalanceChange[] | undefined) || [];
+    const changes = Array.isArray(res.body?.balanceChanges)
+      ? res.body.balanceChanges as SessionBalanceChange[]
+      : [];
     notify("success", `Jadwal "${deleting.title}" dihapus.${changes.length ? ` ${describeChanges(changes)}.` : ""}`);
     setDeleting(null);
     await Promise.all([reload(), changes.length ? reloadStudents() : Promise.resolve()]);
@@ -817,7 +859,7 @@ export default function SessionsTab({
             <button type="button" onClick={() => setFollowUpSession(null)} className="text-xs font-bold text-emerald-800 hover:underline px-2 py-1">Tutup</button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {followUpSession.studentIds.map((sid) => {
+            {(Array.isArray(followUpSession.studentIds) ? followUpSession.studentIds : []).map((sid) => {
               const st = studentById.get(sid);
               const gd = st ? guardianById.get(st.guardianId) : undefined;
               if (!st || !gd) return null;
@@ -1233,11 +1275,13 @@ return (
           onSaved={async (result) => {
             await Promise.all([reload(), reloadStudents()]);
             setAttendanceFor(null);
-            const exhausted = result.quotaExhausted.length;
+            const attendance = Array.isArray(result.attendance) ? result.attendance : [];
+            const balanceChanges = Array.isArray(result.balanceChanges) ? result.balanceChanges : [];
+            const exhausted = Array.isArray(result.quotaExhausted) ? result.quotaExhausted.length : 0;
             notify(
               "success",
-              `Absensi tersimpan (${result.attendance.filter((a) => a.status === "present").length} hadir). ${
-                describeChanges(result.balanceChanges) || "Tidak ada perubahan kuota"
+              `Absensi tersimpan (${attendance.filter((a) => a.status === "present").length} hadir). ${
+                describeChanges(balanceChanges) || "Tidak ada perubahan kuota"
               }.${exhausted ? ` ${exhausted} murid hadir dengan kuota 0 (tidak dipotong).` : ""}`
             );
           }}
@@ -1284,7 +1328,8 @@ function AttendancePanel({
       const map: Record<string, AttendanceRecord> = {};
       const m: Record<string, AttendanceStatus> = {};
       const n: Record<string, string> = {};
-      for (const a of res.data.attendance) {
+      const attendance = Array.isArray(res.data.attendance) ? res.data.attendance : [];
+      for (const a of attendance) {
         map[a.studentId] = a;
         m[a.studentId] = a.status;
         if (a.notes) n[a.studentId] = a.notes;
@@ -1298,10 +1343,11 @@ function AttendancePanel({
     };
   }, [request, session.id]);
 
-  const markedCount = session.studentIds.filter((id) => marks[id]).length;
+  const studentIds = Array.isArray(session.studentIds) ? session.studentIds : [];
+  const markedCount = studentIds.filter((id) => marks[id]).length;
 
   const save = async () => {
-    const records = session.studentIds
+    const records = studentIds
       .filter((id) => marks[id])
       .map((id) => ({
         studentId: id,
@@ -1326,7 +1372,7 @@ function AttendancePanel({
         <>
           <button type="button" className={btn.secondary} onClick={onClose} disabled={saving}>Tutup</button>
           <button type="button" className={`${btn.primary} bg-teal-600 hover:bg-teal-700`} onClick={save} disabled={saving || loading || !!loadError || session.status === "completed"} data-testid="attendance-save-button">
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />} Simpan Absensi ({markedCount}/{session.studentIds.length})
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />} Simpan Absensi ({markedCount}/{studentIds.length})
           </button>
         </>
       }
@@ -1336,7 +1382,7 @@ function AttendancePanel({
         <button
           type="button"
           className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold"
-          onClick={() => setMarks((m) => ({ ...m, ...Object.fromEntries(session.studentIds.map((id) => [id, "present" as const])) }))}
+          onClick={() => setMarks((m) => ({ ...m, ...Object.fromEntries(studentIds.map((id) => [id, "present" as const])) }))}
           disabled={loading}
           data-testid="attendance-mark-all-present-button"
         >
@@ -1348,7 +1394,7 @@ function AttendancePanel({
         <div className="py-10 text-center"><Loader2 className="w-7 h-7 animate-spin text-brand-600 mx-auto" /></div>
       ) : (
         <ul className="space-y-2.5" data-testid="attendance-list">
-          {session.studentIds.map((id) => {
+          {studentIds.map((id) => {
             const s = studentById.get(id);
             const g = s ? guardianById.get(s.guardianId) : undefined;
             const low = s ? s.remainingSessions <= 1 : false;

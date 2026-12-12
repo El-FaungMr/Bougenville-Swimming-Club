@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { RegistrationRecord } from "@/lib/types";
 import { formatReferralSummary } from "@/lib/constants";
+import { safeDateString } from "@/lib/academy-normalize";
 import {
   DEFAULT_PAYMENT_SETTINGS,
   type BankAccountSetting,
@@ -69,7 +70,7 @@ export default function FinancePaymentsTab({
         : rec.program === "reguler-4"
         ? 150000
         : 250000;
-    const createdDate = ((rec as any).paymentVerifiedAt || rec.createdAt || new Date().toISOString()).slice(0, 10);
+    const createdDate = safeDateString((rec as any).paymentVerifiedAt || rec.createdAt || new Date().toISOString(), true);
     const ym = createdDate.replace(/-/g, "").slice(0, 6) || "202612";
     const suffix = String(rec.id || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4).toUpperCase() || "0001";
     const invoiceNumber = (rec as any).invoiceNumber || `INV/BSC/${ym}/${suffix}`;
@@ -187,7 +188,16 @@ export default function FinancePaymentsTab({
     fetch("/api/payment-settings")
       .then((r) => r.json())
       .then((res) => {
-        if (active && res?.data) setSettings(res.data);
+        if (active && res?.data) {
+          const data = res.data as Partial<PaymentSettings>;
+          setSettings({
+            ...DEFAULT_PAYMENT_SETTINGS,
+            ...data,
+            bankAccounts: Array.isArray(data.bankAccounts)
+              ? data.bankAccounts.filter((bank) => bank !== null && typeof bank === "object")
+              : [],
+          });
+        }
       })
       .finally(() => {
         if (active) setLoadingSettings(false);
@@ -315,7 +325,8 @@ export default function FinancePaymentsTab({
   };
 
   const monthlyStats = useMemo(() => {
-    const inMonth = registrations.filter((r) => (r.createdAt || "").startsWith(selectedMonth));
+    const inMonth = (Array.isArray(registrations) ? registrations : [])
+      .filter((r) => safeDateString(r.createdAt).startsWith(selectedMonth));
     let verifiedTotal = 0;
     let pendingTotal = 0;
     let regulerTotal = 0;
@@ -361,7 +372,7 @@ export default function FinancePaymentsTab({
   }, [registrations, selectedMonth]);
 
   const filteredPayments = useMemo(() => {
-    return registrations.filter((r) => {
+    return (Array.isArray(registrations) ? registrations : []).filter((r) => {
       const pStatus = r.paymentStatus || (r.paymentMethod === "cash" ? "cash_pending" : "pending_verification");
       if (paymentFilter === "all") return true;
       return pStatus === paymentFilter;
@@ -514,7 +525,7 @@ export default function FinancePaymentsTab({
             </div>
 
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-              {settings.bankAccounts.map((bank) => (
+              {(Array.isArray(settings.bankAccounts) ? settings.bankAccounts : []).map((bank) => (
                 <div key={bank.id} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <input

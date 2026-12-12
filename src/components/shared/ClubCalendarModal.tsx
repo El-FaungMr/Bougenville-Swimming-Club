@@ -345,11 +345,22 @@ export default function ClubCalendarModal({
 
   const byDateMap = useMemo(() => {
     const map = new Map<string, ClubCalendarSessionItem[]>();
-    for (const item of syncedItems) {
-      if (!item.date) continue;
-      const arr = map.get(item.date) || [];
-      arr.push(item);
-      map.set(item.date, arr);
+    const items = Array.isArray(syncedItems) ? syncedItems : [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const date = String(item.date ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const arr = map.get(date) || [];
+      arr.push({
+        ...item,
+        date,
+        label: String(item.label ?? ""),
+        programText: item.programText ? String(item.programText) : "",
+        timeText: String(item.timeText ?? ""),
+        placeText: String(item.placeText ?? ""),
+        source: String(item.source ?? ""),
+      });
+      map.set(date, arr);
     }
     return map;
   }, [syncedItems]);

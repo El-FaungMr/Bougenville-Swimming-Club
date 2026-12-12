@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AcademyEntity, AcademyEntityMap } from "@/types/academy";
+import { normalizeAcademyEntity } from "@/lib/academy-normalize";
 
 export interface ApiResult<T = unknown> {
   ok: boolean;
@@ -101,7 +102,9 @@ export function useAcademyData(request: AdminRequest, enabled: boolean) {
           setState((prev) => ({
             ...prev,
             [e]: {
-              items: res.ok && Array.isArray(res.data) ? res.data : prev[e].items,
+              items: res.ok && Array.isArray(res.data)
+                ? res.data.map((item) => normalizeAcademyEntity(e, item))
+                : prev[e].items,
               loading: false,
               loaded: true,
               error: res.ok ? null : res.error || "Gagal memuat data.",
@@ -130,14 +133,15 @@ export function useAcademyData(request: AdminRequest, enabled: boolean) {
         targets.map(async (e) => {
           const res = await request<unknown[]>("GET", `/api/admin/${e}`);
           if (res.ok && Array.isArray(res.data)) {
+            const items = res.data.map((item) => normalizeAcademyEntity(e, item));
             setState((prev) => {
-              if (JSON.stringify(prev[e].items) === JSON.stringify(res.data)) {
+              if (JSON.stringify(prev[e].items) === JSON.stringify(items)) {
                 return prev;
               }
               return {
                 ...prev,
                 [e]: {
-                  items: res.data,
+                  items,
                   loading: false,
                   loaded: true,
                   error: null,

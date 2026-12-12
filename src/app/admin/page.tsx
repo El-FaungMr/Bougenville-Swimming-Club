@@ -15,6 +15,7 @@ import FinancePaymentsTab from "@/components/admin/FinancePaymentsTab";
 import ClubCalendarModal, { type ClubCalendarSessionItem } from "@/components/shared/ClubCalendarModal";
 import { btn, Field, FormError, inputClass, Modal, Toast, type ToastState } from "@/components/admin/ui";
 import { REGISTRATION_STATUSES, PROGRAMS, CLUB_INFO, formatReferralSummary } from "@/lib/constants";
+import { normalizeProgressReport, normalizeRegistration } from "@/lib/academy-normalize";
 import { buildAdminContactParentWhatsAppUrl } from "@/lib/whatsapp";
 import {
   Users,
@@ -222,7 +223,7 @@ export default function AdminDashboardPage() {
       }
 
       if (res.ok && json.success && Array.isArray(json.data)) {
-        setRegistrations(json.data);
+        setRegistrations(json.data.map(normalizeRegistration));
       } else {
         setErrorMessage(json.error || "Gagal mengambil data pendaftaran.");
       }
@@ -253,8 +254,9 @@ export default function AdminDashboardPage() {
         });
         const json = await res.json().catch(() => ({}));
         if (res.ok && json.success && Array.isArray(json.data)) {
+          const normalized = json.data.map(normalizeRegistration);
           setRegistrations((prev) =>
-            JSON.stringify(prev) === JSON.stringify(json.data) ? prev : json.data
+            JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized
           );
         }
       }
@@ -296,7 +298,9 @@ export default function AdminDashboardPage() {
         const res = await adminRequest<ProgressReport[]>("GET", "/api/admin/progress-reports");
         if (res.ok && Array.isArray(res.data)) {
           const studentIds = new Set(academy.state.students.items.map((s) => s.id));
-          const count = res.data.filter((r) => studentIds.has(r.studentId)).length;
+          const count = res.data
+            .map(normalizeProgressReport)
+            .filter((r) => studentIds.has(r.studentId)).length;
           setActiveReportsCount(count);
         }
       };
