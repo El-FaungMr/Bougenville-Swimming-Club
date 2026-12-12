@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { ParentPortalOverview, ScheduleRequest } from "@/types/academy";
 import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
+import { downloadInvoicePdf } from "@/lib/invoice-pdf";
 
 const ADMIN_WA = "6285135630305";
 
@@ -550,7 +551,7 @@ return () => { window.removeEventListener("focus", onSync); document.removeEvent
                 })()}
 
                 {(() => {
-                  const inv = (currentStudent as any).activeInvoice;
+                  const inv = currentStudent.activeInvoice;
                   if (!inv) return null;
                   return (
                     <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

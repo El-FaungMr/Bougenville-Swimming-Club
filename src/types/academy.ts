@@ -347,6 +347,23 @@ export interface ScheduleRequest extends Timestamps {
   adminNote?: string;
 }
 
+export interface ParentPortalActiveInvoice {
+  id: string;
+  invoiceNumber: string;
+  isPaid: boolean;
+  paymentStatus: string;
+  fullName: string;
+  parentName: string;
+  whatsapp: string;
+  program: string;
+  programLabel: string;
+  amount: number;
+  paymentMethod: string;
+  selectedBankName: string;
+  paidAt: string;
+  createdAt: string;
+}
+
 export interface ParentPortalOverview {
   guardian: {
     id: string;
@@ -364,11 +381,14 @@ export interface ParentPortalOverview {
   students: Array<{
     id: string;
     fullName: string;
+    birthDate?: string;
+    age?: number;
     program: string;
     level: string;
     status: StudentStatus;
     remainingSessions: number;
-  coachId?: string;
+    activeInvoice?: ParentPortalActiveInvoice | null;
+    coachId?: string;
     preferredPool?: string;
     ageCategory?: string;
     upcomingSessions: Array<{

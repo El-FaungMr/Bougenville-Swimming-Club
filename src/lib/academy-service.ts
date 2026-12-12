@@ -18,6 +18,7 @@ import {
   type StudentLevel,
   type StudentProgram,
   type ProgressReport,
+  type ParentPortalActiveInvoice,
   type ParentPortalOverview,
   ATTENDANCE_STATUSES,
   SESSION_COLLECTIONS,
@@ -1292,6 +1293,29 @@ export function maskPhone(phone: string): string {
   const end = national.slice(-4);
   return `${start}****${end}`;
 }
+async function findGuardianDocByPortalToken(db: Firestore, portalToken: string) {
+  const trimmed = portalToken.trim();
+  const primarySnap = await db
+    .collection(ACADEMY_COLLECTIONS.guardians)
+    .where("portalToken", "==", trimmed)
+    .limit(1)
+    .get();
+  if (!primarySnap.empty) {
+    return primarySnap.docs[0];
+  }
+
+  const preservedSnap = await db
+    .collection(ACADEMY_COLLECTIONS.guardians)
+    .where("portalTokens", "array-contains", trimmed)
+    .limit(1)
+    .get();
+  if (!preservedSnap.empty) {
+    return preservedSnap.docs[0];
+  }
+
+  return null;
+}
+
 export async function issueNewGuardianPortalTokenPreservingOld(
   guardianId: string
 ): Promise<{ portalToken: string; portalTokens: string[]; portalEnabled: boolean }> {
@@ -1386,7 +1410,7 @@ export async function renewStudentPackage(input: {
   const tokenResult = await issueNewGuardianPortalTokenPreservingOld(guardian.id);
 
   const datePart = ts.slice(0, 10).replace(/-/g, "");
-  const randPart = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const randPart = crypto.randomBytes(2).toString("hex").toUpperCase();
   const regCode = `BSC-${datePart}-${randPart}`;
 
   await studentRef.update({
@@ -1480,17 +1504,12 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     throw new AcademyError(401, "Token portal orang tua tidak valid.");
   }
 
-  const gSnap = await db
-    .collection(ACADEMY_COLLECTIONS.guardians)
-    .where("portalToken", "==", portalToken.trim())
-    .limit(1)
-    .get();
+  const gDoc = await findGuardianDocByPortalToken(db, portalToken);
 
-  if (gSnap.empty) {
+  if (!gDoc) {
     throw new AcademyError(404, "Akses portal tidak ditemukan atau token kedaluwarsa.");
   }
 
-  const gDoc = gSnap.docs[0];
   const guardian = gDoc.data() as Guardian;
 
   if (guardian.portalEnabled === false) {
@@ -1598,25 +1617,14 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
       const progressReports = await listProgressReports({ studentId: student.id });
 
       // Ambil hanya 1 invoice terbaru yang sesuai dengan paket aktif murid saat ini
-      let activeInvoice: {
-        id: string;
-        invoiceNumber: string;
-        isPaid: boolean;
-        paymentStatus: string;
-        fullName: string;
-        parentName: string;
-        whatsapp: string;
-        program: string;
-        programLabel: string;
-        amount: number;
-        paymentMethod: string;
-        selectedBankName: string;
-        paidAt: string;
-        createdAt: string;
-      } | null = null;
+      let activeInvoice: ParentPortalActiveInvoice | null = null;
 
       try {
-        const activeRegId = (student as any).activeRegistrationId || (student as any).registrationId || "";
+        const activeRegId =
+          (student as any).activeRegistrationId ||
+          (student as any).registrationId ||
+          student.sourceRegistrationId ||
+          "";
         let matchedReg: any = null;
 
         if (activeRegId) {
@@ -1667,7 +1675,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
               : 250000;
           activeInvoice = {
             id: matchedReg.id,
-            invoiceNumber: `INV/BSC/${ym}/${suffix}`,
+            invoiceNumber: matchedReg.invoiceNumber || `INV/BSC/${ym}/${suffix}`,
             isPaid,
             paymentStatus: pStatus,
             fullName: matchedReg.fullName || student.fullName,
@@ -1763,17 +1771,13 @@ export async function createScheduleRequestFromPortal(
   if (!portalToken || !portalToken.trim()) {
     throw new AcademyError(401, "Token portal orang tua wajib.");
   }
-  const gSnap = await db
-    .collection(ACADEMY_COLLECTIONS.guardians)
-    .where("portalToken", "==", portalToken.trim())
-    .limit(1)
-    .get();
+  const gDoc = await findGuardianDocByPortalToken(db, portalToken);
 
-  if (gSnap.empty) {
+  if (!gDoc) {
     throw new AcademyError(404, "Akses portal tidak ditemukan.");
   }
 
-  const guardian = gSnap.docs[0].data() as Guardian;
+  const guardian = gDoc.data() as Guardian;
   if (guardian.portalEnabled === false) {
     throw new AcademyError(403, "Akses portal nonaktif.");
   }
@@ -2023,11 +2027,11 @@ export async function respondToAdminSessionFromPortal(
   if (!portalToken || !portalToken.trim()) {
     throw new AcademyError(400, "Token portal wali tidak valid.");
   }
-  const gSnap = await db.collection("guardians").where("portalToken", "==", portalToken.trim()).limit(1).get();
-  if (gSnap.empty) {
+  const gDoc = await findGuardianDocByPortalToken(db, portalToken);
+  if (!gDoc) {
     throw new AcademyError(404, "Portal wali tidak ditemukan atau tautan sudah tidak aktif.");
   }
-  const guardian = { id: gSnap.docs[0].id, ...(gSnap.docs[0].data() as Omit<Guardian, "id">) };
+  const guardian = { id: gDoc.id, ...(gDoc.data() as Omit<Guardian, "id">) };
 
   const sRef = sessionsCol(db).doc(sessionId);
   const sSnap = await sRef.get();
