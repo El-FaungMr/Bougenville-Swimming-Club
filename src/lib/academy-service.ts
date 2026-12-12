@@ -1385,6 +1385,10 @@ export async function renewStudentPackage(input: {
 
   const tokenResult = await issueNewGuardianPortalTokenPreservingOld(guardian.id);
 
+  const datePart = ts.slice(0, 10).replace(/-/g, "");
+  const randPart = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const regCode = `BSC-${datePart}-${randPart}`;
+
   await studentRef.update({
     program: input.program,
     status: "active",
@@ -1393,10 +1397,6 @@ export async function renewStudentPackage(input: {
     activeRegistrationId: regCode,
     updatedAt: ts,
   });
-
-  const datePart = ts.slice(0, 10).replace(/-/g, "");
-  const randPart = Math.random().toString(36).substring(2, 6).toUpperCase();
-  const regCode = `BSC-${datePart}-${randPart}`;
   const programSlug = input.program === "Reguler 4 Pertemuan" ? "reguler-4" : "private";
   const defaultPayStatus =
     input.paymentStatus || (input.paymentMethod === "cash" ? "cash_pending" : "pending_verification");
