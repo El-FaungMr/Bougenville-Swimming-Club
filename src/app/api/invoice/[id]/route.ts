@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getRegistrationById } from "@/lib/academy-service";
+import { getRegistrationById } from "@/lib/firestore-registrations";
 
 export const dynamic = "force-dynamic";
 

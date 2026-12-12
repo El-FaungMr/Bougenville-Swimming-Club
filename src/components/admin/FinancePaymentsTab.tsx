@@ -76,7 +76,7 @@ export default function FinancePaymentsTab({
       isPaid,
       fullName: rec.fullName,
       parentName: rec.parentName || "Orang Tua / Wali",
-      whatsapp: rec.whatsapp,
+      whatsapp: (rec as any).whatsapp || "",
       program: rec.program,
       programLabel:
         (rec as any).programLabel ||
@@ -99,7 +99,7 @@ export default function FinancePaymentsTab({
       typeof window !== "undefined" ? window.location.origin : "https://bougenville-swimming-club.vercel.app";
     const invoiceUrl = `${origin}/invoice/${encodeURIComponent(rec.id)}`;
     const msg = `Halo Ayah/Bunda ${inv.parentName}, pembayaran paket latihan renang ananda *${inv.fullName}* (${inv.programLabel}) sebesar *Rp ${inv.amount.toLocaleString("id-ID")}* telah kami verifikasi *LUNAS*.\n\nNo. Invoice: *${inv.invoiceNumber}*\nUnduh Invoice Resmi (PDF bertanda tangan Head Coach): ${invoiceUrl}\n\nTerima kasih telah mempercayakan latihan renang di Bougenville Swimming Club Karawang.`;
-    return waLink(rec.whatsapp || "", msg);
+    return waLink((rec as any).whatsapp || "", msg);
   };
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [editingRecord, setEditingRecord] = useState<RegistrationRecord | null>(null);
