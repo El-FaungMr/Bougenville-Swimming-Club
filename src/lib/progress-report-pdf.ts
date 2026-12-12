@@ -48,40 +48,87 @@ function buildReportHtml(
   const sessionRowsHtml = sessionsList.length > 0
     ? sessionsList.map((s, idx) => {
         const waktu = s.startTime && s.endTime ? `${s.startTime} - ${s.endTime} WIB` : (s.startTime ? `${s.startTime} WIB` : "-");
-        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">${idx + 1}</td><td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(formatIndonesianDate(s.date))}</td><td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(waktu)}</td><td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(s.locationName || "Kolam Renang")}</td><td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;font-weight:600;">${escapeHtml(s.coachName || coach?.fullName || "Fahd Maulana Malik Akbar")}</td></tr>`;
+        return `<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">${idx + 1}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(formatIndonesianDate(s.date))}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(waktu)}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(s.locationName || "Kolam Renang")}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-weight:600;">${escapeHtml(s.coachName || coach?.fullName || "Fahd Maulana Malik Akbar")}</td></tr>`;
       }).join("")
-    : `<tr><td colspan="5" style="padding:10px 8px;text-align:center;color:#64748b;font-size:11px;">Tanggal Sesi: ${escapeHtml(formattedDate)} • Pelatih: ${escapeHtml(coach?.fullName || "Fahd Maulana Malik Akbar")}</td></tr>`;
+    : `<tr><td colspan="5" style="padding:8px;text-align:center;color:#64748b;font-size:11px;">Tanggal Sesi: ${escapeHtml(formattedDate)} &bull; Pelatih: ${escapeHtml(coach?.fullName || "Fahd Maulana Malik Akbar")}</td></tr>`;
 
-  return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>Laporan Perkembangan — ${escapeHtml(student.fullName)} — Bougenville Swimming Club</title><style>
-    * { box-sizing: border-box; } html, body { width: 730px; max-width: 730px; font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 18px 20px; background: #fff; line-height: 1.42; }
-    .header { border-bottom: 3px solid #0284c7; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
-    .club-title { font-size: 19px; font-weight: 900; color: #0f172a; text-transform: uppercase; }
-    .club-sub { font-size: 11px; color: #64748b; margin-top: 3px; }
-    .logo-img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; border: 1px solid #e2e8f0; margin-right: 12px; }
-    .doc-badge { background: #e0f2fe; color: #0369a1; font-weight: bold; font-size: 10px; padding: 5px 10px; border-radius: 20px; border: 1px solid #bae6fd; }
-    .section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #0369a1; margin-bottom: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
-    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
-    .label { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; }
-    .value { font-size: 14px; font-weight: 800; color: #0f172a; margin-top: 2px; }
-    .text-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; margin-top: 6px; font-size: 12px; color: #334155; white-space: pre-line; }
-    table.sessions-table { width: 100%; border-collapse: collapse; margin-top: 6px; background: #fff; border: 1px solid #cbd5e1; font-size: 11px; }
-    table.sessions-table th { background: #f1f5f9; color: #0f172a; font-weight: 800; text-align: left; padding: 7px 8px; border-bottom: 1px solid #cbd5e1; }
-    .footer { margin-top: 24px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
-    .signature-box { text-align: center; width: 230px; }
-    .sign-img { height: 54px; object-fit: contain; mix-blend-mode: multiply; display: block; margin: 4px auto 2px auto; }
-    .sign-line { border-bottom: 1.5px solid #0f172a; margin-bottom: 4px; }
-    .sign-name { font-weight: 800; font-size: 13px; color: #0f172a; }
-    .sign-title { font-size: 10px; color: #64748b; }
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>Laporan Perkembangan - ${escapeHtml(student.fullName)} - Bougenville Swimming Club</title><style>
+    * { box-sizing: border-box; }
+    html, body { width: 680px; max-width: 680px; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 14px 16px; background: #ffffff; line-height: 1.4; }
+    table { border-collapse: collapse; }
+    .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #0369a1; margin-bottom: 5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; letter-spacing: 0.3px; }
+    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .label { font-size: 9px; font-weight: 700; color: #64748b; text-transform: uppercase; }
+    .value { font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .text-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; margin-top: 4px; font-size: 11px; color: #334155; white-space: pre-line; }
+    table.sessions-table { width: 100%; border-collapse: collapse; margin-top: 4px; background: #fff; border: 1px solid #cbd5e1; font-size: 10.5px; }
+    table.sessions-table th { background: #f1f5f9; color: #0f172a; font-weight: 800; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1; }
   </style></head><body>
-  <div class="header"><div style="display:flex;align-items:center;"><img src="/logo.jpeg" alt="Logo BSC" class="logo-img" onerror="this.style.display='none'" /><div><div class="club-title">Bougenville Swimming Club Karawang</div><div class="club-sub">Kolam Renang Resmi & Pusat Pelatihan Renang Profesional<br/>Karawang, Jawa Barat • Laporan Perkembangan Resmi</div></div></div><div class="doc-badge">LAPORAN SELESAI</div></div>
-  <div class="grid"><div class="card" style="margin-bottom:0;"><div class="label">Data Murid / Atlet</div><div class="value" style="font-size:15px;margin-top:2px;">${escapeHtml(student.fullName)}</div><div style="font-size:11px;color:#475569;margin-top:3px;">Program: <strong>${escapeHtml(student.program)}</strong> • Level: <strong>${escapeHtml(report.levelNote || student.level)}</strong><br/>Sisa Kuota: <strong>${student.remainingSessions ?? 0} Sesi</strong></div></div><div class="card" style="margin-bottom:0;"><div class="label">Informasi Laporan & Wali</div><div class="value" style="font-size:13px;margin-top:2px;">Tanggal: ${escapeHtml(formattedDate)}</div><div style="font-size:11px;color:#475569;margin-top:3px;">Orang Tua/Wali: <strong>${escapeHtml(guardian?.fullName || "-")}</strong><br/>Pelatih Utama: <strong>${escapeHtml(coach?.fullName || "Fahd Maulana Malik Akbar")}</strong></div></div></div>
-  <div class="card"><div class="section-title">Rekapitulasi Sesi Latihan Yang Sudah Dilaksanakan (${sessionsList.length} Sesi)</div><table class="sessions-table"><thead><tr><th style="width:34px;">No</th><th>Hari & Tanggal</th><th>Waktu</th><th>Kolam</th><th>Pelatih</th></tr></thead><tbody>${sessionRowsHtml}</tbody></table></div>
-  <div class="card"><div class="section-title">Fokus Keterampilan Latihan (Focus Skill)</div><div style="font-size:14px;font-weight:800;color:#0369a1;margin-top:3px;">${escapeHtml(report.focusSkill)}</div></div>
-  <div class="card"><div class="section-title">Evaluasi & Catatan Pelatih</div><div class="text-box">${escapeHtml(report.coachFeedback || "Seluruh rangkaian sesi latihan telah diselesaikan dengan baik.")}</div></div>
-  <div class="card"><div class="section-title">Ringkasan untuk Orang Tua / Wali</div><div class="text-box">${escapeHtml(report.parentSummary || "Ananda telah menyelesaikan seluruh sesi latihan paket dengan baik.")}</div></div>
-  <div style="font-size:10px;color:#64748b;margin-top:8px;background:#f1f5f9;padding:8px 12px;border-radius:6px;">Tautan Rapor: <a href="${escapeHtml(raporUrl)}" target="_blank" style="color:#0284c7;">${escapeHtml(raporUrl)}</a>${portalUrl ? ` • Portal Wali: <a href="${escapeHtml(portalUrl)}" target="_blank" style="color:#0284c7;">${escapeHtml(portalUrl)}</a>` : ""}</div>
-  <div class="footer"><div style="font-size:10px;color:#64748b;">Dokumen resmi dari Sistem Akademik<br/><strong>Bougenville Swimming Club Karawang</strong><br/>ID: ${escapeHtml(report.id)}</div><div class="signature-box"><div style="font-size:11px;margin-bottom:2px;">Karawang, ${escapeHtml(todayFormatted)}</div><img src="/signatureFAHD.png" alt="Tanda Tangan Digital Pelatih" class="sign-img" onerror="this.style.display='none'" /><div class="sign-line"></div><div class="sign-name">Fahd Maulana Malik Akbar</div><div class="sign-title">Head Coach Bougenville Swimming Club</div></div></div>
+  <table style="width:100%;border-bottom:3px solid #0284c7;padding-bottom:10px;margin-bottom:12px;">
+    <tr>
+      <td style="width:62px;vertical-align:middle;padding-bottom:10px;">
+        <img src="/logo.jpeg" alt="Logo BSC" width="50" height="50" style="width:50px;height:50px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;display:block;" onerror="this.style.display='none'" />
+      </td>
+      <td style="vertical-align:middle;padding-bottom:10px;">
+        <div style="font-size:16px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1.2;">Bougenville Swimming Club Karawang</div>
+        <div style="font-size:10.5px;color:#64748b;margin-top:2px;line-height:1.35;">Kolam Renang Resmi &amp; Pusat Pelatihan Renang Profesional<br/>Karawang, Jawa Barat &bull; Laporan Perkembangan Resmi</div>
+      </td>
+      <td style="width:135px;text-align:right;vertical-align:top;padding-bottom:10px;">
+        <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-weight:800;font-size:9.5px;padding:5px 10px;border-radius:20px;border:1px solid #bae6fd;">LAPORAN SELESAI</span>
+      </td>
+    </tr>
+  </table>
+
+  <table style="width:100%;margin-bottom:10px;">
+    <tr>
+      <td style="width:49%;vertical-align:top;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;">
+        <div class="label">Data Murid / Atlet</div>
+        <div class="value">${escapeHtml(student.fullName)}</div>
+        <div style="font-size:10.5px;color:#475569;margin-top:3px;">Program: <strong>${escapeHtml(student.program)}</strong> &bull; Level: <strong>${escapeHtml(report.levelNote || student.level)}</strong><br/>Sisa Kuota: <strong>${student.remainingSessions ?? 0} Sesi</strong></div>
+      </td>
+      <td style="width:2%;"></td>
+      <td style="width:49%;vertical-align:top;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;">
+        <div class="label">Informasi Laporan &amp; Wali</div>
+        <div class="value" style="font-size:12px;">Tanggal: ${escapeHtml(formattedDate)}</div>
+        <div style="font-size:10.5px;color:#475569;margin-top:3px;">Orang Tua/Wali: <strong>${escapeHtml(guardian?.fullName || "-")}</strong><br/>Pelatih Utama: <strong>${escapeHtml(coach?.fullName || "Fahd Maulana Malik Akbar")}</strong></div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="card">
+    <div class="section-title">Rekapitulasi Sesi Latihan Yang Sudah Dilaksanakan (${sessionsList.length} Sesi)</div>
+    <table class="sessions-table"><thead><tr><th style="width:30px;">No</th><th>Hari &amp; Tanggal</th><th>Waktu</th><th>Kolam</th><th>Pelatih</th></tr></thead><tbody>${sessionRowsHtml}</tbody></table>
+  </div>
+  <div class="card">
+    <div class="section-title">Fokus Keterampilan Latihan (Focus Skill)</div>
+    <div style="font-size:13px;font-weight:800;color:#0369a1;margin-top:2px;">${escapeHtml(report.focusSkill)}</div>
+  </div>
+  <div class="card">
+    <div class="section-title">Evaluasi &amp; Catatan Pelatih</div>
+    <div class="text-box">${escapeHtml(report.coachFeedback || "Seluruh rangkaian sesi latihan telah diselesaikan dengan baik.")}</div>
+  </div>
+  <div class="card">
+    <div class="section-title">Ringkasan untuk Orang Tua / Wali</div>
+    <div class="text-box">${escapeHtml(report.parentSummary || "Ananda telah menyelesaikan seluruh sesi latihan paket dengan baik.")}</div>
+  </div>
+  <div style="font-size:9.5px;color:#64748b;margin-top:6px;background:#f1f5f9;padding:7px 10px;border-radius:6px;word-break:break-all;">
+    Tautan Rapor: <a href="${escapeHtml(raporUrl)}" target="_blank" style="color:#0284c7;">${escapeHtml(raporUrl)}</a>${portalUrl ? ` &bull; Portal Wali: <a href="${escapeHtml(portalUrl)}" target="_blank" style="color:#0284c7;">${escapeHtml(portalUrl)}</a>` : ""}
+  </div>
+
+  <table style="width:100%;margin-top:14px;">
+    <tr>
+      <td style="vertical-align:bottom;font-size:9.5px;color:#64748b;line-height:1.45;">
+        Dokumen resmi dari Sistem Akademik<br/><strong>Bougenville Swimming Club Karawang</strong><br/>ID: ${escapeHtml(report.id)}
+      </td>
+      <td style="width:220px;text-align:center;vertical-align:bottom;">
+        <div style="font-size:10.5px;margin-bottom:2px;">Karawang, ${escapeHtml(todayFormatted)}</div>
+        <img src="/signatureFAHD.png" alt="Tanda Tangan Digital Pelatih" width="130" height="48" style="width:130px;height:48px;object-fit:contain;display:block;margin:2px auto;" onerror="this.style.display='none'" />
+        <div style="border-bottom:1.5px solid #0f172a;margin-bottom:4px;"></div>
+        <div style="font-weight:800;font-size:12px;color:#0f172a;">Fahd Maulana Malik Akbar</div>
+        <div style="font-size:9.5px;color:#64748b;">Head Coach Bougenville Swimming Club</div>
+      </td>
+    </tr>
+  </table>
   </body></html>`;
 }
 
@@ -115,7 +162,8 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
   iframe.style.position = "fixed";
   iframe.style.top = "0";
   iframe.style.left = "0";
-  iframe.style.width = "730px";
+  iframe.style.width = "680px";
+  iframe.setAttribute("width", "680");
   iframe.style.height = "1040px";
   iframe.style.border = "none";
   iframe.style.background = "#ffffff";
@@ -179,8 +227,8 @@ export async function renderHtmlToPdf(fullHtml: string, filename: string): Promi
           y: 0,
           scrollX: 0,
           scrollY: 0,
-          width: 730,
-          windowWidth: 730,
+          width: 680,
+          windowWidth: 680,
           windowHeight: contentHeight,
         },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },

@@ -57,75 +57,64 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
   <meta charset="UTF-8" />
   <title>Invoice ${escapeHtml(inv.invoiceNumber)} - ${escapeHtml(inv.fullName)} - Bougenville Swimming Club</title>
   <style>
-    * { box-sizing: border-box; } html, body { width: 730px; max-width: 730px; font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 18px 20px; background: #fff; line-height: 1.42; }
-    .header { border-bottom: 3px solid #0284c7; padding-bottom: 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-start; }
-    .club-title { font-size: 19px; font-weight: 900; color: #0f172a; text-transform: uppercase; letter-spacing: 0.3px; }
-    .club-sub { font-size: 11px; color: #64748b; margin-top: 3px; }
-    .logo-img { width: 52px; height: 52px; object-fit: cover; border-radius: 12px; border: 1px solid #e2e8f0; margin-right: 14px; }
-    .inv-badge { background: ${statusBadgeBg}; color: ${statusBadgeColor}; font-weight: 900; font-size: 11px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid ${statusBadgeBorder}; letter-spacing: 0.5px; }
-    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
-    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 11px 13px; }
-    .label { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
-    .value { font-size: 14px; font-weight: 800; color: #0f172a; margin-top: 3px; }
-    .sub-value { font-size: 11px; color: #475569; margin-top: 4px; }
-    table.items { width: 100%; border-collapse: collapse; margin-top: 8px; border: 1px solid #cbd5e1; font-size: 12px; }
-    table.items th { background: #0f172a; color: #ffffff; font-weight: 800; text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; }
-    table.items td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-    .total-box { margin-top: 16px; display: flex; justify-content: flex-end; }
-    .total-card { width: 290px; background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 12px; padding: 14px 16px; }
-    .total-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #334155; margin-bottom: 6px; }
-    .total-grand { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 900; color: #0369a1; border-top: 1px dashed #7dd3fc; padding-top: 8px; margin-top: 6px; }
-    .stamp-lunas { display: inline-block; border: 2.5px solid #16a34a; color: #16a34a; font-weight: 900; font-size: 13px; padding: 4px 14px; border-radius: 8px; transform: rotate(-3deg); letter-spacing: 1px; margin-top: 10px; }
-    .footer { margin-top: 18px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
-    .signature-box { text-align: center; width: 240px; }
-    .sign-img { height: 58px; object-fit: contain; mix-blend-mode: multiply; display: block; margin: 4px auto 2px auto; }
-    .sign-line { border-bottom: 1.5px solid #0f172a; margin-bottom: 5px; }
-    .sign-name { font-weight: 800; font-size: 13px; color: #0f172a; }
-    .sign-title { font-size: 10px; color: #64748b; font-weight: 600; }
+    * { box-sizing: border-box; }
+    html, body { width: 680px; max-width: 680px; font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 16px 18px; background: #ffffff; line-height: 1.42; }
+    table { border-collapse: collapse; }
+    .label { font-size: 9.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; }
+    .value { font-size: 13.5px; font-weight: 800; color: #0f172a; margin-top: 3px; }
+    .sub-value { font-size: 11px; color: #475569; margin-top: 4px; line-height: 1.45; }
+    table.items { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #cbd5e1; font-size: 11.5px; }
+    table.items th { background: #0f172a; color: #ffffff; font-weight: 800; text-align: left; padding: 9px 10px; font-size: 10.5px; text-transform: uppercase; }
+    table.items td { padding: 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div style="display:flex;align-items:center;">
-      <img src="/logo.jpeg" alt="Logo BSC" class="logo-img" onerror="this.style.display='none'" />
-      <div>
-        <div class="club-title">Bougenville Swimming Club Karawang</div>
-        <div class="club-sub">Akademi & Kursus Renang Profesional Karawang, Jawa Barat<br/>Bukti Pembayaran & Invoice Resmi Administrasi Akademi</div>
-      </div>
-    </div>
-    <div style="text-align:right;">
-      <div class="inv-badge">${statusBadgeText}</div>
-      <div style="font-size:11px;font-weight:800;color:#0f172a;margin-top:6px;">${escapeHtml(inv.invoiceNumber)}</div>
-    </div>
-  </div>
+  <table style="width:100%;border-bottom:3px solid #0284c7;margin-bottom:14px;">
+    <tr>
+      <td style="width:64px;vertical-align:middle;padding-bottom:12px;">
+        <img src="/logo.jpeg" alt="Logo BSC" width="52" height="52" style="width:52px;height:52px;object-fit:cover;border-radius:12px;border:1px solid #e2e8f0;display:block;" onerror="this.style.display='none'" />
+      </td>
+      <td style="vertical-align:middle;padding-bottom:12px;padding-right:8px;">
+        <div style="font-size:16.5px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1.25;">Bougenville Swimming Club Karawang</div>
+        <div style="font-size:10.5px;color:#64748b;margin-top:3px;line-height:1.35;">Akademi &amp; Kursus Renang Profesional Karawang, Jawa Barat<br/>Bukti Pembayaran &amp; Invoice Resmi Administrasi Akademi</div>
+      </td>
+      <td style="width:165px;text-align:right;vertical-align:top;padding-bottom:12px;">
+        <span style="display:inline-block;background:${statusBadgeBg};color:${statusBadgeColor};font-weight:900;font-size:10px;padding:5px 11px;border-radius:999px;border:1.5px solid ${statusBadgeBorder};letter-spacing:0.3px;">${statusBadgeText}</span>
+        <div style="font-size:10.5px;font-weight:800;color:#0f172a;margin-top:6px;">${escapeHtml(inv.invoiceNumber)}</div>
+      </td>
+    </tr>
+  </table>
 
-  <div class="meta-grid">
-    <div class="card">
-      <div class="label">Ditagihkan Kepada (Murid & Wali)</div>
-      <div class="value">${escapeHtml(inv.fullName)}</div>
-      <div class="sub-value">
-        Orang Tua / Wali: <strong>${escapeHtml(inv.parentName)}</strong><br/>
-        ${inv.whatsapp ? `WhatsApp: <strong>${escapeHtml(inv.whatsapp)}</strong><br/>` : ""}
-        ID Pendaftaran: <span style="font-family:monospace;">${escapeHtml(inv.id)}</span>
-      </div>
-    </div>
-    <div class="card">
-      <div class="label">Rincian Transaksi</div>
-      <div class="value">${escapeHtml(formattedPaidDate)}</div>
-      <div class="sub-value">
-        Metode Bayar: <strong>${escapeHtml(methodLabel)}</strong><br/>
-        Jenis Transaksi: <strong>${inv.isRenewal ? "Perpanjangan Paket Latihan" : "Pendaftaran Paket Latihan"}</strong>
-      </div>
-    </div>
-  </div>
+  <table style="width:100%;margin-bottom:14px;">
+    <tr>
+      <td style="width:49%;vertical-align:top;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+        <div class="label">Ditagihkan Kepada (Murid &amp; Wali)</div>
+        <div class="value">${escapeHtml(inv.fullName)}</div>
+        <div class="sub-value">
+          Orang Tua / Wali: <strong>${escapeHtml(inv.parentName)}</strong><br/>
+          ${inv.whatsapp ? `WhatsApp: <strong>${escapeHtml(inv.whatsapp)}</strong><br/>` : ""}
+          ID Pendaftaran: <span style="font-family:monospace;">${escapeHtml(inv.id)}</span>
+        </div>
+      </td>
+      <td style="width:2%;"></td>
+      <td style="width:49%;vertical-align:top;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+        <div class="label">Rincian Transaksi</div>
+        <div class="value">${escapeHtml(formattedPaidDate)}</div>
+        <div class="sub-value">
+          Metode Bayar: <strong>${escapeHtml(methodLabel)}</strong><br/>
+          Jenis Transaksi: <strong>${inv.isRenewal ? "Perpanjangan Paket Latihan" : "Pendaftaran Paket Latihan"}</strong>
+        </div>
+      </td>
+    </tr>
+  </table>
 
   <table class="items">
     <thead>
       <tr>
-        <th style="width:36px;">No</th>
+        <th style="width:34px;">No</th>
         <th>Deskripsi Program Latihan</th>
-        <th style="width:90px;">Kuota</th>
-        <th style="width:130px;text-align:right;">Nominal</th>
+        <th style="width:80px;">Kuota</th>
+        <th style="width:120px;text-align:right;">Nominal</th>
       </tr>
     </thead>
     <tbody>
@@ -133,7 +122,7 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
         <td style="font-weight:700;">1</td>
         <td>
           <strong>${escapeHtml(programTitle)}</strong><br/>
-          <span style="font-size:11px;color:#64748b;">Program latihan renang terstruktur Bougenville Swimming Club Karawang</span>
+          <span style="font-size:10.5px;color:#64748b;">Program latihan renang terstruktur Bougenville Swimming Club Karawang</span>
           ${inv.notes ? `<div style="font-size:10px;color:#0369a1;margin-top:4px;">Catatan: ${escapeHtml(inv.notes)}</div>` : ""}
         </td>
         <td style="font-weight:700;">4 Sesi</td>
@@ -142,40 +131,47 @@ export function buildInvoiceHtml(inv: InvoiceDocumentData, originUrl?: string): 
     </tbody>
   </table>
 
-  <div class="total-box">
-    <div class="total-card">
-      <div class="total-row">
-        <span>Subtotal Paket</span>
-        <strong>${escapeHtml(amountFormatted)}</strong>
-      </div>
-      <div class="total-row">
-        <span>Biaya Admin</span>
-        <strong>Rp 0</strong>
-      </div>
-      <div class="total-grand">
-        <span>TOTAL BAYAR</span>
-        <span>${escapeHtml(amountFormatted)}</span>
-      </div>
-      ${inv.isPaid ? '<div style="text-align:right;"><span class="stamp-lunas">TERVERIFIKASI LUNAS</span></div>' : ""}
-    </div>
-  </div>
+  <table style="width:100%;margin-top:14px;">
+    <tr>
+      <td style="vertical-align:top;"></td>
+      <td style="width:280px;background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;padding:12px 14px;">
+        <table style="width:100%;font-size:11.5px;color:#334155;">
+          <tr>
+            <td style="padding-bottom:5px;">Subtotal Paket</td>
+            <td style="padding-bottom:5px;text-align:right;font-weight:700;">${escapeHtml(amountFormatted)}</td>
+          </tr>
+          <tr>
+            <td style="padding-bottom:7px;">Biaya Admin</td>
+            <td style="padding-bottom:7px;text-align:right;font-weight:700;">Rp 0</td>
+          </tr>
+          <tr style="border-top:1px dashed #7dd3fc;">
+            <td style="padding-top:8px;font-size:14px;font-weight:900;color:#0369a1;">TOTAL BAYAR</td>
+            <td style="padding-top:8px;text-align:right;font-size:14px;font-weight:900;color:#0369a1;">${escapeHtml(amountFormatted)}</td>
+          </tr>
+        </table>
+        ${inv.isPaid ? '<div style="text-align:right;margin-top:8px;"><span style="display:inline-block;border:2px solid #16a34a;color:#16a34a;font-weight:900;font-size:11px;padding:3px 11px;border-radius:6px;letter-spacing:0.6px;">TERVERIFIKASI LUNAS</span></div>' : ""}
+      </td>
+    </tr>
+  </table>
 
-  <div style="font-size:10px;color:#64748b;margin-top:18px;background:#f1f5f9;padding:9px 12px;border-radius:8px;">
+  <div style="font-size:10px;color:#64748b;margin-top:14px;background:#f1f5f9;padding:8px 12px;border-radius:8px;word-break:break-all;">
     Verifikasi Invoice Digital: <a href="${escapeHtml(invoicePublicUrl)}" target="_blank" style="color:#0284c7;">${escapeHtml(invoicePublicUrl)}</a>
   </div>
 
-  <div class="footer">
-    <div style="font-size:10px;color:#64748b;max-width:340px;">
-      Dokumen ini diterbitkan secara otomatis oleh Sistem Administrasi Keuangan <strong>Bougenville Swimming Club Karawang</strong> dan sah sebagai bukti pembayaran resmi tanpa memerlukan tanda tangan basah.
-    </div>
-    <div class="signature-box">
-      <div style="font-size:11px;margin-bottom:2px;">Karawang, ${escapeHtml(formattedPaidDate)}</div>
-      <img src="/signatureFAHD.png" alt="Tanda Tangan Head Coach" class="sign-img" onerror="this.style.display='none'" />
-      <div class="sign-line"></div>
-      <div class="sign-name">Fahd Maulana Malik Akbar</div>
-      <div class="sign-title">Head Coach Bougenville Swimming Club</div>
-    </div>
-  </div>
+  <table style="width:100%;margin-top:18px;">
+    <tr>
+      <td style="vertical-align:bottom;font-size:10px;color:#64748b;padding-right:16px;line-height:1.45;">
+        Dokumen ini diterbitkan secara otomatis oleh Sistem Administrasi Keuangan <strong>Bougenville Swimming Club Karawang</strong> dan sah sebagai bukti pembayaran resmi tanpa memerlukan tanda tangan basah.
+      </td>
+      <td style="width:225px;text-align:center;vertical-align:bottom;">
+        <div style="font-size:10.5px;margin-bottom:2px;">Karawang, ${escapeHtml(formattedPaidDate)}</div>
+        <img src="/signatureFAHD.png" alt="Tanda Tangan Head Coach" width="135" height="50" style="width:135px;height:50px;object-fit:contain;display:block;margin:2px auto;" onerror="this.style.display='none'" />
+        <div style="border-bottom:1.5px solid #0f172a;margin-bottom:4px;"></div>
+        <div style="font-weight:800;font-size:12.5px;color:#0f172a;">Fahd Maulana Malik Akbar</div>
+        <div style="font-size:10px;color:#64748b;font-weight:600;">Head Coach Bougenville Swimming Club</div>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }
