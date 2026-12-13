@@ -2799,9 +2799,35 @@ export async function respondToAdminSessionFromPortal(
       throw new AcademyError(409, "Jadwal ini sudah diproses atau dibatalkan sebelumnya.");
     }
 
+    if (action === "accept" && current.status === "pending_guardian" && current.studentIds.length > 0) {
+      const stuRefs = current.studentIds.map((sid) => studentsCol(db).doc(sid));
+      const stuSnaps = await tx.getAll(...stuRefs);
+      const tsAccept = nowIso();
+      stuSnaps.forEach((stuSnap, idx) => {
+        if (!stuSnap.exists) throw new AcademyError(400, "Data murid tidak ditemukan.");
+        const sObj = normalizeAcademyEntity("students", { ...stuSnap.data(), id: stuSnap.id });
+        const rem = Number(sObj.remainingSessions) || 0;
+        if (rem <= 0) throw new AcademyError(400, `Kuota sesi latihan ${sObj.fullName} sudah habis (0 sesi tersisa).`);
+        tx.update(stuRefs[idx], { remainingSessions: Math.max(0, rem - 1), updatedAt: tsAccept });
+      });
+    }
     if (action === "reject") {
       const sessionAttendance = await tx.get(attendanceCol(db).where("sessionId", "==", sessionId));
-      await refundAndDeleteAttendance(tx, db, sessionId, current.studentIds, "session.deleted");
+      const refunded = await refundAndDeleteAttendance(tx, db, sessionId, current.studentIds, "session.deleted");
+      const refundedSet = new Set(refunded.map((r) => r.studentId));
+      if (current.status === "scheduled") {
+        const toRefund = current.studentIds.filter((sid) => !refundedSet.has(sid));
+        if (toRefund.length > 0) {
+          const refStus = toRefund.map((sid) => studentsCol(db).doc(sid));
+          const refSnaps = await tx.getAll(...refStus);
+          const tsReject = nowIso();
+          refSnaps.forEach((stSnap, idx) => {
+            if (!stSnap.exists) return;
+            const from = Number((stSnap.data() as Student).remainingSessions) || 0;
+            tx.update(refStus[idx], { remainingSessions: Math.min(4, from + 1), updatedAt: tsReject });
+          });
+        }
+      }
       const trackedIds = new Set(current.studentIds.map((studentId) => attendanceId(sessionId, studentId)));
       sessionAttendance.docs.forEach((attendanceDoc) => {
         if (!trackedIds.has(attendanceDoc.id)) tx.delete(attendanceDoc.ref);
