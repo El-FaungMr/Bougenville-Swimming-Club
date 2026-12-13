@@ -174,7 +174,8 @@ export default function ParentPortalClient({ token }: { token: string }) {
   const [overview, setOverview] = useState<ParentPortalOverview | null>(null);
   const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
   const [reqOpen, setReqOpen] = useState(false);
-  const [reqSlots, setReqSlots] = useState<Array<{ date: string; startTime: string; locationId: string }>>([]);
+  const [reqSlots, setReqSlots] = useState<Array<{ date: string; startTime: string; locationId: string; coachId?: string; coachName?: string }>>([]);
+  const [reqCoachId, setReqCoachId] = useState<string>("");
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
@@ -292,7 +293,10 @@ export default function ParentPortalClient({ token }: { token: string }) {
       )?.id ||
       overview.locations[0]?.id ||
       "";
-    setReqSlots([{ date: todayStrLocal(), startTime: "08:00", locationId: defaultLoc }]);
+    const defCoach = currentStudent.coachId || overview.coaches?.[0]?.id || "";
+    const defCoachName = (overview.coaches || []).find((ch) => ch.id === defCoach)?.name || "";
+    setReqCoachId(defCoach);
+    setReqSlots([{ date: todayStrLocal(), startTime: "08:00", locationId: defaultLoc, coachId: defCoach, coachName: defCoachName }]);
     setReqError(null);
     setSubmittedReq(null);
     setReqOpen(true);
@@ -343,7 +347,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
       const res = await fetch(`/api/portal/schedule-requests?token=${encodeURIComponent(token)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId: currentStudent.id, slots: reqSlots }),
+        body: JSON.stringify({ studentId: currentStudent.id, coachId: reqCoachId, coachName: (overview.coaches || []).find((ch) => ch.id === reqCoachId)?.name || "", slots: reqSlots.map((sl) => ({ ...sl, coachId: sl.coachId || reqCoachId, coachName: sl.coachName || (overview.coaches || []).find((ch) => ch.id === reqCoachId)?.name || "" })) }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -933,6 +937,25 @@ export default function ParentPortalClient({ token }: { token: string }) {
                     {reqError && (
                       <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
                         {reqError}
+                      </div>
+                    )}
+                    {(overview.coaches || []).length > 0 && (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-3.5">
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">Pilih Pelatih Latihan *</label>
+                        <select
+                          value={reqCoachId || overview.coaches?.[0]?.id || ""}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            const nextName = (overview.coaches || []).find((ch) => ch.id === nextId)?.name || "";
+                            setReqCoachId(nextId);
+                            setReqSlots((prev) => prev.map((item) => ({ ...item, coachId: nextId, coachName: nextName })));
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-semibold"
+                        >
+                          {(overview.coaches || []).map((coach) => (
+                            <option key={coach.id} value={coach.id}>{coach.name}</option>
+                          ))}
+                        </select>
                       </div>
                     )}
                     {hasScheduleRequestConflict && (
@@ -2083,7 +2106,7 @@ export default function ParentPortalClient({ token }: { token: string }) {
                               {slot.startTime} - {slot.endTime}
                               {slot.isOwnStudent
                                 ? ` • ${slot.status === "pending_guardian" ? "Menunggu Persetujuan Wali" : "Terjadwal"}`
-                                : " • Sudah Ada Jadwal (Slot Terisi)"}
+                                : ` • Slot Terisi${slot.coachName ? ` (${slot.coachName})` : ""}`}
                             </span>
                           </li>
                         ))}

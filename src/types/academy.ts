@@ -386,6 +386,7 @@ export interface ParentPortalActiveInvoice {
 }
 
 export interface ParentPortalOverview {
+  coaches?: Array<{ id: string; name: string; role?: string }>;
   guardian: {
     id: string;
     fullName: string;

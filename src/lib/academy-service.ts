@@ -1042,6 +1042,21 @@ export async function deleteSession(id: string): Promise<{ session: TrainingSess
     const session = normalizeTrainingSession({ ...snap.data(), id: snap.id });
     const sessionAttendance = await tx.get(attendanceCol(db).where("sessionId", "==", id));
     const balanceChanges = await refundAndDeleteAttendance(tx, db, id, session.studentIds, "session.deleted");
+    if (session.status === "scheduled") {
+      const alreadyRefunded = new Set(balanceChanges.map((b) => b.studentId));
+      const toRestore = session.studentIds.filter((sid) => !alreadyRefunded.has(sid));
+      if (toRestore.length > 0) {
+        const stRefs = toRestore.map((sid) => studentsCol(db).doc(sid));
+        const stSnaps = await tx.getAll(...stRefs);
+        stSnaps.forEach((stSnap, idx) => {
+          if (!stSnap.exists) return;
+          const from = Number((stSnap.data() as Student).remainingSessions) || 0;
+          const to = Math.min(4, from + 1);
+          tx.update(stRefs[idx], { remainingSessions: to, updatedAt: nowIso() });
+          balanceChanges.push({ studentId: toRestore[idx], from, to, reason: "session.deleted" });
+        });
+      }
+    }
     const trackedIds = new Set(session.studentIds.map((studentId) => attendanceId(id, studentId)));
     sessionAttendance.docs.forEach((attendanceDoc) => {
       if (!trackedIds.has(attendanceDoc.id)) tx.delete(attendanceDoc.ref);
@@ -1132,7 +1147,7 @@ export async function saveAttendance(sessionId: string, body: unknown, actorEmai
       else if (isIzin) izinCount++;
       else if (isAlpha) alphaCount++;
 
-      const shouldDeductNow = isHadir || isAlpha;
+      const shouldDeductNow = false;
       let deducted = wasDeducted;
 
       // Kasus A: !wasDeducted && shouldDeductNow
@@ -2415,7 +2430,7 @@ export async function createScheduleRequestFromPortal(
     if (sess.status === "scheduled") scheduledUncompletedCount++;
   });
 
-  const availableToBook = Math.max(0, student.remainingSessions - pendingSlotsCount - scheduledUncompletedCount);
+  const availableToBook = Math.max(0, student.remainingSessions - pendingSlotsCount);
 
   if (availableToBook <= 0) {
     throw new AcademyError(
