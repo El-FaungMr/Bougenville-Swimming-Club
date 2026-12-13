@@ -388,11 +388,18 @@ export default function SessionsTab({
   const studentById = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const coachById = useMemo(() => new Map(coaches.map((c) => [c.id, c])), [coaches]);
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
-  const isPaymentVerified = (student: Student) =>
-    (paymentStatusByStudentId.get(student.id) ?? student.activePaymentStatus) === "verified";
+  const isPaymentVerified = (student: Student) => {
+    const status = paymentStatusByStudentId.get(student.id) ?? student.activePaymentStatus;
+    return status ? status === "verified" : !student.activeRegistrationId;
+  };
   const canScheduleStudent = (student: Student) =>
     isPaymentVerified(student) && Number(student.remainingSessions || 0) > 0;
   const sessionIsInStudentCycle = (session: TrainingSession, student: Student) => {
+    const activeRegistrationId = String(student.activeCycleRegistrationId || student.activeRegistrationId || "");
+    const sessionRegistrationId = String(session.registrationId || "");
+    if (activeRegistrationId && sessionRegistrationId) {
+      return activeRegistrationId === sessionRegistrationId;
+    }
     const cycleStart = safeDateString(student.cycleStartedAt);
     if (!cycleStart) return true;
     const createdAt = safeDateString(session.createdAt);
@@ -877,7 +884,7 @@ export default function SessionsTab({
       <StateBlock
         loading={loading}
         error={error}
-        empty={upcoming.length + past.length === 0}
+        empty={false}
         emptyTitle={sessions.length ? "Tidak ada jadwal dengan status ini" : "Belum ada jadwal latihan"}
         emptyText={sessions.length ? "Ubah filter status." : "Buat jadwal pertama: pilih tanggal, jam, kolam, pelatih, dan peserta."}
         onRetry={reload}
@@ -912,9 +919,57 @@ export default function SessionsTab({
               );
             }
 
+            const activeStudents = visibleStudents.filter((student) => {
+              const ownSessions = filtered.filter((session) =>
+                Array.isArray(session.studentIds) &&
+                session.studentIds.includes(student.id) &&
+                sessionIsInStudentCycle(session, student)
+              );
+              const hasOpenSessions = ownSessions.some((session) =>
+                session.status === "scheduled" || session.status === "pending_guardian"
+              );
+              return (student.remainingSessions ?? 0) > 0 || hasOpenSessions || !isPaymentVerified(student);
+            });
+            const historyGroups = visibleStudents.flatMap((student) => {
+              const ownSessions = filtered.filter((session) =>
+                Array.isArray(session.studentIds) && session.studentIds.includes(student.id)
+              );
+              const openCurrentCycle = ownSessions.some((session) =>
+                sessionIsInStudentCycle(session, student) &&
+                (session.status === "scheduled" || session.status === "pending_guardian")
+              );
+              const completedCurrentCycle =
+                (student.remainingSessions ?? 0) <= 0 && !openCurrentCycle && isPaymentVerified(student);
+              const groups = new Map<string, TrainingSession[]>();
+              for (const session of ownSessions) {
+                const isCurrentCycle = sessionIsInStudentCycle(session, student);
+                if (isCurrentCycle && !completedCurrentCycle) continue;
+                const cycleKey = isCurrentCycle
+                  ? `completed-${student.activeCycleRegistrationId || student.activeRegistrationId || student.cycleStartedAt || student.id}`
+                  : `archived-${session.registrationId || "legacy"}`;
+                const group = groups.get(cycleKey) || [];
+                group.push(session);
+                groups.set(cycleKey, group);
+              }
+              return Array.from(groups.entries()).map(([cycleKey, sessionsInCycle]) => ({
+                student,
+                cycleKey,
+                sessions: sessionsInCycle.sort((a, b) =>
+                  safeDateString(a.date, true).localeCompare(safeDateString(b.date, true)) ||
+                  safeString(a.startTime).localeCompare(safeString(b.startTime))
+                ),
+              }));
+            });
+
             return (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {visibleStudents.map((st) => {
+              <div className="space-y-7">
+              <section className="space-y-3" aria-labelledby="active-schedule-cycles">
+                <h3 id="active-schedule-cycles" className="text-sm font-extrabold uppercase tracking-wide text-slate-700">
+                  Jadwal &amp; Absensi Siklus Aktif
+                </h3>
+                {activeStudents.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {activeStudents.map((st) => {
                   const gd = guardianById.get(st.guardianId);
                   const studentSessions = filtered
                     .filter(
@@ -1005,6 +1060,47 @@ return (
                     </div>
                   );
                 })}
+                </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-5 text-center text-xs text-slate-500">
+                    Tidak ada siklus aktif yang cocok dengan filter saat ini.
+                  </div>
+                )}
+              </section>
+              {historyGroups.length > 0 && (
+                <section className="space-y-3" aria-labelledby="completed-schedule-cycles">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-5">
+                    <h3 id="completed-schedule-cycles" className="text-sm font-extrabold uppercase tracking-wide text-slate-600">
+                      Selesai Latihan (Histori Siklus)
+                    </h3>
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700">
+                      Arsip permanen
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {historyGroups.map(({ student, cycleKey, sessions: cycleSessions }) => {
+                      const guardian = guardianById.get(student.guardianId);
+                      return (
+                        <div key={`${student.id}-${cycleKey}`} className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5 space-y-3.5 shadow-sm" data-testid={`session-history-card-${student.id}-${cycleKey}`}>
+                          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-emerald-100 pb-3">
+                            <div className="min-w-0">
+                              <h4 className="truncate text-base font-extrabold text-slate-900">{student.fullName}</h4>
+                              <p className="mt-0.5 truncate text-xs text-slate-500">
+                                Wali: <strong className="text-slate-700">{guardian?.fullName || "-"}</strong> • {student.program}
+                              </p>
+                            </div>
+                            <span className="rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800">Selesai</span>
+                          </div>
+                          <ul className="space-y-2.5 max-h-96 overflow-y-auto pr-0.5">
+                            {cycleSessions.map(renderCard)}
+                          </ul>
+                          <p className="border-t border-emerald-100 pt-2 text-[11px] text-slate-500">{cycleSessions.length} sesi tersimpan di arsip siklus.</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
               </div>
             );
           })()}

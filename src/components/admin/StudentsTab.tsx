@@ -35,6 +35,7 @@ import type { AdminRequest } from "./academy-client";
 import { getAgeCategoryFromAge } from "@/lib/constants";
 import { waLink } from "./academy-client";
 import { normalizeProgressReport } from "@/lib/academy-normalize";
+import { DEFAULT_PAYMENT_SETTINGS, type PaymentSettings } from "@/lib/payment-settings";
 import {
   Badge,
   btn,
@@ -132,6 +133,7 @@ export default function StudentsTab({
   const [renewNote, setRenewNote] = useState("");
   const [renewSubmitting, setRenewSubmitting] = useState(false);
   const [renewError, setRenewError] = useState<string | null>(null);
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS);
   const [renewSuccessResult, setRenewSuccessResult] = useState<{
     studentName: string;
     guardianName: string;
@@ -144,6 +146,46 @@ export default function StudentsTab({
 
   const defaultRenewalAmount = (program: string) =>
     program === "Reguler 4 Pertemuan" ? 150000 : 250000;
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/payment-settings")
+      .then((response) => response.json())
+      .then((result) => {
+        if (active && result?.data) {
+          setPaymentSettings({
+            ...DEFAULT_PAYMENT_SETTINGS,
+            ...result.data,
+            bankAccounts: Array.isArray(result.data.bankAccounts)
+              ? result.data.bankAccounts.filter((bank: unknown) => bank && typeof bank === "object")
+              : DEFAULT_PAYMENT_SETTINGS.bankAccounts,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) notify("error", "Pengaturan pembayaran tidak dapat dimuat; informasi pembayaran di WA mungkin belum lengkap.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [notify]);
+
+  const renewalFollowUpMessage = (student: Student, guardian: Guardian) => {
+    const activeBanks = (Array.isArray(paymentSettings.bankAccounts) ? paymentSettings.bankAccounts : [])
+      .filter((bank) => bank?.isActive && String(bank.accountNumber ?? "").trim());
+    const bankDetails = activeBanks.length
+      ? activeBanks.map((bank) => `${bank.bankName}: ${bank.accountNumber} a.n. ${bank.accountHolder}`).join("\n")
+      : "Silakan konfirmasi nomor rekening resmi kepada Admin.";
+    const paymentDetails = [
+      paymentSettings.qrisEnabled ? `QRIS: ${paymentSettings.qrisLabel || "QRIS Bougenville Swimming Club"}` : "",
+      paymentSettings.bankTransferEnabled ? `Transfer bank:\n${bankDetails}` : "",
+    ].filter(Boolean).join("\n");
+    const childName = student.nickname
+      ? `${student.fullName} (panggilan ${student.nickname})`
+      : student.fullName;
+    const currentProgram = student.program || "program saat ini";
+    return `Halo Bapak/Ibu ${guardian.fullName}, izin menghubungi terkait latihan ananda ${childName}.\n\nPaket 4 sesi latihan renang ananda di Bougenville Swimming Club telah selesai (kuota 0 sesi). Apakah ananda akan melanjutkan perpanjangan paket untuk siklus berikutnya?\n\nApakah tetap di program ${currentProgram}, atau ingin beralih ke Reguler 4 Pertemuan (Rp 150.000) / Private 1-on-1 (Rp 250.000)?\n\n${paymentDetails || "Silakan hubungi Admin untuk informasi pembayaran resmi."}\n\nMohon kirim bukti pembayaran kepada Admin agar jadwal siklus baru dapat segera dibuka. Terima kasih.`;
+  };
 
   const closeRenewModal = () => {
     setRenewTarget(null);
@@ -501,7 +543,7 @@ export default function StudentsTab({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-start gap-2 lg:justify-end">
                   <div className={`flex items-center gap-1 rounded-xl border px-1 py-1 ${low ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-slate-50"}`}>
                     <button type="button" className={btn.icon} onClick={() => changeSessions(s, -1)} disabled={sessionBusy === s.id || s.remainingSessions <= 0} aria-label="Kurangi 1 sesi" data-testid="student-session-minus-button">
                       <Minus className="w-4 h-4" />
@@ -546,9 +588,15 @@ export default function StudentsTab({
                       <Lock className="w-3.5 h-3.5" /> Keuangan &amp; Bayar
                     </button>
                   ) : null}
-                  {g && (
-                    <a href={waLink(g.phone)} target="_blank" rel="noopener noreferrer" className={btn.wa} data-testid="student-wa-link">
-                      <Phone className="w-3.5 h-3.5" /> WA
+                  {g && s.remainingSessions === 0 && (
+                    <a
+                      href={waLink(g.phone, renewalFollowUpMessage(s, g))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`${btn.wa} whitespace-nowrap`}
+                      data-testid="student-wa-follow-up-link"
+                    >
+                      <Phone className="w-3.5 h-3.5" /> WA Follow-Up
                     </a>
                   )}
                   <button type="button" className={btn.icon} onClick={() => openEdit(s)} aria-label="Edit murid" data-testid="student-edit-button">

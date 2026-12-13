@@ -185,6 +185,49 @@ export default function ProgressReportsTab({
     return m;
   }, [coaches]);
 
+  const reportIsInCurrentCycle = useCallback((report: ProgressReport, student: Student) => {
+    const activeRegistrationId = String(student.activeCycleRegistrationId || student.activeRegistrationId || "");
+    const reportRegistrationId = String(report.registrationId || "");
+    if (activeRegistrationId && reportRegistrationId) {
+      return activeRegistrationId === reportRegistrationId;
+    }
+    const cycleStart = safeDateString(student.cycleStartedAt);
+    if (!cycleStart) return true;
+    const reportCreatedAt = safeDateString(report.createdAt);
+    if (reportCreatedAt && reportCreatedAt.includes("T")) {
+      const reportTime = Date.parse(reportCreatedAt);
+      const cycleTime = Date.parse(cycleStart);
+      return Number.isFinite(reportTime) && Number.isFinite(cycleTime) && reportTime >= cycleTime;
+    }
+    const reportDate = safeDateString(report.sessionDate || report.createdAt, true);
+    return Boolean(reportDate) && reportDate >= cycleStart.slice(0, 10);
+  }, []);
+
+  const getCurrentCycleReports = useCallback(
+    (student: Student) => (reportsByStudent[student.id] || []).filter((report) =>
+      reportIsInCurrentCycle(report, student)
+    ),
+    [reportsByStudent, reportIsInCurrentCycle]
+  );
+
+  const sessionIsInCurrentCycle = useCallback((session: TrainingSession, student: Student) => {
+    const activeRegistrationId = String(student.activeCycleRegistrationId || student.activeRegistrationId || "");
+    const sessionRegistrationId = String(session.registrationId || "");
+    if (activeRegistrationId && sessionRegistrationId) {
+      return activeRegistrationId === sessionRegistrationId;
+    }
+    const cycleStart = safeDateString(student.cycleStartedAt);
+    if (!cycleStart) return true;
+    const createdAt = safeDateString(session.createdAt);
+    if (createdAt && createdAt.includes("T")) {
+      const sessionTime = Date.parse(createdAt);
+      const cycleTime = Date.parse(cycleStart);
+      return Number.isFinite(sessionTime) && Number.isFinite(cycleTime) && sessionTime >= cycleTime;
+    }
+    const sessionDate = safeDateString(session.date, true);
+    return Boolean(sessionDate) && sessionDate >= cycleStart.slice(0, 10);
+  }, []);
+
   const getCompletedSessionsForStudent = useCallback(
     (studentId: string, currentReport?: ProgressReport | null) => {
       const allCompleted = (Array.isArray(sessions) ? sessions : [])
@@ -236,36 +279,50 @@ export default function ProgressReportsTab({
   const studentCanCreateReport = useCallback(
     (student: Student) => {
       const remaining = student.remainingSessions ?? 0;
-      const hasOpenSessions = sessions.some(
-        (s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && (s.status === "scheduled" || s.status === "pending_guardian")
+      const cycleSessions = (Array.isArray(sessions) ? sessions : [])
+        .map(normalizeTrainingSession)
+        .filter((session) =>
+          Array.isArray(session.studentIds) &&
+          session.studentIds.includes(student.id) &&
+          sessionIsInCurrentCycle(session, student)
+        );
+      const hasOpenSessions = cycleSessions.some(
+        (session) => session.status === "scheduled" || session.status === "pending_guardian"
       );
       if (remaining > 0 || hasOpenSessions) return false;
 
-      const studentReports = reportsByStudent[student.id] || [];
+      const studentReports = getCurrentCycleReports(student);
       if (studentReports.length === 0) return true;
 
-      const completedForStudent = sessions.filter((s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && s.status === "completed");
+      const completedForStudent = cycleSessions.filter((session) => session.status === "completed");
       const currentCompletedCount = completedForStudent.length;
       const maxCovered = Math.max(...studentReports.map(r => r.coveredSessionCount || (r.sessionsIncluded ? r.sessionsIncluded.length : 1)));
 
       return currentCompletedCount > maxCovered;
     },
-    [sessions, reportsByStudent, getCompletedSessionsForStudent]
+    [sessions, getCurrentCycleReports, sessionIsInCurrentCycle]
   );
 
   const getReportStatusText = useCallback(
     (student: Student) => {
       const remaining = student.remainingSessions ?? 0;
-      const hasOpenSessions = sessions.some(
-        (s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && (s.status === "scheduled" || s.status === "pending_guardian")
+      const cycleSessions = (Array.isArray(sessions) ? sessions : [])
+        .map(normalizeTrainingSession)
+        .filter((session) =>
+          Array.isArray(session.studentIds) &&
+          session.studentIds.includes(student.id) &&
+          sessionIsInCurrentCycle(session, student)
+        );
+      const hasOpenSessions = cycleSessions.some(
+        (session) => session.status === "scheduled" || session.status === "pending_guardian"
       );
       if (remaining > 0) return `Terkunci: Masih ada sisa ${remaining} sesi aktif`;
       if (hasOpenSessions) return `Terkunci: Masih ada sesi terjadwal/menunggu wali`;
 
-      const studentReports = reportsByStudent[student.id] || [];
+      const studentReports = getCurrentCycleReports(student);
       if (studentReports.length === 0) return "Semua sesi selesai • Siap buat laporan!";
 
-      const completedForStudent = sessions.filter((s) => Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && s.status === "completed");
+      const completedForStudent = cycleSessions.filter((session) => session.status === "completed");
       const currentCompletedCount = completedForStudent.length;
       const maxCovered = Math.max(...studentReports.map(r => r.coveredSessionCount || (r.sessionsIncluded ? r.sessionsIncluded.length : 1)));
 
@@ -274,7 +331,7 @@ export default function ProgressReportsTab({
       }
       return `Sesi baru selesai (${currentCompletedCount} sesi) • Siap buat laporan baru!`;
     },
-    [sessions, reportsByStudent, getCompletedSessionsForStudent]
+    [sessions, getCurrentCycleReports, sessionIsInCurrentCycle]
   );
 
   const openCreateModal = (student: Student) => {
@@ -387,6 +444,22 @@ export default function ProgressReportsTab({
     }
   };
 
+  const activeCycleStudents = filteredStudents.filter(
+    (student) => getCurrentCycleReports(student).length === 0
+  );
+  const archiveEntries = students
+    .filter((student) => {
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      const guardian = guardianById.get(student.guardianId);
+      return student.fullName.toLowerCase().includes(q) ||
+        (student.nickname || "").toLowerCase().includes(q) ||
+        (guardian?.fullName || "").toLowerCase().includes(q);
+    })
+    .flatMap((student) =>
+      (reportsByStudent[student.id] || []).map((report) => ({ student, report }))
+    );
+
   return (
     <div className="space-y-6" data-testid="progress-reports-tab">
       <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
@@ -451,17 +524,18 @@ export default function ProgressReportsTab({
       <StateBlock
         loading={loadingReports}
         error={null}
-        empty={filteredStudents.length === 0}
-        emptyTitle="Tidak ada murid ditemukan"
-        emptyText="Coba ubah kata kunci pencarian atau filter paket sesi."
+        empty={activeCycleStudents.length === 0}
+        emptyTitle="Tidak ada evaluasi siklus berjalan"
+        emptyText="Semua murid yang cocok sudah memiliki laporan pada siklus aktif atau tidak cocok dengan filter."
         onRetry={fetchAllReports}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="student-progress-cards-grid">
-          {filteredStudents.map((student) => {
+          {activeCycleStudents.map((student) => {
             const guardian = guardianById.get(student.guardianId);
-            const reports = reportsByStudent[student.id] || [];
+            const reports = getCurrentCycleReports(student);
             const remaining = student.remainingSessions ?? 0;
             const isExhausted = remaining === 0;
+            const readyToEvaluate = studentCanCreateReport(student);
 
             return (
               <div
@@ -481,8 +555,9 @@ export default function ProgressReportsTab({
                     </div>
                     <div>
                       {isExhausted ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700 border border-rose-200" data-testid={`badge-exhausted-${student.id}`}>
-                          <AlertTriangle className="w-3.5 h-3.5" /> Siap Dievaluasi / Sisa 0 Sesi
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border ${readyToEvaluate ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-amber-100 text-amber-800 border-amber-200"}`} data-testid={`badge-exhausted-${student.id}`}>
+                          {readyToEvaluate ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                          {readyToEvaluate ? "Siap Dievaluasi" : "Menunggu Sesi Siklus Selesai"}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200" data-testid={`badge-active-${student.id}`}>
@@ -500,75 +575,6 @@ export default function ProgressReportsTab({
                     <span>Laporan: <strong className="text-brand-700">{reports.length}</strong></span>
                   </div>
 
-                  {reports.length > 0 && (
-                    <div className="space-y-3 pt-2 border-t border-slate-100 max-h-80 overflow-y-auto pr-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Riwayat Laporan ({reports.length})</span>
-                      </div>
-                      {reports.map((rep) => (
-                        <div key={rep.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2">
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                            <span className="flex items-center gap-1 text-brand-700"><Calendar className="w-3.5 h-3.5" /> {rep.sessionDate}</span>
-                            <span className="px-2 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px]">{formatJalurKelasDisplay(rep.levelNote)}</span>
-                          </div>
-                          <p className="text-xs text-slate-600">🎯 <strong className="text-slate-800">Fokus:</strong> {rep.focusSkill}</p>
-                          {rep.coachFeedback && (
-                            <p className="text-xs text-slate-500 bg-white p-2 rounded-lg border border-slate-200/60 line-clamp-2">
-                              💬 {rep.coachFeedback}
-                            </p>
-                          )}
-                          <div className="pt-1 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-200/60">
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => downloadProgressReportPdf(student, rep, guardian, coaches.find((c) => c.id === rep.coachId), getCompletedSessionsForStudent(student.id, rep))}
-                                className="px-2 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
-                                data-testid={`download-pdf-${rep.id}`}
-                              >
-                                📄 Buka / Simpan PDF
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => window.open(`/rapor/${rep.id}`, "_blank")}
-                                className="px-2 py-1 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
-                                data-testid={`print-pdf-${rep.id}`}
-                              >
-                                🖨️ Cetak PDF
-                              </button>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              {guardian?.phone && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleWhatsAppSend(student, rep)}
-                                  className="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 flex items-center gap-1 shadow-sm"
-                                  data-testid={`wa-report-${rep.id}`}
-                                >
-                                  <MessageCircle className="w-3 h-3" /> WA
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(student, rep)}
-                                className="px-2 py-1 rounded bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-sm"
-                                data-testid={`edit-report-${rep.id}`}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteReport(rep.id, student.fullName)}
-                                className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-sm"
-                                data-testid={`delete-report-${rep.id}`}
-                              >
-                                Hapus
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 <div className="pt-1 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
@@ -588,6 +594,74 @@ export default function ProgressReportsTab({
           })}
         </div>
       </StateBlock>
+
+      {archiveEntries.length > 0 && (
+        <section className="space-y-3" aria-labelledby="completed-progress-reports">
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-5">
+            <h3 id="completed-progress-reports" className="text-sm font-extrabold uppercase tracking-wide text-slate-700">
+              Selesai Membuat Laporan
+            </h3>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700">
+              Arsip permanen • {archiveEntries.length} laporan
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="completed-progress-reports-grid">
+            {archiveEntries.map(({ student, report }) => {
+              const guardian = guardianById.get(student.guardianId);
+              return (
+                <article key={report.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm space-y-3" data-testid={`completed-progress-report-${report.id}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900">{student.fullName}</h4>
+                      <p className="text-xs text-slate-500">{student.program} • {report.sessionDate}</p>
+                    </div>
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700">
+                      Selesai Membuat Laporan
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                      <span className="flex items-center gap-1 text-brand-700"><Calendar className="w-3.5 h-3.5" /> {report.sessionDate}</span>
+                      <span className="rounded bg-brand-50 px-2 py-0.5 text-[10px] text-brand-700">{formatJalurKelasDisplay(report.levelNote)}</span>
+                    </div>
+                    <p className="text-xs text-slate-600">🎯 <strong className="text-slate-800">Fokus:</strong> {report.focusSkill}</p>
+                    {report.coachFeedback && <p className="rounded-lg border border-slate-200/60 bg-white p-2 text-xs text-slate-500">💬 {report.coachFeedback}</p>}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => downloadProgressReportPdf(student, report, guardian, coaches.find((coach) => coach.id === report.coachId), getCompletedSessionsForStudent(student.id, report))}
+                        className="rounded bg-brand-600 px-2 py-1 text-[11px] font-bold text-white shadow-sm hover:bg-brand-700"
+                        data-testid={`download-pdf-${report.id}`}
+                      >
+                        📄 Buka / Simpan PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.open(`/rapor/${report.id}`, "_blank")}
+                        className="rounded bg-slate-700 px-2 py-1 text-[11px] font-bold text-white shadow-sm hover:bg-slate-800"
+                        data-testid={`print-pdf-${report.id}`}
+                      >
+                        🖨️ Cetak PDF
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {guardian?.phone && (
+                        <button type="button" onClick={() => handleWhatsAppSend(student, report)} className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700" data-testid={`wa-report-${report.id}`}>
+                          <MessageCircle className="w-3 h-3" /> WA
+                        </button>
+                      )}
+                      <button type="button" onClick={() => openEditModal(student, report)} className="rounded bg-amber-500 px-2 py-1 text-[11px] font-bold text-white hover:bg-amber-600" data-testid={`edit-report-${report.id}`}>Edit</button>
+                      <button type="button" onClick={() => handleDeleteReport(report.id, student.fullName)} className="rounded bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700" data-testid={`delete-report-${report.id}`}>Hapus</button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {activeStudentForModal && (
         <Modal
