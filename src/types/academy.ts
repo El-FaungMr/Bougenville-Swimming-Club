@@ -283,7 +283,7 @@ export interface SessionBalanceChange {
   studentId: string;
   from: number;
   to: number;
-  reason: "attendance.present" | "attendance.corrected" | "session.deleted" | "session.participant_removed";
+  reason: "attendance.present" | "attendance.corrected" | "session.deleted" | "session.participant_removed" | "session.participant_added";
 }
 
 export interface SaveAttendanceResult {
@@ -351,6 +351,8 @@ export interface ScheduleRequestSlot {
   endTime: string; // HH:mm
   locationId: string;
   locationName: string;
+  coachId?: string;
+  coachName?: string;
   status?: ScheduleRequestStatus;
   adminNote?: string;
 }
@@ -363,6 +365,8 @@ export interface ScheduleRequest extends Timestamps {
   studentId: string;
   registrationId?: string;
   studentName: string;
+  coachId?: string;
+  coachName?: string;
   slots: ScheduleRequestSlot[];
   status: ScheduleRequestStatus;
   adminNote?: string;
@@ -411,6 +415,7 @@ export interface ParentPortalOverview {
     title?: string;
     program?: string;
     locationName?: string;
+    coachId?: string;
     coachName?: string;
   }>;
   students: Array<{

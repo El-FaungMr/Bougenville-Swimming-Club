@@ -911,6 +911,14 @@ export async function createSession(body: unknown): Promise<TrainingSession> {
   const data = validateSessionDoc(input);
   await assertRefsExist(db, data);
   await assertStudentsEligibleForSchedule(db, data.studentIds);
+  if (data.coachId) {
+    const sameDateSnap = await sessionsCol(db).where("date", "==", data.date).get();
+    const hasCoachConflict = sameDateSnap.docs.some((d) => {
+      const s = normalizeTrainingSession({ ...d.data(), id: d.id });
+      return (s.status === "scheduled" || s.status === "pending_guardian") && s.coachId === data.coachId && data.startTime < s.endTime && data.endTime > s.startTime;
+    });
+    if (hasCoachConflict) throw new AcademyError(409, "Jadwal bentrok! Pelatih tersebut sudah memiliki sesi latihan pada tanggal dan jam yang dipilih.");
+  }
   const ref = sessionsCol(db).doc();
   const isRegulerSession = String(data.program || "").toLowerCase().includes("reguler");
   const finalStatus = isRegulerSession && data.status === "pending_guardian" ? "scheduled" : data.status;
@@ -938,6 +946,21 @@ export async function createSession(body: unknown): Promise<TrainingSession> {
     createdAt: ts,
     updatedAt: ts,
   };
+  if (finalStatus === "scheduled" && data.studentIds.length > 0) {
+    const stuRefs = data.studentIds.map((sid) => studentsCol(db).doc(sid));
+    await db.runTransaction(async (tx) => {
+      const stuSnaps = await tx.getAll(...stuRefs);
+      stuSnaps.forEach((stuSnap, idx) => {
+        if (!stuSnap.exists) throw new AcademyError(400, "Data murid tidak ditemukan.");
+        const sObj = normalizeAcademyEntity("students", { ...stuSnap.data(), id: stuSnap.id });
+        const rem = Number(sObj.remainingSessions) || 0;
+        if (rem <= 0) throw new AcademyError(400, `Kuota sesi latihan ${sObj.fullName} sudah habis (0 sesi tersisa).`);
+        tx.update(stuRefs[idx], { remainingSessions: Math.max(0, rem - 1), updatedAt: ts });
+      });
+      tx.set(ref, session);
+    });
+    return session;
+  }
   await ref.set(session);
   return session;
 }
@@ -1013,6 +1036,15 @@ export async function updateSession(
       }
     }
 
+    if (merged.coachId && (merged.status === "scheduled" || merged.status === "pending_guardian")) {
+      const sameDateSnap = await tx.get(sessionsCol(db).where("date", "==", merged.date));
+      const hasCoachConflict = sameDateSnap.docs.some((d) => {
+        if (d.id === id) return false;
+        const s = normalizeTrainingSession({ ...d.data(), id: d.id });
+        return (s.status === "scheduled" || s.status === "pending_guardian") && s.coachId === merged.coachId && merged.startTime < s.endTime && merged.endTime > s.startTime;
+      });
+      if (hasCoachConflict) throw new AcademyError(409, "Jadwal bentrok! Pelatih tersebut sudah memiliki sesi latihan pada tanggal dan jam yang dipilih.");
+    }
     const isCancelling = merged.status === "cancelled" && before.status !== "cancelled";
     const balanceChanges = await refundAndDeleteAttendance(
       tx,
@@ -1025,6 +1057,31 @@ export async function updateSession(
       const trackedIds = new Set(before.studentIds.map((studentId) => attendanceId(id, studentId)));
       sessionAttendance.docs.forEach((attendanceDoc) => {
         if (!trackedIds.has(attendanceDoc.id)) tx.delete(attendanceDoc.ref);
+      });
+    }
+    const alreadyRefunded = new Set(balanceChanges.map((b) => b.studentId));
+    const scheduledToRefund = before.status === "scheduled" ? (isCancelling ? before.studentIds : removed).filter((sid) => !alreadyRefunded.has(sid)) : [];
+    if (scheduledToRefund.length > 0) {
+      const refStus = scheduledToRefund.map((sid) => studentsCol(db).doc(sid));
+      const refSnaps = await tx.getAll(...refStus);
+      refSnaps.forEach((stSnap, idx) => {
+        if (!stSnap.exists) return;
+        const from = Number((stSnap.data() as Student).remainingSessions) || 0;
+        const to = Math.min(4, from + 1);
+        tx.update(refStus[idx], { remainingSessions: to, updatedAt: nowIso() });
+        balanceChanges.push({ studentId: scheduledToRefund[idx], from, to, reason: isCancelling ? "session.deleted" : "session.participant_removed" });
+      });
+    }
+    if (merged.status === "scheduled" && added.length > 0) {
+      const addStus = added.map((sid) => studentsCol(db).doc(sid));
+      const addSnaps = await tx.getAll(...addStus);
+      addSnaps.forEach((stSnap, idx) => {
+        if (!stSnap.exists) throw new AcademyError(400, "Murid tidak ditemukan.");
+        const from = Number((stSnap.data() as Student).remainingSessions) || 0;
+        if (from <= 0) throw new AcademyError(400, "Kuota sesi latihan murid sudah habis (0 sesi tersisa).");
+        const to = Math.max(0, from - 1);
+        tx.update(addStus[idx], { remainingSessions: to, updatedAt: nowIso() });
+        balanceChanges.push({ studentId: added[idx], from, to, reason: "session.participant_added" });
       });
     }
     const after: TrainingSession = { ...before, ...merged, id, createdAt: before.createdAt, updatedAt: nowIso() };
@@ -2071,6 +2128,8 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
           isOwnStudent: false,
           studentNames: [],
           title: "Slot Terisi",
+          coachId: session.coachId || "",
+          coachName: coachMap.get(session.coachId) || "Tim Pelatih",
         };
       }
       return {
@@ -2086,6 +2145,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
           new Set(currentCycleOwnStudentIds.map((studentId) => activeStudents.get(studentId)!.program))
         ).join(", "),
         locationName: locationMap.get(session.locationId) || "Kolam Renang",
+        coachId: session.coachId || "",
         coachName: coachMap.get(session.coachId) || "Tim Pelatih",
       };
     });
@@ -2338,7 +2398,9 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
     })
   );
 
+  const activeCoachesList = Array.from(coachMap.entries()).map(([id, name]) => ({ id, name }));
   return {
+    coaches: activeCoachesList,
     guardian: {
       id: guardian.id,
       fullName: guardian.fullName,
@@ -2356,10 +2418,14 @@ export async function createScheduleRequestFromPortal(
   portalToken: string,
   input: {
     studentId: string;
+    coachId?: string;
+    coachName?: string;
     slots: Array<{
       date: string;
       startTime: string;
       locationId: string;
+      coachId?: string;
+      coachName?: string;
     }>;
   }
 ): Promise<ScheduleRequest> {
@@ -2446,7 +2512,10 @@ export async function createScheduleRequestFromPortal(
   const activeStudentsSnap = await studentsCol(db).where("status", "==", "active").get();
   const activeStudentIds = new Set(activeStudentsSnap.docs.map((studentDoc) => studentDoc.id));
   const overlapMessage =
-    "Jadwal bentrok pada tanggal dan jam tersebut karena sudah ada sesi latihan. Silakan cek kalender untuk memilih jam lain.";
+    "Jadwal bentrok! Pelatih tersebut sudah memiliki sesi latihan pada tanggal dan jam yang dipilih. Silakan pilih jam lain atau pilih pelatih berbeda.";
+  const activeCoachesSnap = await db.collection(ACADEMY_COLLECTIONS.coaches).where("isActive", "==", true).get();
+  const coachNameById = new Map<string, string>();
+  activeCoachesSnap.docs.forEach((d) => coachNameById.set(d.id, String((d.data() as { fullName?: string }).fullName || "Pelatih")));
 
   const dates = new Set<string>();
   const activeLocationsSnap = await db.collection(ACADEMY_COLLECTIONS.locations).get();
@@ -2481,12 +2550,15 @@ export async function createScheduleRequestFromPortal(
     const endM = endTotal % 60;
     const endTime = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
 
+    const targetCoachId = (slot.coachId || input.coachId || student.coachId || "").trim();
     const dateSessionsSnap = await sessionsCol(db).where("date", "==", slot.date).get();
     const hasOverlap = dateSessionsSnap.docs.some((sessionDoc) => {
       const session = normalizeTrainingSession({ ...sessionDoc.data(), id: sessionDoc.id });
+      const sameCoach = !targetCoachId || !session.coachId || session.coachId === targetCoachId;
       return (
         (session.status === "scheduled" || session.status === "pending_guardian") &&
         session.studentIds.some((studentId) => activeStudentIds.has(studentId)) &&
+        sameCoach &&
         slot.startTime < session.endTime &&
         endTime > session.startTime
       );
@@ -2503,6 +2575,8 @@ export async function createScheduleRequestFromPortal(
       endTime,
       locationId: slot.locationId,
       locationName: locationMap.get(slot.locationId) || "Kolam Renang",
+      coachId: (slot.coachId || input.coachId || student.coachId || "").trim(),
+      coachName: coachNameById.get((slot.coachId || input.coachId || student.coachId || "").trim()) || slot.coachName || input.coachName || "",
       status: "pending",
     });
   }
@@ -2604,6 +2678,21 @@ export async function updateScheduleRequestStatus(
         status: "approved",
       };
       const sessRef = db.collection(SESSION_COLLECTIONS.trainingSessions).doc();
+      const chosenCoachId = (slot.coachId || reqData.coachId || student?.coachId || defaultCoachId || "").trim();
+      if (chosenCoachId) {
+        const conflictSnap = await sessionsCol(db).where("date", "==", slot.date).get();
+        const hasConflict = conflictSnap.docs.some((d) => {
+          const s = normalizeTrainingSession({ ...d.data(), id: d.id });
+          return (s.status === "scheduled" || s.status === "pending_guardian") && s.coachId === chosenCoachId && slot.startTime < s.endTime && slot.endTime > s.startTime;
+        });
+        if (hasConflict) throw new AcademyError(409, "Jadwal bentrok! Pelatih yang dipilih sudah memiliki sesi latihan pada tanggal dan jam tersebut.");
+      }
+      if (sDoc.exists) {
+        const latestStu = await db.collection(ACADEMY_COLLECTIONS.students).doc(reqData.studentId).get();
+        const curRem = Number((latestStu.data() as Student | undefined)?.remainingSessions) || 0;
+        if (curRem <= 0) throw new AcademyError(400, "Kuota sesi latihan murid sudah habis (0 sesi tersisa).");
+        await db.collection(ACADEMY_COLLECTIONS.students).doc(reqData.studentId).update({ remainingSessions: Math.max(0, curRem - 1), updatedAt: ts });
+      }
       const newSession: TrainingSession = {
         id: sessRef.id,
         title: `Latihan ${reqData.studentName}`,
@@ -2611,7 +2700,7 @@ export async function updateScheduleRequestStatus(
         startTime: slot.startTime,
         endTime: slot.endTime,
         locationId: slot.locationId,
-        coachId: defaultCoachId,
+        coachId: chosenCoachId,
         program: program as any,
         studentIds: [reqData.studentId],
         status: "scheduled",
