@@ -392,8 +392,6 @@ export default function SessionsTab({
     const status = paymentStatusByStudentId.get(student.id) ?? student.activePaymentStatus;
     return status ? status === "verified" : !student.activeRegistrationId;
   };
-  const canScheduleStudent = (student: Student) =>
-    isPaymentVerified(student) && Number(student.remainingSessions || 0) > 0;
   const sessionIsInStudentCycle = (session: TrainingSession, student: Student) => {
     const activeRegistrationId = String(student.activeCycleRegistrationId || student.activeRegistrationId || "");
     const sessionRegistrationId = String(session.registrationId || "");
@@ -406,6 +404,12 @@ export default function SessionsTab({
     const sessionDate = safeDateString(session.date, true);
     return createdAt ? createdAt >= cycleStart : sessionDate >= cycleStart.slice(0, 10);
   };
+  const getOpenScheduledCount = (student: Student) =>
+    sessions.filter((s) => (s.status === "scheduled" || s.status === "pending_guardian") && Array.isArray(s.studentIds) && s.studentIds.includes(student.id) && sessionIsInStudentCycle(s, student)).length;
+  const getSchedulableSlots = (student: Student) =>
+    Math.max(0, Number(student.remainingSessions || 0) - getOpenScheduledCount(student));
+  const canScheduleStudent = (student: Student) =>
+    isPaymentVerified(student) && getSchedulableSlots(student) > 0;
 
   const filtered = useMemo(() => {
     const sessionList = Array.isArray(sessions) ? sessions : [];
@@ -1028,7 +1032,8 @@ return (
                         </span>
                           {(() => {
                             const paymentVerified = isPaymentVerified(st);
-                            const hasQuota = (st.remainingSessions ?? 0) > 0;
+                            const schedulableSlots = getSchedulableSlots(st);
+                            const hasQuota = schedulableSlots > 0;
                             const canAddSession = paymentVerified && hasQuota;
                             return (
                               <div className="flex items-center gap-2">
@@ -1051,7 +1056,7 @@ return (
                                   data-testid={`add-session-for-student-${st.id}`}
                                 >
                                   {paymentVerified ? <PlusCircle className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                                  {paymentVerified ? (hasQuota ? "+ Jadwal" : "Kuota Habis") : "Belum Lunas"}
+                                  {paymentVerified ? (hasQuota ? "+ Jadwal" : ((st.remainingSessions ?? 0) <= 0 ? "Kuota Habis" : "Jadwal Penuh")) : "Belum Lunas"}
                                 </button>
                               </div>
                             );
@@ -1316,7 +1321,7 @@ return (
                   <li key={s.id}>
                     {(() => {
                       const unpaid = editing === "new" && !isPaymentVerified(s);
-                      const outOfQuota = editing === "new" && (s.remainingSessions ?? 0) <= 0;
+                      const outOfQuota = editing === "new" && getSchedulableSlots(s) <= 0;
                       const ineligible = unpaid || outOfQuota;
                       const isChecked = !ineligible && checked;
                       return (
@@ -1324,8 +1329,8 @@ return (
                           <input type="checkbox" disabled={ineligible} className="w-5 h-5 accent-brand-600" checked={isChecked} onChange={() => toggleStudent(s.id)} data-testid={`session-form-student-checkbox-${s.id}`} />
                           <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 truncate">{s.fullName}</span>
                           <span className="text-[11px] text-slate-500 text-right">{s.program} • {s.level || "Belum Ditentukan"} ({s.age} th)</span>
-                          <span className={`text-[11px] font-bold ${unpaid ? "text-amber-700" : s.remainingSessions <= 0 ? "text-rose-600" : s.remainingSessions <= 1 ? "text-amber-700" : "text-slate-500"}`}>
-                            {unpaid ? "Belum Lunas" : s.remainingSessions <= 0 ? "0 sesi (habis)" : `${s.remainingSessions} sesi`}
+                          <span className={`text-[11px] font-bold ${unpaid ? "text-amber-700" : getSchedulableSlots(s) <= 0 ? "text-rose-600" : getSchedulableSlots(s) <= 1 ? "text-amber-700" : "text-slate-500"}`}>
+                            {unpaid ? "Belum Lunas" : s.remainingSessions <= 0 ? "0 sesi (habis)" : getSchedulableSlots(s) <= 0 ? `${s.remainingSessions} sesi (sudah terjadwal semua)` : `${getSchedulableSlots(s)} slot tersedia (${s.remainingSessions} sesi)`}
                           </span>
                         </label>
                       );
