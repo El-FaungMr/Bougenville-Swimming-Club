@@ -87,6 +87,7 @@ export default function HomePage() {
 
   return (
     <main className="overflow-x-clip bg-white text-slate-800">
+      <div className="mx-auto max-w-6xl px-4 pt-4"><InformationSwipeBanner compact /></div>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
