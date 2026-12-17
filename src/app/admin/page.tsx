@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Logo from "@/components/Logo";
@@ -48,6 +48,7 @@ import {
   Wallet,
   Lock,
 } from "lucide-react";
+import InformationTab from "@/components/admin/InformationTab";
 
 type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions" | "progress-reports" | "finance";
 
@@ -775,7 +776,8 @@ export default function AdminDashboardPage() {
         )}
 
         {activeTab === "progress-reports" && (
-          <ProgressReportsTab
+          <div className="space-y-6">
+            <ProgressReportsTab
             students={academy.state.students.items}
             guardians={academy.state.guardians.items}
             guardianById={academy.guardianById}
@@ -787,6 +789,8 @@ export default function AdminDashboardPage() {
             clearTargetStudentId={() => setProgressReportTargetStudentId(null)}
             onReportsCountChange={setActiveReportsCount}
           />
+            <InformationTab />
+          </div>
         )}
 
         {activeTab === "registrations" && (<>

@@ -61,7 +61,7 @@ function stringArray(value: unknown): string[] {
 export function normalizeAcademyEntity<E extends AcademyEntity>(
   entity: E,
   value: unknown
-): AcademyEntityMap[E] {
+): (AcademyEntityMap & Record<string, unknown>)[E] {
   const record = asRecord(value);
   const base = {
     ...record,
@@ -81,7 +81,7 @@ export function normalizeAcademyEntity<E extends AcademyEntity>(
       portalToken: safeString(record.portalToken),
       portalTokens: stringArray(record.portalTokens),
       portalTokenCycles: cycles,
-    } as AcademyEntityMap[E];
+    } as (AcademyEntityMap & Record<string, unknown>)[E];
   }
 
   if (entity === "students") {
@@ -100,7 +100,7 @@ export function normalizeAcademyEntity<E extends AcademyEntity>(
       cycleStartedAt: safeDateString(record.cycleStartedAt),
       activeRegistrationId: safeString(record.activeRegistrationId),
       sourceRegistrationId: safeString(record.sourceRegistrationId),
-    } as AcademyEntityMap[E];
+    } as (AcademyEntityMap & Record<string, unknown>)[E];
   }
 
   if (entity === "coaches") {
@@ -110,7 +110,7 @@ export function normalizeAcademyEntity<E extends AcademyEntity>(
       phone: safeString(record.phone),
       specialization: safeString(record.specialization),
       isActive: record.isActive === true,
-    } as AcademyEntityMap[E];
+    } as (AcademyEntityMap & Record<string, unknown>)[E];
   }
 
   return {
@@ -119,7 +119,7 @@ export function normalizeAcademyEntity<E extends AcademyEntity>(
     city: safeString(record.city),
     address: safeString(record.address),
     isActive: record.isActive === true,
-  } as AcademyEntityMap[E];
+  } as (AcademyEntityMap & Record<string, unknown>)[E];
 }
 
 export function normalizeTrainingSession(value: unknown): TrainingSession {

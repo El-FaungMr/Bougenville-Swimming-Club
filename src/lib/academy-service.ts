@@ -1,4 +1,4 @@
-﻿import crypto from "crypto";
+import crypto from "crypto";
 import type { DocumentReference, Firestore, Query, Transaction } from "firebase-admin/firestore";
 import { getAdminFirestore } from "./firebase-admin";
 import { REGISTRATION_ACCEPTED_STATUS } from "./constants";
@@ -159,6 +159,7 @@ const SCHEMAS: Record<AcademyEntity, Schema> = {
     address: { type: "string", label: "Alamat", max: 300, default: "" },
     isActive: { type: "bool", label: "Status aktif", default: true },
   },
+  informationItems: {},
 };
 
 /**
@@ -281,6 +282,7 @@ const LIST_FILTERS: Record<AcademyEntity, string[]> = {
   students: ["guardianId", "status", "program"],
   coaches: ["isActive"],
   locations: ["isActive"],
+  informationItems: [],
 };
 
 export function parseListFilters(entity: AcademyEntity, params: URLSearchParams): ListFilters {
@@ -308,7 +310,7 @@ export async function listEntities<E extends AcademyEntity>(
   entity: E,
   filters: ListFilters = {},
   limit = 500
-): Promise<AcademyEntityMap[E][]> {
+): Promise<(AcademyEntityMap & Record<string, unknown>)[E][]> {
   const db = requireDb();
   const entries = Object.entries(filters).filter(([, v]) => v !== undefined);
   let query: Query = db.collection(ACADEMY_COLLECTIONS[entity]);
@@ -325,7 +327,7 @@ export async function listEntities<E extends AcademyEntity>(
 export async function getEntity<E extends AcademyEntity>(
   entity: E,
   id: string
-): Promise<AcademyEntityMap[E] | null> {
+): Promise<(AcademyEntityMap & Record<string, unknown>)[E] | null> {
   const db = requireDb();
   const snap = await db.collection(ACADEMY_COLLECTIONS[entity]).doc(id).get();
   return snap.exists
@@ -341,7 +343,7 @@ async function assertGuardianExists(db: Firestore, guardianId: string) {
 export async function createEntity<E extends AcademyEntity>(
   entity: E,
   body: unknown
-): Promise<AcademyEntityMap[E]> {
+): Promise<(AcademyEntityMap & Record<string, unknown>)[E]> {
   const db = requireDb();
   const data = validateInput(entity, body, "create");
 
@@ -366,8 +368,8 @@ export async function createEntity<E extends AcademyEntity>(
   }
   const ref = db.collection(ACADEMY_COLLECTIONS[entity]).doc();
   const ts = nowIso();
-  const record = { ...data, id: ref.id, createdAt: ts, updatedAt: ts } as AcademyEntityMap[E];
-  await ref.set(record);
+  const record = { ...data, id: ref.id, createdAt: ts, updatedAt: ts } as (AcademyEntityMap & Record<string, unknown>)[E];
+  await ref.set(record as Record<string, unknown>);
   return record;
 }
 
@@ -423,7 +425,7 @@ export async function updateEntity<E extends AcademyEntity>(
   entity: E,
   id: string,
   body: unknown
-): Promise<{ before: AcademyEntityMap[E]; after: AcademyEntityMap[E]; updates: Record<string, unknown> }> {
+): Promise<{ before: (AcademyEntityMap & Record<string, unknown>)[E]; after: (AcademyEntityMap & Record<string, unknown>)[E]; updates: Record<string, unknown> }> {
   const db = requireDb();
   const updates = validateInput(entity, body, "update");
   const ref = db.collection(ACADEMY_COLLECTIONS[entity]).doc(id);
@@ -459,8 +461,8 @@ export async function updateEntity<E extends AcademyEntity>(
 
   const payload = { ...updates, updatedAt: nowIso() };
   await ref.update(payload);
-  const before = snap.data() as AcademyEntityMap[E];
-  return { before, after: { ...before, ...payload } as AcademyEntityMap[E], updates };
+  const before = snap.data() as (AcademyEntityMap & Record<string, unknown>)[E];
+  return { before, after: { ...(before as Record<string, unknown>), ...(payload as Record<string, unknown>) } as (AcademyEntityMap & Record<string, unknown>)[E], updates };
 }
 
 /**
@@ -469,7 +471,7 @@ export async function updateEntity<E extends AcademyEntity>(
 export async function deleteEntity<E extends AcademyEntity>(
   entity: E,
   id: string
-): Promise<AcademyEntityMap[E]> {
+): Promise<(AcademyEntityMap & Record<string, unknown>)[E]> {
   const db = requireDb();
   const ref = db.collection(ACADEMY_COLLECTIONS[entity]).doc(id);
   const snap = await ref.get();
@@ -541,11 +543,11 @@ export async function deleteEntity<E extends AcademyEntity>(
       });
       await batch.commit();
     }
-    return snap.data() as AcademyEntityMap[E];
+    return snap.data() as (AcademyEntityMap & Record<string, unknown>)[E];
   }
 
   await ref.delete();
-  return snap.data() as AcademyEntityMap[E];
+  return snap.data() as (AcademyEntityMap & Record<string, unknown>)[E];
 }
 
 // ---------------------------------------------------------------
@@ -1888,7 +1890,8 @@ export async function ensureGuardianPortalToken(guardianId: string): Promise<{ p
     portalEnabled: true,
     updatedAt: ts,
   });
-  return { portalToken, portalEnabled: true };
+  return {
+    portalToken, portalEnabled: true };
 }
 
 function objectRecord(value: unknown): Record<string, unknown> {
@@ -2380,6 +2383,7 @@ export async function getParentPortalOverview(portalToken: string): Promise<Pare
 
   const activeCoachesList = Array.from(coachMap.entries()).map(([id, name]) => ({ id, name }));
   return {
+    informationItems: [],
     coaches: activeCoachesList,
     guardian: {
       id: guardian.id,

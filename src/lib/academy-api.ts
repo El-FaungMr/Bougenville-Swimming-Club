@@ -24,6 +24,7 @@ const AUDIT_PREFIX: Record<AcademyEntity, "guardian" | "student" | "coach" | "lo
   students: "student",
   coaches: "coach",
   locations: "location",
+  informationItems: "location",
 };
 
 /** Field non-pribadi yang aman disalin ke audit log (nama/kontak/catatan tidak disimpan). */
@@ -32,6 +33,7 @@ const AUDIT_SAFE_FIELDS: Record<AcademyEntity, string[]> = {
   students: ["guardianId", "program", "level", "status", "remainingSessions", "sourceRegistrationId"],
   coaches: ["specialization", "isActive"],
   locations: ["name", "city", "isActive"],
+  informationItems: [],
 };
 
 function pickSafe(entity: AcademyEntity, record: Record<string, unknown>) {
@@ -100,7 +102,7 @@ export function createCollectionHandlers(entity: AcademyEntity) {
         record = result.student;
         createdGuardian = result.guardian;
       } else {
-        record = await createEntity(entity, body);
+        record = (await createEntity(entity, body)) as { id: string };
       }
       if (createdGuardian) {
         await logAdminAudit({

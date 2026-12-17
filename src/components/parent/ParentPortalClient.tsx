@@ -24,6 +24,7 @@ import {
 import type { ParentPortalOverview, ScheduleRequest } from "@/types/academy";
 import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
+import PortalGuardianInformation from "@/components/parent/PortalGuardianInformation";
 
 const ADMIN_WA = "6285135630305";
 
@@ -2075,6 +2076,10 @@ export default function ParentPortalClient({ token }: { token: string }) {
                           <p className="text-[11px] leading-relaxed opacity-90">
                             <strong>Penjelasan:</strong> {activeDayInfo.reason}
                           </p>
+      <section className="mt-8 space-y-3">
+        <h2 className="text-lg font-semibold">Informasi & Edaran Wali Murid</h2>
+        <PortalGuardianInformation />
+      </section>
                         </div>
                       );
                     })()}

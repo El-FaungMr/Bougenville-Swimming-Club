@@ -1,0 +1,71 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { isAdminAuthorized } from "@/lib/admin-auth";
+
+const COLLECTION_NAME = "informationItems";
+
+export async function GET(req: NextRequest) {
+  try {
+    if (typeof isAdminAuthorized === "function") {
+      const ok = await isAdminAuthorized(req);
+      if (!ok) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+
+    const db = getAdminDb();
+    const snap = await db.collection(COLLECTION_NAME).orderBy("publishDate", "desc").get();
+    const items = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    return NextResponse.json({ items });
+  } catch (error) {
+    console.error("GET /api/admin/information error:", error);
+    return NextResponse.json({ error: "Gagal memuat daftar informasi" }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    if (typeof isAdminAuthorized === "function") {
+      const ok = await isAdminAuthorized(req);
+      if (!ok) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+
+    const body = await req.json();
+    const title = String(body?.title ?? "").trim();
+    const content = String(body?.content ?? "").trim();
+
+    if (!title || !content) {
+      return NextResponse.json(
+        { error: "Judul dan isi informasi wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    const now = new Date().toISOString();
+    const docData = {
+      title,
+      category: String(body?.category ?? "Pengumuman").trim() || "Pengumuman",
+      publishDate: String(body?.publishDate ?? now.slice(0, 10)),
+      content,
+      status: body?.status === "draft" ? "draft" : "published",
+      target:
+        body?.target === "guardian" || body?.target === "both" ? body.target : "public",
+      photoUrl: body?.photoUrl ? String(body.photoUrl) : null,
+      pdfUrl: body?.pdfUrl ? String(body.pdfUrl) : null,
+      pdfLabel: body?.pdfUrl
+        ? String(body?.pdfLabel ?? "Unduh PDF").trim() || "Unduh PDF"
+        : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const db = getAdminDb();
+    const ref = await db.collection(COLLECTION_NAME).add(docData);
+    return NextResponse.json({ id: ref.id, item: { id: ref.id, ...docData } }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/admin/information error:", error);
+    return NextResponse.json({ error: "Gagal menyimpan informasi" }, { status: 500 });
+  }
+}

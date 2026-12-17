@@ -49,6 +49,7 @@ export const ACADEMY_COLLECTIONS = {
   students: "students",
   coaches: "coaches",
   locations: "locations",
+  informationItems: "informationItems",
 } as const;
 
 export type AcademyEntity = keyof typeof ACADEMY_COLLECTIONS;
@@ -388,6 +389,22 @@ export interface ParentPortalActiveInvoice {
   paidAt: string;
   createdAt: string;
 }
+export type InformationTarget = "public" | "guardian" | "both";
+export type InformationStatus = "draft" | "published";
+
+export interface InformationItem extends Timestamps {
+  id: string;
+  title: string;
+  category: string;
+  publishDate: string; // YYYY-MM-DD
+  content: string;
+  status: InformationStatus;
+  target: InformationTarget;
+  photoUrl?: string | null;
+  pdfUrl?: string | null;
+  pdfLabel?: string | null;
+}
+
 
 export interface ParentPortalOverview {
   coaches?: Array<{ id: string; name: string; role?: string }>;
@@ -456,6 +473,7 @@ export interface ParentPortalOverview {
     progressReports: ProgressReport[];
     pendingGuardianSessions?: { id: string; title: string; date: string; startTime: string; endTime: string; locationName: string; coachName: string; }[];
   }>;
+  informationItems: InformationItem[];
 }
 
 

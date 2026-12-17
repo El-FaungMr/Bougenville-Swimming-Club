@@ -73,7 +73,7 @@ interface EntityState<T> {
   loaded: boolean;
 }
 
-type AcademyState = { [E in AcademyEntity]: EntityState<AcademyEntityMap[E]> };
+type AcademyState = { [E in AcademyEntity]: EntityState<(AcademyEntityMap & Record<string, unknown>)[E]> };
 
 const ENTITIES: AcademyEntity[] = ["students", "guardians", "coaches", "locations"];
 
@@ -82,6 +82,7 @@ const initialState = (): AcademyState => ({
   guardians: { items: [], loading: false, error: null, loaded: false },
   coaches: { items: [], loading: false, error: null, loaded: false },
   locations: { items: [], loading: false, error: null, loaded: false },
+  informationItems: { items: [], loading: false, error: null, loaded: false },
 });
 
 /** Memuat & menyimpan data 4 koleksi Academy dari API admin Fase 2. */
