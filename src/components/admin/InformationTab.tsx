@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState , useRef } from "react";
 import type {
   InformationFormInput,
   InformationItem,
@@ -73,6 +73,8 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [successMsg, setSuccessMsg] = useState<string>("");
   const [saving, setSaving] = useState<boolean>(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const [adminNowMs, setAdminNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setAdminNowMs(adminNowMs), 1000);
@@ -104,6 +106,8 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
     setEditingId(null);
     setPhotoFileName("");
     setPdfFileName("");
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    if (pdfInputRef.current) pdfInputRef.current.value = "";
   };
 
   const handleEditClick = (item: InformationItem) => {
@@ -180,6 +184,8 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
     const file = e.target.files?.[0];
     if (!file) {
       setPdfFileName("");
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    if (pdfInputRef.current) pdfInputRef.current.value = "";
       setForm((prev) => ({ ...prev, pdfUrl: null }));
       return;
     }
@@ -272,9 +278,10 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
           const data = await res.json();
           if (data?.item) savedItem = data.item;
           setSuccessMsg("Informasi berhasil disimpan dan dipublikasikan.");
+          resetForm();
         } else {
           const errData = await res.json().catch(() => ({}));
-          setErrorMsg(errData?.error || "Tersimpan secara lokal; periksa auth/API /api/admin/information.");
+          setErrorMsg(errData?.error || "Gagal tersimpan di server (cek ukuran file maksimal ~650 KB atau login ulang admin).");
         }
 
         setLocalList((prev) => [savedItem, ...prev]);
@@ -419,9 +426,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
                 </button>
               )}
             </div>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
+            <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp"
               onChange={handlePhotoChange}
               className="text-sm"
             />
@@ -443,6 +448,8 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
                   type="button"
                   onClick={() => {
                     setPdfFileName("");
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    if (pdfInputRef.current) pdfInputRef.current.value = "";
                     setForm((prev) => ({ ...prev, pdfUrl: null, pdfLabel: "" }));
                   }}
                   className="text-xs text-red-600 hover:underline"
@@ -451,9 +458,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
                 </button>
               )}
             </div>
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
+            <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf"
               onChange={handlePdfChange}
               className="text-sm"
             />
