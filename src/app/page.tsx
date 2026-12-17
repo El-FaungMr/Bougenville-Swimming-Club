@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import InformationSwipeBanner from "@/components/public/InformationSwipeBanner";
 import { PROGRAMS, CLUB_INFO } from "@/lib/constants";
 import Logo from "@/components/Logo";
 import CoachProfile from "@/components/CoachProfile";
