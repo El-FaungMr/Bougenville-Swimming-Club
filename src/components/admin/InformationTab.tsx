@@ -11,6 +11,7 @@ import type {
 interface InformationTabProps {
   items?: InformationItem[];
   onSave?: (payload: InformationFormInput) => Promise<void> | void;
+  getAuthToken?: () => Promise<string | null>;
 }
 
 const DEFAULT_FORM: InformationFormInput = {
@@ -25,7 +26,16 @@ const DEFAULT_FORM: InformationFormInput = {
   pdfLabel: "",
 };
 
-export default function InformationTab({ items = [], onSave }: InformationTabProps) {
+export default function InformationTab({ items = [], onSave, getAuthToken }: InformationTabProps) {
+  const buildAuthHeaders = async (includeJson = false): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = {};
+    if (includeJson) headers["Content-Type"] = "application/json";
+    if (getAuthToken) {
+      const token = await getAuthToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+    }
+    return headers;
+  };
   const [form, setForm] = useState<InformationFormInput>(DEFAULT_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [localList, setLocalList] = useState<InformationItem[]>(items);
@@ -39,7 +49,7 @@ export default function InformationTab({ items = [], onSave }: InformationTabPro
     let active = true;
     async function fetchAdminItems() {
       try {
-        const res = await fetch("/api/admin/information", { cache: "no-store" });
+        const res = await fetch("/api/admin/information", { cache: "no-store", headers: await buildAuthHeaders() });
         if (!res.ok) return;
         const data = await res.json();
         if (active && Array.isArray(data?.items)) {
@@ -53,7 +63,7 @@ export default function InformationTab({ items = [], onSave }: InformationTabPro
     return () => {
       active = false;
     };
-  }, []);
+  }, [getAuthToken]);
 
   const resetForm = () => {
     setForm(DEFAULT_FORM);
@@ -86,9 +96,7 @@ export default function InformationTab({ items = [], onSave }: InformationTabPro
     setErrorMsg("");
     setSuccessMsg("");
     try {
-      const res = await fetch(`/api/admin/information?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(`/api/admin/information?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: await buildAuthHeaders() });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         setErrorMsg(errData?.error || "Gagal menghapus informasi.");
@@ -190,9 +198,7 @@ export default function InformationTab({ items = [], onSave }: InformationTabPro
       }
 
       if (editingId) {
-        const res = await fetch("/api/admin/information", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+        const res = await fetch("/api/admin/information", { method: "PATCH", headers: await buildAuthHeaders(true),
           body: JSON.stringify({ id: editingId, ...cleanPayload }),
         });
 
@@ -216,9 +222,7 @@ export default function InformationTab({ items = [], onSave }: InformationTabPro
         );
         resetForm();
       } else {
-        const res = await fetch("/api/admin/information", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+        const res = await fetch("/api/admin/information", { method: "POST", headers: await buildAuthHeaders(true),
           body: JSON.stringify(cleanPayload),
         });
 

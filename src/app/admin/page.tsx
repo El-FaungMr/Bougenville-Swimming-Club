@@ -778,7 +778,7 @@ export default function AdminDashboardPage() {
 
         {activeTab === "information" && (
           <div className="mt-4">
-            <InformationTab />
+            <InformationTab getAuthToken={getAuthToken} />
           </div>
         )}
 
@@ -796,7 +796,7 @@ export default function AdminDashboardPage() {
             clearTargetStudentId={() => setProgressReportTargetStudentId(null)}
             onReportsCountChange={setActiveReportsCount}
           />
-            <InformationTab />
+            <InformationTab getAuthToken={getAuthToken} />
           </div>
         )}
 
