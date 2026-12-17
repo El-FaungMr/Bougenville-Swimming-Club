@@ -7,6 +7,15 @@ import { getFirestore } from "firebase-admin/firestore";
 
 const COLLECTION_NAME = "informationItems";
 
+
+function normalizeExpiresAt(raw: unknown): string | null {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  if (!str) return null;
+  const ms = new Date(str).getTime();
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms).toISOString();
+}
 function isValidFirestore(db: unknown): db is FirebaseFirestore.Firestore {
   return Boolean(db && typeof (db as { collection?: unknown }).collection === "function");
 }
@@ -130,6 +139,7 @@ export async function PATCH(req: NextRequest) {
       title,
       category: String(body?.category ?? "Pengumuman").trim() || "Pengumuman",
       publishDate: String(body?.publishDate ?? now.slice(0, 10)),
+      expiresAt: normalizeExpiresAt(body?.expiresAt),
       content,
       status: body?.status === "draft" ? "draft" : "published",
       target: body?.target === "guardian" || body?.target === "both" ? body.target : "public",

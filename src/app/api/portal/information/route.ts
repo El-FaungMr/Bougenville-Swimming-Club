@@ -22,10 +22,22 @@ async function resolveDb() {
   throw new Error("Firestore admin instance tidak ditemukan di @/lib/firebase-admin");
 }
 
+function isExpired(expiresAt: unknown, nowMs: number): boolean {
+  if (!expiresAt) return false;
+  const str = String(expiresAt).trim();
+  if (!str) return false;
+  const parsed = new Date(str).getTime();
+  if (Number.isNaN(parsed)) return false;
+  return parsed <= nowMs;
+}
+
 interface InfoDoc {
   id: string;
   publishDate?: string;
+  expiresAt?: string | null;
+  status?: string;
   target?: string;
+  createdAt?: string;
   [key: string]: unknown;
 }
 
@@ -37,17 +49,25 @@ export async function GET() {
     }
     const db = rawDb;
     const snap = await db.collection(COLLECTION_NAME).where("status", "==", "published").get();
+    const nowMs = Date.now();
 
     const items = snap.docs
       .map((doc: FirebaseFirestore.QueryDocumentSnapshot): InfoDoc => ({ id: doc.id, ...doc.data() }))
-      .filter((item: InfoDoc) => item.target === "guardian" || item.target === "both")
-      .sort((a: InfoDoc, b: InfoDoc) =>
-        String(b.publishDate ?? "").localeCompare(String(a.publishDate ?? ""))
-      );
+      .filter((item: InfoDoc) => {
+        const targetOk = item.target === "guardian" || item.target === "both";
+        if (!targetOk) return false;
+        if (isExpired(item.expiresAt, nowMs)) return false;
+        return true;
+      })
+      .sort((a: InfoDoc, b: InfoDoc) => {
+        const aKey = String(a.createdAt || a.publishDate || "");
+        const bKey = String(b.createdAt || b.publishDate || "");
+        return bKey.localeCompare(aKey);
+      });
 
     return NextResponse.json({ items });
   } catch (error) {
-    console.error("GET route error:", error);
+    console.error("GET /api/portal/information error:", error);
     return NextResponse.json({ error: "Gagal memuat informasi" }, { status: 500 });
   }
 }

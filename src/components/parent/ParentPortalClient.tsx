@@ -180,6 +180,11 @@ export default function ParentPortalClient({ token }: { token: string }) {
   const [reqCoachId, setReqCoachId] = useState<string>("");
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [portalNowMs, setPortalNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setPortalNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
   const [portalInfoSummaries, setPortalInfoSummaries] = useState<Array<{ id?: string; title?: string; category?: string; publishDate?: string; expiresAt?: string | null }>>([]);
   useEffect(() => {
     let active = true;
