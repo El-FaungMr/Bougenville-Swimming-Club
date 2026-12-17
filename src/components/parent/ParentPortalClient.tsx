@@ -180,6 +180,23 @@ export default function ParentPortalClient({ token }: { token: string }) {
   const [reqCoachId, setReqCoachId] = useState<string>("");
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [portalInfoSummaries, setPortalInfoSummaries] = useState<Array<{ id?: string; title?: string; category?: string; publishDate?: string; expiresAt?: string | null }>>([]);
+  useEffect(() => {
+    let active = true;
+    async function loadSummaries() {
+      try {
+        const res = await fetch("/api/portal/information", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && Array.isArray(data?.items)) {
+          setPortalInfoSummaries(data.items);
+        }
+      } catch {}
+    }
+    loadSummaries();
+    const timer = setInterval(loadSummaries, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
   const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
   const [selectedCalDate, setSelectedCalDate] = useState<string>(() => {
@@ -379,8 +396,10 @@ export default function ParentPortalClient({ token }: { token: string }) {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-12">
-      <div className="max-w-3xl mx-auto px-4 pt-4">
-        <InformationSwipeBanner apiUrl="/api/portal/information" showAllLink={false} compact />
+      <div className="max-w-3xl mx-auto px-4 pt-4 sm:pt-5 pb-3">
+        <div className="rounded-2xl shadow-md ring-1 ring-sky-200/80 bg-white/95 backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+          <InformationSwipeBanner apiUrl="/api/portal/information" showAllLink={false} compact />
+        </div>
       </div>
       <header className="bg-brand-900 text-white shadow-md">
         <div className="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-4">
