@@ -25,6 +25,7 @@ import type { ParentPortalOverview, ScheduleRequest } from "@/types/academy";
 import { printProgressReportPdf, downloadProgressReportPdf } from "@/lib/progress-report-pdf";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
 import PortalGuardianInformation from "@/components/parent/PortalGuardianInformation";
+import InformationSwipeBanner from "@/components/public/InformationSwipeBanner";
 
 const ADMIN_WA = "6285135630305";
 
@@ -378,6 +379,9 @@ export default function ParentPortalClient({ token }: { token: string }) {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-12">
+      <div className="max-w-3xl mx-auto px-4 pt-4">
+        <InformationSwipeBanner apiUrl="/api/portal/information" showAllLink={false} compact />
+      </div>
       <header className="bg-brand-900 text-white shadow-md">
         <div className="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">

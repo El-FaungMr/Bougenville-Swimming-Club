@@ -18,6 +18,7 @@ const DEFAULT_FORM: InformationFormInput = {
   title: "",
   category: "Pengumuman",
   publishDate: new Date().toISOString().slice(0, 10),
+  expiresAt: "",
   content: "",
   status: "published",
   target: "public",
@@ -80,6 +81,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
       title: item.title,
       category: item.category || "Pengumuman",
       publishDate: item.publishDate || new Date().toISOString().slice(0, 10),
+      expiresAt: (item as InformationItem & { expiresAt?: string | null }).expiresAt ? String((item as InformationItem & { expiresAt?: string | null }).expiresAt).slice(0, 16) : "",
       content: item.content,
       status: item.status === "draft" ? "draft" : "published",
       target:
@@ -186,6 +188,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
         ...form,
         title: form.title.trim(),
         content: form.content.trim(),
+        expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
         photoUrl: form.photoUrl || null,
         pdfUrl: form.pdfUrl || null,
         pdfLabel: form.pdfUrl
@@ -342,6 +345,16 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
               onChange={(e) => setForm((prev) => ({ ...prev, publishDate: e.target.value }))}
               className="w-full rounded-lg border px-3 py-2 text-sm"
             />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Batas Waktu Tayang (Opsional)</label>
+            <input
+              type="datetime-local"
+              value={form.expiresAt || ""}
+              onChange={(e) => setForm((prev) => ({ ...prev, expiresAt: e.target.value }))}
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            <p className="text-[11px] text-slate-500 mt-1">Kosongkan jika informasi tayang tanpa batas waktu. Jika diisi, otomatis hilang saat waktu habis.</p>
           </div>
         </div>
 
