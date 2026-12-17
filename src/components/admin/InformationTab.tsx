@@ -14,6 +14,36 @@ interface InformationTabProps {
   getAuthToken?: () => Promise<string | null>;
 }
 
+function toLocalDateTimeInput(raw?: string | null): string {
+  if (!raw) return "";
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) {
+    const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/.exec(String(raw).trim());
+    return m ? m[1] : "";
+  }
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
+function formatTanggalIndo(raw?: string | null): string {
+  if (!raw) return "";
+  const bulan = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw).trim());
+  if (m) return `${Number(m[3])} ${bulan[Number(m[2]) - 1] || m[2]} ${m[1]}`;
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return String(raw);
+  return `${dt.getDate()} ${bulan[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+
+function formatBatasTayang(raw?: string | null): string {
+  if (!raw) return "";
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return String(raw);
+  const bulan = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${dt.getDate()} ${bulan[dt.getMonth()]} ${dt.getFullYear()}, ${pad(dt.getHours())}.${pad(dt.getMinutes())} WIB`;
+}
+
 const DEFAULT_FORM: InformationFormInput = {
   title: "",
   category: "Pengumuman",
@@ -45,6 +75,11 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [successMsg, setSuccessMsg] = useState<string>("");
   const [saving, setSaving] = useState<boolean>(false);
+  const [adminNowMs, setAdminNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAdminNowMs(adminNowMs), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -80,8 +115,8 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
     setForm({
       title: item.title,
       category: item.category || "Pengumuman",
-      publishDate: item.publishDate || new Date().toISOString().slice(0, 10),
-      expiresAt: (item as InformationItem & { expiresAt?: string | null }).expiresAt ? String((item as InformationItem & { expiresAt?: string | null }).expiresAt).slice(0, 16) : "",
+      publishDate: item.publishDate ? String(item.publishDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      expiresAt: toLocalDateTimeInput((item as InformationItem & { expiresAt?: string | null }).expiresAt),
       content: item.content,
       status: item.status === "draft" ? "draft" : "published",
       target:
@@ -188,7 +223,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
         ...form,
         title: form.title.trim(),
         content: form.content.trim(),
-        expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
+        expiresAt: form.expiresAt && !Number.isNaN(new Date(form.expiresAt).getTime()) ? new Date(form.expiresAt).toISOString() : null,
         photoUrl: form.photoUrl || null,
         pdfUrl: form.pdfUrl || null,
         pdfLabel: form.pdfUrl
@@ -231,7 +266,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
 
         let savedItem: InformationItem = {
           ...cleanPayload,
-          id: `${Date.now()}`,
+          id: `${adminNowMs}`,
           createdAt: new Date().toISOString(),
         };
 
@@ -463,7 +498,20 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
                 <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">
                   {item.status}
                 </span>
-                <span className="text-slate-500">{item.publishDate}</span>
+                <span className="text-slate-500">{formatTanggalIndo(item.publishDate)}</span>
+                {(item as InformationItem & { expiresAt?: string | null }).expiresAt && (
+                  <span
+                    className={
+                      new Date(String((item as InformationItem & { expiresAt?: string | null }).expiresAt)).getTime() <= adminNowMs
+                        ? "rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
+                        : "rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                    }
+                  >
+                    {new Date(String((item as InformationItem & { expiresAt?: string | null }).expiresAt)).getTime() <= adminNowMs
+                      ? `Kedaluwarsa (${formatBatasTayang((item as InformationItem & { expiresAt?: string | null }).expiresAt)})`
+                      : `Batas tayang: ${formatBatasTayang((item as InformationItem & { expiresAt?: string | null }).expiresAt)}`}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <button

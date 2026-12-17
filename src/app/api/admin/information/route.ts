@@ -97,6 +97,7 @@ export async function POST(req: NextRequest) {
       title,
       category: String(body?.category ?? "Pengumuman").trim() || "Pengumuman",
       publishDate: String(body?.publishDate ?? now.slice(0, 10)),
+      expiresAt: normalizeExpiresAt(body?.expiresAt),
       content,
       status: body?.status === "draft" ? "draft" : "published",
       target:
