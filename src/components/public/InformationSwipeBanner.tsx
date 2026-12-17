@@ -8,6 +8,27 @@ interface InformationSwipeBannerProps {
   items?: InformationItem[];
   showAllLink?: boolean;
   compact?: boolean;
+  apiUrl?: string;
+}
+
+const BULAN_ID = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+function formatTanggalIndo(value?: string): string {
+  if (!value) return "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  if (match) {
+    const year = match[1];
+    const monthIdx = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    const monthName = BULAN_ID[monthIdx] || match[2];
+    return String(day) + " " + monthName + " " + year;
+  }
+  const dt = new Date(value);
+  if (Number.isNaN(dt.getTime())) return value;
+  return String(dt.getDate()) + " " + BULAN_ID[dt.getMonth()] + " " + String(dt.getFullYear());
 }
 
 function sortNewestFirst(list: InformationItem[]): InformationItem[] {
@@ -24,12 +45,23 @@ export default function InformationSwipeBanner({
   items,
   showAllLink = true,
   compact = false,
+  apiUrl = "/api/information/public",
 }: InformationSwipeBannerProps) {
   const [fetchedItems, setFetchedItems] = useState<InformationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(!items);
   const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const touchStartX = useRef<number | null>(null);
 
+  // Detak 1 detik di browser untuk langsung menyembunyikan info yang waktunya habis
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Auto-refresh data dari API tiap 15 detik tanpa perlu reload halaman
   useEffect(() => {
     if (items) {
       setFetchedItems(items);
@@ -39,41 +71,52 @@ export default function InformationSwipeBanner({
     let active = true;
     async function load() {
       try {
-        const res = await fetch("/api/information/public", { cache: "no-store" });
+        const res = await fetch(apiUrl, { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
         if (active && Array.isArray(data?.items)) {
           setFetchedItems(data.items);
         }
       } catch {
-        // Abaikan jika gagal memuat
+        // Abaikan jika gagal memuat sementara
       } finally {
         if (active) setLoading(false);
       }
     }
     load();
+    const poll = setInterval(load, 15000);
     return () => {
       active = false;
+      clearInterval(poll);
     };
-  }, [items]);
+  }, [items, apiUrl]);
 
-  const sortedItems = useMemo(() => sortNewestFirst(fetchedItems), [fetchedItems]);
+  const visibleItems = useMemo(() => {
+    const activeList = fetchedItems.filter((item) => {
+      const exp = (item as InformationItem & { expiresAt?: string | null }).expiresAt;
+      if (!exp) return true;
+      const expMs = new Date(exp).getTime();
+      if (Number.isNaN(expMs)) return true;
+      return expMs > nowMs;
+    });
+    return sortNewestFirst(activeList);
+  }, [fetchedItems, nowMs]);
 
   useEffect(() => {
-    if (activeIndex >= sortedItems.length) {
+    if (activeIndex >= visibleItems.length) {
       setActiveIndex(0);
     }
-  }, [activeIndex, sortedItems.length]);
+  }, [activeIndex, visibleItems.length]);
 
-  if (loading || sortedItems.length === 0) {
+  if (loading || visibleItems.length === 0) {
     return null;
   }
 
-  const current = sortedItems[activeIndex] || sortedItems[0];
+  const current = visibleItems[activeIndex] || visibleItems[0];
   const hasPrev = activeIndex > 0;
-  const hasNext = activeIndex < sortedItems.length - 1;
+  const hasNext = activeIndex < visibleItems.length - 1;
   const goPrev = () => setActiveIndex((prev) => Math.max(0, prev - 1));
-  const goNext = () => setActiveIndex((prev) => Math.min(sortedItems.length - 1, prev + 1));
+  const goNext = () => setActiveIndex((prev) => Math.min(visibleItems.length - 1, prev + 1));
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -96,6 +139,7 @@ export default function InformationSwipeBanner({
   const titleClass = compact
     ? "text-lg sm:text-xl font-bold text-slate-900"
     : "text-xl sm:text-2xl font-bold text-slate-900";
+  const tglIndo = formatTanggalIndo(current.publishDate);
 
   return (
     <section
@@ -110,11 +154,11 @@ export default function InformationSwipeBanner({
             Info Terbaru
           </span>
           <span className="text-xs font-medium text-slate-600">
-            {(current.category || "Pengumuman") + " • " + (current.publishDate || "")}
+            {(current.category || "Pengumuman") + (tglIndo ? " • " + tglIndo : "")}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          {sortedItems.length > 1 && (
+          {visibleItems.length > 1 && (
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -125,7 +169,7 @@ export default function InformationSwipeBanner({
                 Prev
               </button>
               <span className="text-xs font-medium text-slate-600">
-                {String(activeIndex + 1) + " / " + String(sortedItems.length)}
+                {String(activeIndex + 1) + " / " + String(visibleItems.length)}
               </span>
               <button
                 type="button"
@@ -180,9 +224,9 @@ export default function InformationSwipeBanner({
         )}
       </div>
 
-      {sortedItems.length > 1 && (
+      {visibleItems.length > 1 && (
         <div className="mt-4 flex items-center justify-center gap-1.5">
-          {sortedItems.map((item, idx) => (
+          {visibleItems.map((item, idx) => (
             <button
               key={item.id || idx}
               type="button"

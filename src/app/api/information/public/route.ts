@@ -25,7 +25,10 @@ async function resolveDb() {
 interface InfoDoc {
   id: string;
   publishDate?: string;
+  expiresAt?: string | null;
+  status?: string;
   target?: string;
+  createdAt?: string;
   [key: string]: unknown;
 }
 
@@ -36,18 +39,30 @@ export async function GET() {
       return NextResponse.json({ items: [] });
     }
     const db = rawDb;
-    const snap = await db.collection(COLLECTION_NAME).where("status", "==", "published").get();
+    const snap = await db.collection(COLLECTION_NAME).get();
+    const now = Date.now();
 
     const items = snap.docs
       .map((doc: FirebaseFirestore.QueryDocumentSnapshot): InfoDoc => ({ id: doc.id, ...doc.data() }))
-      .filter((item: InfoDoc) => item.target === "public" || item.target === "both")
-      .sort((a: InfoDoc, b: InfoDoc) =>
-        String(b.publishDate ?? "").localeCompare(String(a.publishDate ?? ""))
-      );
+      .filter((item: InfoDoc) => {
+        const st = String(item.status ?? "published").toLowerCase();
+        const tg = String(item.target ?? "public").toLowerCase();
+        if (st !== "published" || (tg !== "public" && tg !== "both")) return false;
+        if (item.expiresAt) {
+          const expMs = new Date(item.expiresAt).getTime();
+          if (!Number.isNaN(expMs) && expMs <= now) return false;
+        }
+        return true;
+      })
+      .sort((a: InfoDoc, b: InfoDoc) => {
+        const aKey = String(a.createdAt || a.publishDate || "");
+        const bKey = String(b.createdAt || b.publishDate || "");
+        return bKey.localeCompare(aKey);
+      });
 
     return NextResponse.json({ items });
   } catch (error) {
-    console.error("GET route error:", error);
+    console.error("GET /api/information/public error:", error);
     return NextResponse.json({ error: "Gagal memuat informasi" }, { status: 500 });
   }
 }

@@ -5,7 +5,8 @@ export interface InformationItem {
   id: string;
   title: string;
   category: string;
-  publishDate: string; // YYYY-MM-DD
+  publishDate: string;
+  expiresAt?: string | null; // YYYY-MM-DD
   content: string;
   status: InformationStatus;
   target: InformationTarget;
@@ -20,6 +21,7 @@ export interface InformationFormInput {
   title: string;
   category: string;
   publishDate: string;
+  expiresAt?: string | null;
   content: string;
   status: InformationStatus;
   target: InformationTarget;
