@@ -50,7 +50,7 @@ import {
 } from "lucide-react";
 import InformationTab from "@/components/admin/InformationTab";
 
-type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions" | "progress-reports" | "finance";
+type AdminTab = "registrations" | "students" | "guardians" | "staff" | "sessions" | "progress-reports" | "finance" | "information";
 
 const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[] = [
   { id: "registrations", label: "Pendaftaran Masuk", short: "Pendaftaran", icon: ClipboardList },
@@ -60,6 +60,7 @@ const TABS: { id: AdminTab; label: string; short: string; icon: typeof Users }[]
   { id: "sessions", label: "Jadwal & Absensi", short: "Jadwal", icon: CalendarCheck },
   { id: "progress-reports", label: "Laporan Perkembangan", short: "Laporan", icon: FileText },
   { id: "finance", label: "Keuangan & Bayar", short: "Keuangan", icon: Wallet },
+  { id: "information", label: "Informasi", short: "Informasi", icon: FileText },
 ];
 
 
@@ -129,7 +130,7 @@ export default function AdminDashboardPage() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const qTab = params.get("tab") as AdminTab | null;
-    const validTabs: AdminTab[] = ["registrations", "students", "guardians", "staff", "sessions", "progress-reports", "finance"];
+    const validTabs: AdminTab[] = ["registrations", "students", "guardians", "staff", "sessions", "progress-reports", "finance", "information"];
     if (qTab && validTabs.includes(qTab)) {
       setActiveTab(qTab);
     } else if (window.innerWidth < 768) {
@@ -773,6 +774,12 @@ export default function AdminDashboardPage() {
             onRefreshRegistrations={refreshPaymentData}
             notify={notify}
           />
+        )}
+
+        {activeTab === "information" && (
+          <div className="mt-4">
+            <InformationTab />
+          </div>
         )}
 
         {activeTab === "progress-reports" && (
