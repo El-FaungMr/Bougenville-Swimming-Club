@@ -16,11 +16,9 @@ interface InformationTabProps {
 
 function toLocalDateTimeInput(raw?: string | null): string {
   if (!raw) return "";
-  const dt = new Date(raw);
-  if (Number.isNaN(dt.getTime())) {
-    const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/.exec(String(raw).trim());
-    return m ? m[1] : "";
-  }
+  const str = String(raw).trim();
+  const dt = new Date(str);
+  if (Number.isNaN(dt.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
@@ -223,7 +221,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
         ...form,
         title: form.title.trim(),
         content: form.content.trim(),
-        expiresAt: form.expiresAt && !Number.isNaN(new Date(form.expiresAt).getTime()) ? new Date(form.expiresAt).toISOString() : null,
+        expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
         photoUrl: form.photoUrl || null,
         pdfUrl: form.pdfUrl || null,
         pdfLabel: form.pdfUrl
