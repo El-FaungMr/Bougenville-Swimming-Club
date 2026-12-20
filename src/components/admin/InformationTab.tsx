@@ -278,14 +278,12 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
           const data = await res.json();
           if (data?.item) savedItem = data.item;
           setSuccessMsg("Informasi berhasil disimpan dan dipublikasikan.");
+          setLocalList((prev) => [savedItem, ...prev.filter((it) => it.id !== savedItem.id)]);
           resetForm();
         } else {
-          const errData = await res.json().catch(() => ({}));
-          setErrorMsg(errData?.error || "Gagal tersimpan di server (cek ukuran file maksimal ~650 KB atau login ulang admin).");
+const errData = await res.json().catch(() => ({}));
+          setErrorMsg([errData?.error, errData?.detail].filter(Boolean).join(" — ") || "Gagal menyimpan informasi (maks. ukuran foto ~650 KB atau cek login admin).");
         }
-
-        setLocalList((prev) => [savedItem, ...prev]);
-        resetForm();
       }
     } catch {
       setErrorMsg("Gagal menyimpan informasi.");
@@ -412,7 +410,7 @@ export default function InformationTab({ items = [], onSave, getAuthToken }: Inf
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-dashed p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium">Lampiran Foto (Opsional)</label>
+              <label className="block text-sm font-medium">Lampiran Foto (Opsional) <span className="text-xs font-normal text-slate-500">— maks. ~650 KB untuk simpan langsung</span></label>
               {form.photoUrl && (
                 <button
                   type="button"
