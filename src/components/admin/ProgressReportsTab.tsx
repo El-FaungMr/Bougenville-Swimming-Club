@@ -31,6 +31,7 @@ function formatJalurKelasDisplay(raw?: string | null): string {
   const clean = (raw || "").trim();
   if (!clean) return "Beginner";
   const lower = clean.toLowerCase();
+  if (lower.includes("preschool") || lower.includes("adaptasi")) { return "Preschool (Adaptasi Air)"; }
   if (lower === "beginner" || lower === "dasar" || lower === "pemula") {
     return "Beginner";
   }

@@ -57,7 +57,7 @@ export type AcademyEntity = keyof typeof ACADEMY_COLLECTIONS;
 export const STUDENT_PROGRAMS = ["Private (1-on-1)", "Reguler 4 Pertemuan"] as const;
 export type StudentProgram = (typeof STUDENT_PROGRAMS)[number];
 
-export const STUDENT_LEVELS = ["Beginner", "Intermediate", "Advanced / Achievement Program", "Belum Ditentukan"] as const;
+export const STUDENT_LEVELS = ["Preschool (Adaptasi Air)", "Beginner", "Intermediate", "Advanced / Achievement Program", "Belum Ditentukan"] as const;
 export type StudentLevel = (typeof STUDENT_LEVELS)[number] | "Dasar" | "Menengah" | "Lanjutan";
 
 export const STUDENT_STATUSES = ["active", "paused", "graduated", "inactive"] as const;
@@ -167,6 +167,7 @@ export function normalizeSkillLevel(level?: string, skillLevel?: string): SkillL
     return raw;
   }
   const l = (level || "").trim().toLowerCase();
+  if (l.includes("preschool") || l.includes("adaptasi air")) return "Beginner";
   if (l === "beginner" || l === "dasar" || l === "pemula") return "Beginner";
   if (l === "intermediate" || l === "menengah") return "Intermediate";
   if (l === "advanced" || l === "lanjutan" || l === "mahir") return "Advanced";

@@ -253,7 +253,7 @@ export default function AktivasiWaliPage() {
                 <label className="block text-xs font-semibold text-slate-700">Jalur Kelas</label>
                 <select value={s.level} onChange={e => updateS(i, "level", e.target.value)} className="w-full p-2 border rounded text-sm">
                   <option value="Belum Ditentukan">Belum tahu (Perlu asesmen / rekomendasi dari pelatih)</option>
-                  <option value="Beginner">Beginner</option>
+                  <option value="Preschool (Adaptasi Air)">Preschool (Adaptasi Air)</option>`r`n                <option value="Beginner">Beginner</option>
                   <option value="Intermediate">Intermediate</option>
                   <option value="Advanced / Achievement Program">Advanced / Achievement Program</option>
                 </select>

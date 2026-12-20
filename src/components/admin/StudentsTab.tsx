@@ -20,7 +20,7 @@ const SERVICE_PROGRAM_OPTIONS = [
   "Reguler 4 Pertemuan",
 ] as const;
 
-const JALUR_KELAS_OPTIONS = ["Belum Ditentukan", "Beginner", "Intermediate", "Advanced / Achievement Program"] as const;
+const JALUR_KELAS_OPTIONS = ["Belum Ditentukan", "Preschool (Adaptasi Air)", "Beginner", "Intermediate", "Advanced / Achievement Program"] as const;
 
 function normalizeStudentJalurKelas(raw?: string): string {
   const v = (raw || "").trim();
@@ -28,6 +28,7 @@ function normalizeStudentJalurKelas(raw?: string): string {
   if (!v || lower === "unsure" || lower.includes("belum")) return "Belum Ditentukan";
   if (lower.includes("advanced") || lower.includes("achievement") || lower === "mahir") return "Advanced / Achievement Program";
   if (lower.includes("intermediate") || lower === "menengah") return "Intermediate";
+  if (lower.includes("preschool") || lower.includes("adaptasi")) return "Preschool (Adaptasi Air)";
   if (lower.includes("beginner") || lower === "pemula") return "Beginner";
   return v;
 }

@@ -29,6 +29,23 @@ export default function CurriculumStages({
   className = "",
 }: CurriculumStagesProps) {
   const levels = [
+  {
+    stage: "Preschool (Adaptasi Air)",
+    level: "Preschool (Adaptasi Air)",
+    title: "Preschool (Adaptasi Air)",
+    ageRange: "Acuan 3-5 tahun (kesiapan di air)",
+    summary: "Jenjang awal untuk pengenalan air, rasa nyaman, dan keselamatan dasar melalui pendekatan bermain (play-based), dengan acuan usia sekitar 3-5 tahun (penempatan akhir tetap mengikuti kesiapan anak di air, bukan angka umur saja).",
+    focus: [
+      "Beradaptasi dengan cipratan air, masuk kolam tanpa takut, dan melatih napas ringan (gelembung/tiup).",
+      "Floating berbantuan, meluncur pendek, dan berpegangan ke tepi kolam.",
+      "Keselamatan dasar (water safety) menggunakan alat bantu dan permainan terarah.",
+    ],
+    highlights: [
+      "Beradaptasi dengan cipratan air, masuk kolam tanpa takut, dan melatih napas ringan (gelembung/tiup).",
+      "Floating berbantuan, meluncur pendek, dan berpegangan ke tepi kolam.",
+      "Keselamatan dasar (water safety) menggunakan alat bantu dan permainan terarah.",
+    ],
+  },
     {
       levelLabel: "Beginner",
       title: "Water Confidence & Safety",
@@ -126,7 +143,7 @@ export default function CurriculumStages({
                   <div
                     className={`w-10 h-10 rounded-2xl ${lvl.accentBg} text-white flex items-center justify-center shadow-sm`}
                   >
-                    <IconComponent className="w-5 h-5" />
+                    {IconComponent ? <IconComponent className="w-5 h-5" /> : <span className="text-xs font-bold">PA</span>}
                   </div>
                 </div>
 
@@ -155,7 +172,7 @@ export default function CurriculumStages({
                     Target Kompetensi:
                   </p>
                   <ul className="space-y-2">
-                    {lvl.points.map((pt, i) => (
+                    {(lvl.points ?? lvl.focus ?? []).map((pt, i) => (
                       <li key={i} className="flex items-start gap-2.5 text-xs text-slate-700">
                         <CheckCircle2 className="w-4 h-4 text-ocean flex-shrink-0 mt-0.5" />
                         <span className="leading-snug">{pt}</span>

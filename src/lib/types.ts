@@ -18,7 +18,7 @@ export interface RegistrationInput {
   notes?: string;
   agreePrivacy: boolean;
   serviceType?: "regular" | "private";
-  skillLevelChoice?: "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure";
+  skillLevelChoice?: "Preschool (Adaptasi Air)" | "Beginner" | "Intermediate" | "Advanced / Achievement Program" | "unsure";
   jalurKelas?: string;
   previousSwimmingExperience?: string;
   parentNotes?: string;
