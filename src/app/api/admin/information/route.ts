@@ -82,6 +82,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const body = await req.json();
+    const photoStr = body?.photoUrl ? String(body.photoUrl) : null;
+    if (photoStr && photoStr.length > 950000) {
+      return NextResponse.json(
+        { error: "Ukuran foto terlalu besar untuk disimpan langsung. Kompres/perkecil foto terlebih dahulu." },
+        { status: 413 }
+      );
+    }
     const title = String(body?.title ?? "").trim();
     const content = String(body?.content ?? "").trim();
 
@@ -120,7 +127,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: ref.id, item: { id: ref.id, ...docData } }, { status: 201 });
   } catch (error) {
     console.error("POST /api/admin/information error:", error);
-    return NextResponse.json({ error: "Gagal menyimpan informasi" }, { status: 500 });
+    const errMsg = error instanceof Error ? error.message : String(error); return NextResponse.json({ error: "Gagal menyimpan informasi", detail: errMsg }, { status: 500 });
   }
 }
 
@@ -129,6 +136,13 @@ export async function PATCH(req: NextRequest) {
     const allowed = await checkAuth(req);
     if (!allowed) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const body = await req.json();
+    const photoStr = body?.photoUrl ? String(body.photoUrl) : null;
+    if (photoStr && photoStr.length > 950000) {
+      return NextResponse.json(
+        { error: "Ukuran foto terlalu besar untuk disimpan langsung. Kompres/perkecil foto terlebih dahulu." },
+        { status: 413 }
+      );
+    }
     const id = String(body?.id ?? "").trim();
     const title = String(body?.title ?? "").trim();
     const content = String(body?.content ?? "").trim();
@@ -158,7 +172,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ item: { id, ...updateData } });
   } catch (error) {
     console.error("PATCH /api/admin/information error:", error);
-    return NextResponse.json({ error: "Gagal memperbarui informasi" }, { status: 500 });
+    const errMsg = error instanceof Error ? error.message : String(error); return NextResponse.json({ error: "Gagal memperbarui informasi", detail: errMsg }, { status: 500 });
   }
 }
 
