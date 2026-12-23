@@ -151,6 +151,9 @@ const SCHEMAS: Record<AcademyEntity, Schema> = {
     fullName: { type: "string", label: "Nama pelatih", required: true, min: 2, max: 100 },
     phone: { type: "string", label: "Nomor WhatsApp", required: true, max: 20, phone: true },
     specialization: { type: "string", label: "Spesialisasi", max: 200, default: "" },
+    role: { type: "string", label: "Jabatan / Peran", max: 120, default: "" },
+    bio: { type: "string", label: "Latar Belakang / Biografi", max: 2000, default: "" },
+    photoUrl: { type: "string", label: "Foto Pelatih", max: 1200000, default: "" },
     isActive: { type: "bool", label: "Status aktif", default: true },
   },
   locations: {
