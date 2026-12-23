@@ -33,6 +33,7 @@ const [imgError, setImgError] = useState(false);
           /founder|head coach|ceo|fahd/i.test(`${c.role || ""} ${c.fullName || ""}`)
         ) || d.coaches[0];
         setRemoteCoach(founder);
+        setImgError(false);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -78,12 +79,10 @@ const [imgError, setImgError] = useState(false);
                 {/* Foto Profil Pelatih atau Fallback UI */}
                 <div className="relative w-full aspect-[4/5] max-w-[340px] mx-auto rounded-2xl overflow-hidden shadow-2xl border-2 border-white/20 bg-slate-800">
                   {!imgError ? (
-                    <Image
-                      src={COACH_INFO.image}
-                      alt={COACH_INFO.name}
-                      fill
-                      sizes="(max-width: 1024px) 100vw, 400px"
-                      className="object-cover object-top transition-transform duration-500 hover:scale-105"
+                    <img
+                      src={coachPhoto}
+                      alt={coachName}
+                      className="w-full h-full object-cover object-top transition-transform duration-500 hover:scale-105"
                       onError={() => setImgError(true)}
                     />
                   ) : (
