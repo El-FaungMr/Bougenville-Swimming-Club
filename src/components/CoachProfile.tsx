@@ -22,7 +22,7 @@ interface CoachProfileProps {
 
 export default function CoachProfile({ showCta = true }: CoachProfileProps) {
 const [imgError, setImgError] = useState(false);
-  const [remoteCoach, setRemoteCoach] = useState<{ fullName?: string; role?: string; bio?: string; photoUrl?: string } | null>(null);
+  const [remoteCoach, setRemoteCoach] = useState<{ fullName?: string; role?: string; bio?: string; specialization?: string; photoUrl?: string } | null>(null);
   useEffect(() => {
     let active = true;
     fetch("/api/coaches/public", { cache: "no-store" })
@@ -42,6 +42,7 @@ const [imgError, setImgError] = useState(false);
   const coachRole = remoteCoach?.role || COACH_INFO.role;
   const coachBio = remoteCoach?.bio || COACH_INFO.bio;
   const coachPhoto = remoteCoach?.photoUrl || COACH_INFO.image;
+  const coachSpecialization = remoteCoach?.specialization || (COACH_INFO as { specialization?: string }).specialization || "";
 
   return (
     <section className="py-20 bg-gradient-to-b from-white via-slate-50/60 to-white border-y border-slate-100">
@@ -73,7 +74,7 @@ const [imgError, setImgError] = useState(false);
                 {/* Badge Status */}
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-cyan-300 text-xs font-bold">
                   <Award className="w-3.5 h-3.5" />
-                  <span>{COACH_INFO.role}</span>
+                  <span>{coachRole}</span>
                 </div>
 
                 {/* Foto Profil Pelatih atau Fallback UI */}
@@ -93,7 +94,7 @@ const [imgError, setImgError] = useState(false);
                       </div>
                       <div className="space-y-1">
                         <p className="font-extrabold text-lg text-white tracking-wide">
-                          {COACH_INFO.name}
+                          {coachName}
                         </p>
                         <p className="text-xs text-cyan-300 font-semibold">
                           {coachRole}
@@ -113,13 +114,14 @@ const [imgError, setImgError] = useState(false);
                 {/* Highlight Singkat di bawah foto */}
                 <div className="pt-2 text-center lg:text-left space-y-1">
                   <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                    {COACH_INFO.name}
+                    {coachName}
                   </h3>
                   <p className="text-xs sm:text-sm text-cyan-300 font-semibold">
                     {COACH_INFO.education}
                   </p>
                   <p className="text-xs text-slate-300 pt-1 leading-relaxed">
                     {COACH_INFO.experienceSummary}
+                  {coachSpecialization ? <span className="block mt-1.5 text-[11px] text-cyan-200/90 font-medium">Spesialisasi: {coachSpecialization}</span> : null}
                   </p>
                 </div>
               </div>
@@ -144,7 +146,7 @@ const [imgError, setImgError] = useState(false);
                 </div>
 
                 <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                  {COACH_INFO.bio}
+                  {coachBio}
                 </p>
 
                 {/* 4 Pilar Metodologi Latihan */}
