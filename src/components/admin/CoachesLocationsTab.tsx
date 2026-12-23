@@ -31,6 +31,8 @@ const CONFIG: Record<
       { key: "fullName", label: "Nama pelatih", required: true },
       { key: "phone", label: "WhatsApp", required: true, type: "tel", placeholder: "0812xxxxxxx" },
       { key: "specialization", label: "Spesialisasi", placeholder: "Contoh: Baby & Kids, gaya bebas" },
+      { key: "role", label: "Jabatan / Peran", placeholder: "Contoh: Founder & CEO / Head Coach" },
+      { key: "bio", label: "Latar Belakang / Biografi", placeholder: "Ringkasan pendidikan, sertifikasi, dan pengalaman" },
     ],
   },
   locations: {

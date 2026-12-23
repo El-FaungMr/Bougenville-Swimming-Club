@@ -31,7 +31,7 @@ const AUDIT_PREFIX: Record<AcademyEntity, "guardian" | "student" | "coach" | "lo
 const AUDIT_SAFE_FIELDS: Record<AcademyEntity, string[]> = {
   guardians: [],
   students: ["guardianId", "program", "level", "status", "remainingSessions", "sourceRegistrationId"],
-  coaches: ["specialization", "isActive"],
+  coaches: ["role", "bio", "photoUrl", "specialization", "isActive"],
   locations: ["name", "city", "isActive"],
   informationItems: [],
 };
