@@ -1,3 +1,4 @@
+import JsonLdSchema from "@/components/JsonLdSchema";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
@@ -79,6 +80,7 @@ export default function RootLayout({
   return (
     <html lang="id" className={plusJakarta.variable}>
       <body className="font-sans min-h-screen flex flex-col bg-white text-slate-800">
+        <JsonLdSchema />
         <MainLayoutWrapper>{children}</MainLayoutWrapper>
       </body>
     </html>
