@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { COACH_INFO } from "@/lib/constants";
@@ -21,6 +21,25 @@ interface CoachProfileProps {
 }
 
 export default function CoachProfile({ showCta = true }: CoachProfileProps) {
+  const [remoteCoach, setRemoteCoach] = useState<{ fullName?: string; role?: string; bio?: string; photoUrl?: string } | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/coaches/public", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !Array.isArray(d?.coaches) || d.coaches.length === 0) return;
+        const founder = d.coaches.find((c: { role?: string; fullName?: string }) =>
+          /founder|head coach|ceo|fahd/i.test(`${c.role || ""} ${c.fullName || ""}`)
+        ) || d.coaches[0];
+        setRemoteCoach(founder);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const coachName = remoteCoach?.fullName || COACH_INFO.name;
+  const coachRole = remoteCoach?.role || COACH_INFO.role;
+  const coachBio = remoteCoach?.bio || COACH_INFO.bio;
+  const coachPhoto = remoteCoach?.photoUrl || COACH_INFO.image;
   const [imgError, setImgError] = useState(false);
 
   return (
@@ -78,7 +97,7 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
                           {COACH_INFO.name}
                         </p>
                         <p className="text-xs text-cyan-300 font-semibold">
-                          Head Coach & Founder
+                          {coachRole}
                         </p>
                         <p className="text-[11px] text-slate-300 max-w-[220px]">
                           Pendidikan Jasmani Kesehatan & Rekreasi (PJKR)

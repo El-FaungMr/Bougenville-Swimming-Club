@@ -79,6 +79,7 @@ function EntityPanel({
   const openEdit = (it: Item | "new") => {
     const next: Record<string, string> = {};
     for (const f of cfg.fields) next[f.key] = it === "new" ? "" : String(it[f.key] ?? "");
+    if (entity === "coaches") next.photoUrl = it === "new" ? "" : String(it.photoUrl ?? "");
     setForm(next);
     setFormActive(it === "new" ? true : it.isActive);
     setFormError(null);
@@ -119,6 +120,7 @@ function EntityPanel({
     if (missing) return setFormError(`${missing.label} wajib diisi.`);
     const body: Record<string, unknown> = { isActive: formActive };
     for (const f of cfg.fields) body[f.key] = (form[f.key] || "").trim();
+    if (entity === "coaches") body.photoUrl = (form.photoUrl || "").trim();
     setSaving(true);
     const res =
       editing === "new"
