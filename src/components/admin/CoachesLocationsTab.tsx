@@ -85,6 +85,34 @@ function EntityPanel({
     setEditing(it);
   };
 
+  const compressCoachPhoto = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return reject(new Error("Canvas tidak tersedia"));
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", 0.72));
+        };
+        img.onerror = () => reject(new Error("Gagal memuat gambar"));
+        img.src = String(reader.result || "");
+      };
+      reader.onerror = () => reject(new Error("Gagal membaca file"));
+      reader.readAsDataURL(file);
+    });
+
   const save = async () => {
     if (!editing) return;
     const missing = cfg.fields.find((f) => f.required && !form[f.key]?.trim());
@@ -226,6 +254,28 @@ function EntityPanel({
             <input type="checkbox" className="w-5 h-5 accent-brand-600" checked={formActive} onChange={(e) => setFormActive(e.target.checked)} data-testid={`${entity}-form-active-checkbox`} />
             Aktif
           </label>
+          {entity === "coaches" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-slate-700">Foto Pelatih / Founder (Otomatis dikompres)</label>
+                {form.photoUrl && (
+                  <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setForm((prev) => ({ ...prev, photoUrl: "" }))}>Hapus foto</button>
+                )}
+              </div>
+              <input type="file" accept="image/jpeg,image/png,image/webp" className={inputClass} onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (file.size > 5 * 1024 * 1024) { setFormError("Ukuran file foto maksimal 5 MB sebelum dikompres."); return; }
+                try {
+                  setFormError(null);
+                  const dataUrl = await compressCoachPhoto(file);
+                  if (dataUrl.length > 900000) { setFormError("Hasil kompresi masih terlalu besar. Pilih foto beresolusi lebih kecil."); return; }
+                  setForm((prev) => ({ ...prev, photoUrl: dataUrl }));
+                } catch { setFormError("Gagal memproses foto pelatih."); }
+              }} />
+              {form.photoUrl ? <img src={form.photoUrl} alt="Preview foto pelatih" className="h-24 w-24 rounded-xl object-cover object-top border border-slate-200" /> : null}
+            </div>
+          )}
         </Modal>
       )}
 
