@@ -21,6 +21,7 @@ interface CoachProfileProps {
 }
 
 export default function CoachProfile({ showCta = true }: CoachProfileProps) {
+const [imgError, setImgError] = useState(false);
   const [remoteCoach, setRemoteCoach] = useState<{ fullName?: string; role?: string; bio?: string; photoUrl?: string } | null>(null);
   useEffect(() => {
     let active = true;
@@ -40,7 +41,6 @@ export default function CoachProfile({ showCta = true }: CoachProfileProps) {
   const coachRole = remoteCoach?.role || COACH_INFO.role;
   const coachBio = remoteCoach?.bio || COACH_INFO.bio;
   const coachPhoto = remoteCoach?.photoUrl || COACH_INFO.image;
-  const [imgError, setImgError] = useState(false);
 
   return (
     <section className="py-20 bg-gradient-to-b from-white via-slate-50/60 to-white border-y border-slate-100">
